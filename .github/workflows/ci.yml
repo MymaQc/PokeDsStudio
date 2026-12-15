@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore
+      - name: Check the code style
+        run: dotnet format --no-restore --verify-no-changes --severity warn
+      - name: Build (warnings are errors)
+        run: dotnet build --no-restore
+      - name: Run the tests that need no ROM
+        run: dotnet test --no-build
