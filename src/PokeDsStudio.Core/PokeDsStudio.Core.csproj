@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pokémon logic: game detection, data structures, texts, editors and randomizer. -->
+  <PropertyGroup>
+    <RootNamespace>PokeDsStudio.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PokeDsStudio.Nds\PokeDsStudio.Nds.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\**\*" LogicalName="PokeDsStudio.Core.Resources.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PokeDsStudio.Tests" />
+  </ItemGroup>
+</Project>
