@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Command-line tool: ROM inspection, extraction, randomization and rebuild checks. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>pokeds</AssemblyName>
+    <RootNamespace>PokeDsStudio.Cli</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PokeDsStudio.Core\PokeDsStudio.Core.csproj" />
+  </ItemGroup>
+</Project>
