@@ -1,0 +1,175 @@
+using PokeDsStudio.Core.Games;
+using PokeDsStudio.Core.Pokemon;
+using PokeDsStudio.Core.Statics;
+using PokeDsStudio.Core.Trainers;
+
+namespace PokeDsStudio.Core.Randomizer;
+
+/// <summary>Randomization mode for static Pokémon (scripted battles, gifts, Eggs).</summary>
+public enum StaticPokemonMode
+{
+    Unchanged,
+    /// <summary>Legendary ↔ legendary, the others ↔ non-legendaries of similar power.</summary>
+    LegendaryForLegendary,
+    /// <summary>Similar power (total base stats), legendaries included.</summary>
+    SimilarStrength,
+    /// <summary>Completely random.</summary>
+    Random,
+}
+
+/// <summary>Static Pokémon options (to be integrated into RandomizerSettings).</summary>
+public sealed record StaticPokemonOptions(StaticPokemonMode Mode = StaticPokemonMode.Unchanged, int LevelPercent = 100)
+{
+    public bool IsEnabled => Mode != StaticPokemonMode.Unchanged || LevelPercent != 100;
+}
+
+/// <summary>
+/// Static Pokémon: legendaries, Snorlax, gifts (Eevee, fossils…) and Eggs, found in the scripts.
+/// Runs after the other steps (stats already randomized: the power used is the current one).
+/// </summary>
+public sealed class StaticPokemonStep : IRandomizerStep
+{
+    private readonly Func<RandomizerSettings, StaticPokemonOptions> _options;
+
+    /// <summary>Reads the mode and the level percentage from <see cref="RandomizerSettings"/>.</summary>
+    public StaticPokemonStep() => _options = s => new StaticPokemonOptions(s.StaticPokemon, s.StaticLevelPercent);
+
+    /// <summary>Fixed settings (tests, additional steps).</summary>
+    public StaticPokemonStep(StaticPokemonOptions options) => _options = _ => options;
+
+    public string Name => "Pokémon fixes";
+    public bool IsEnabled(RandomizerSettings s) => _options(s).IsEnabled;
+
+    public void Apply(RandomizerContext ctx)
+    {
+        var options = _options(ctx.Settings);
+        if (!StaticEncounterData.IsSupported(ctx.Project))
+        {
+            ctx.Log.Warn("Scripts introuvables : Pokémon fixes inchangés.");
+            return;
+        }
+        var statics = ctx.Project.LoadStaticEncounters();
+        if (statics.Count == 0)
+        {
+            ctx.Log.Warn("Aucun Pokémon fixe reconnu dans ce jeu : étape ignorée.");
+            return;
+        }
+        var legendaries = ctx.Restrict(ctx.AllSpecies.Where(RandomizerContext.IsLegendary).ToList(), "Pokémon fixes légendaires");
+        var normals = ctx.Restrict(ctx.AllSpecies.Where(x => !RandomizerContext.IsLegendary(x)).ToList(), "Pokémon fixes");
+        var all = ctx.Restrict(ctx.AllSpecies.ToList(), "Pokémon fixes");
+
+        // Roamers: all species different. Mystery Egg: numbers 1 to 255.
+        var roaming = new HashSet<int>();
+        List<int> For(StaticEncounter e, List<int> pool)
+        {
+            if (e.MaxSpecies > ctx.SpeciesCount && e.Kind != StaticKind.Roaming)
+                return pool;
+            var left = pool.Where(x => x <= e.MaxSpecies && !(e.Kind == StaticKind.Roaming && roaming.Contains(x))).ToList();
+            return left.Count > 0 ? left : ctx.AllSpecies.Where(x => x <= e.MaxSpecies && !roaming.Contains(x)).ToList();
+        }
+
+        foreach (var e in statics)
+        {
+            int before = e.Species;
+            if (options.Mode != StaticPokemonMode.Unchanged && e.Species >= 1 && e.Species <= ctx.SpeciesCount)
+            {
+                e.Species = options.Mode switch
+                {
+                    StaticPokemonMode.LegendaryForLegendary => RandomizerContext.IsLegendary(e.Species)
+                        ? ctx.Pick(For(e, legendaries))
+                        : ctx.PickSimilar(e.Species, For(e, normals), similar: true),
+                    StaticPokemonMode.SimilarStrength => ctx.PickSimilar(e.Species, For(e, all), similar: true),
+                    _ => ctx.Pick(For(e, all)),
+                };
+                e.Form = 0;
+                if (e.Kind == StaticKind.Roaming)
+                    roaming.Add(e.Species);
+            }
+            if (options.LevelPercent != 100 && e.HasLevel && e.Level > 0)
+                e.Level = Math.Clamp((int)Math.Round(e.Level * options.LevelPercent / 100.0), 1, 100);
+
+            string where = e.Location.Length > 0 ? e.Location : $"script {e.ScriptFile}";
+            ctx.Log.Line($"{e.Kind.Label(),-6} {where,-22} : {ctx.SpeciesName(before)} → {ctx.SpeciesName(e.Species)}"
+                + (e.HasLevel ? $" N{e.Level}" : ""));
+        }
+        ctx.Project.SaveStaticEncounters(statics);
+    }
+}
+
+/// <summary>
+/// The rival keeps the line of the starter that goes to them: each Pokémon from an original starter line
+/// (Piplup, Chikorita, Tepig… and their evolutions) on a rival becomes the same stage of the line of the
+/// corresponding new starter. To be placed after the Starters and Trainers steps.
+/// </summary>
+public sealed class RivalStartersStep : IRandomizerStep
+{
+    private readonly bool? _enabled;
+
+    /// <summary>Reads <see cref="RandomizerSettings.RivalCarriesStarter"/>.</summary>
+    public RivalStartersStep() { }
+
+    /// <summary>Fixed setting (tests, additional steps).</summary>
+    public RivalStartersStep(bool enabled) => _enabled = enabled;
+
+    public string Name => "Starters des rivaux";
+    public bool IsEnabled(RandomizerSettings s) => _enabled ?? s.RivalCarriesStarter;
+
+    public void Apply(RandomizerContext ctx)
+    {
+        var starters = Starters.Load(ctx.Project);
+        if (starters is null)
+        {
+            ctx.Log.Warn("Starters introuvables : équipes des rivaux inchangées.");
+            return;
+        }
+        var groups = RivalBattles.Find(ctx.Project);
+        if (groups.Count == 0)
+        {
+            ctx.Log.Warn("Aucun rival reconnu : étape ignorée.");
+            return;
+        }
+
+        // With a species restriction (Gen 1 only, monotype), the line stops at the last allowed stage.
+        var lines = starters.Select(s => RivalBattles.LineFrom(s, ctx.EvolutionLinks))
+            .Select(l => ctx.HasSpeciesRestriction && l.Count > 1
+                ? l.Take(1).Concat(l.Skip(1).TakeWhile(ctx.IsAllowed)).ToList()
+                : l)
+            .ToArray();
+        var learnsets = ctx.Project.Has(GameFile.Learnsets)
+            ? ctx.Project.LoadLearnsets().ToDictionary(l => l.Index)
+            : [];
+        var trainers = ctx.Project.LoadTrainers().ToDictionary(t => t.Index);
+        var changed = new HashSet<Trainer>();
+
+        foreach (var group in groups)
+        {
+            foreach (var slot in group.Slots)
+            {
+                if (!trainers.TryGetValue(slot.Trainer, out var trainer) || slot.Slot >= trainer.Team.Count)
+                    continue;
+                var line = lines[slot.StarterIndex];
+                var mon = trainer.Team[slot.Slot];
+                int species = line[Math.Min(slot.Stage, line.Count - 1)];
+                if (mon.Species == species)
+                    continue;
+                mon.Species = species;
+                mon.Form = 0;
+                if (trainer.HasMoves)
+                {
+                    var known = learnsets.TryGetValue(species, out var ls)
+                        ? ls.Entries.Where(e => e.Level <= mon.Level).Select(e => e.Move).Distinct().TakeLast(4).ToList()
+                        : [];
+                    for (int i = 0; i < 4; i++)
+                        mon.Moves[i] = (ushort)(i < known.Count ? known[i] : 0);
+                    if (known.Count == 0)
+                        mon.Moves[0] = 33; // Tackle
+                }
+                changed.Add(trainer);
+            }
+            ctx.Log.Line($"{group.Name} ({group.Trainers.Count} combats) : "
+                + string.Join(" / ", lines.Select(l => string.Join(" → ", l.Select(ctx.SpeciesName)))));
+        }
+        if (changed.Count > 0)
+            ctx.Project.SaveTrainers(changed);
+    }
+}
