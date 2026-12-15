@@ -1,0 +1,115 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PokeDsStudio.App.ViewModels"
+             x:Class="PokeDsStudio.App.Views.SpecialPlacesView"
+             x:DataType="vm:SpecialPlacesViewModel">
+  <TabControl ItemsSource="{Binding Tables}" SelectedItem="{Binding SelectedTable, Mode=TwoWay}">
+    <TabControl.ItemTemplate>
+      <DataTemplate x:DataType="vm:PlaceTableViewModel">
+        <TextBlock Text="{Binding Name}" FontSize="16" />
+      </DataTemplate>
+    </TabControl.ItemTemplate>
+    <TabControl.ContentTemplate>
+      <DataTemplate x:DataType="vm:PlaceTableViewModel">
+        <Grid ColumnDefinitions="Auto,*">
+          <!-- Places-->
+          <DockPanel Width="280" Margin="0,8,12,12" IsVisible="{Binding HasSeveralGroups}">
+            <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+              <TextBox Watermark="Rechercher (lieu, Pokémon, objet)…" Text="{Binding Filter}" />
+              <TextBlock Classes="muted" Text="{Binding ModifiedCount, StringFormat='{}{0} lieu(x) modifié(s)'}" />
+            </StackPanel>
+            <ListBox ItemsSource="{Binding Groups}" SelectedItem="{Binding Selected}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:PlaceGroupViewModel">
+                  <StackPanel Spacing="2">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxWidth="220" />
+                      <TextBlock Text="●" Foreground="#FF9800" IsVisible="{Binding IsModified}" ToolTip.Tip="Modifié" />
+                    </StackPanel>
+                    <TextBlock Classes="muted" FontSize="12" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="muted" FontSize="12" Text="{Binding Summary}" TextTrimming="CharacterEllipsis"
+                               IsVisible="{Binding HasSummary}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+
+          <!-- Details-->
+          <DockPanel Grid.Column="1" Margin="0,8,0,0">
+            <TextBlock DockPanel.Dock="Top" Classes="muted" TextWrapping="Wrap" Margin="0,0,24,12" Text="{Binding Help}" />
+            <ScrollViewer>
+              <StackPanel Margin="0,0,24,24" Spacing="12" DataContext="{Binding Selected}" x:DataType="vm:PlaceGroupViewModel"
+                          IsVisible="{Binding ., Converter={x:Static ObjectConverters.IsNotNull}}">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel>
+                    <TextBlock Classes="h1" Text="{Binding Name}" TextWrapping="Wrap" />
+                    <TextBlock Classes="muted" Text="{Binding Detail}" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Content="↺ Tout rétablir" VerticalAlignment="Center" Command="{Binding ResetCommand}"
+                          IsEnabled="{Binding IsModified}" ToolTip.Tip="Remet les valeurs du dernier enregistrement dans le projet" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Sections}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PlaceSectionViewModel">
+                      <Border Classes="card" IsVisible="{Binding HasRows}">
+                        <StackPanel Spacing="8">
+                          <TextBlock Classes="h2" Margin="0" Text="{Binding Title}" />
+                          <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Note}" IsVisible="{Binding HasNote}" />
+                          <ItemsControl ItemsSource="{Binding Rows}">
+                            <ItemsControl.ItemsPanel>
+                              <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="vm:PlaceRowViewModel">
+                                <Border MaxWidth="{Binding Width}" MinWidth="200" Margin="0,0,8,8" Padding="8" CornerRadius="6" Background="#14808080">
+                                  <Grid ColumnDefinitions="Auto,*">
+                                    <Image Width="48" Height="48" Margin="0,0,8,0" VerticalAlignment="Center" Source="{Binding Sprite}"
+                                           RenderOptions.BitmapInterpolationMode="None" IsVisible="{Binding HasSprite}" />
+                                    <StackPanel Grid.Column="1" Spacing="4">
+                                      <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <TextBlock FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding Label}" />
+                                        <Button Content="↺" Padding="5,0" FontSize="12" Command="{Binding ResetCommand}"
+                                                IsVisible="{Binding IsModified}" ToolTip.Tip="Rétablir la ligne" />
+                                      </StackPanel>
+                                      <ItemsControl ItemsSource="{Binding Fields}">
+                                        <ItemsControl.ItemsPanel>
+                                          <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                          <DataTemplate x:DataType="vm:PlaceFieldViewModel">
+                                            <StackPanel Margin="0,0,8,4" Spacing="2">
+                                              <TextBlock Classes="muted" FontSize="11" Text="{Binding Label}" />
+                                              <ComboBox Width="{Binding ChoiceWidth}" ItemsSource="{Binding Choices}"
+                                                        SelectedIndex="{Binding Index, Mode=TwoWay}" IsVisible="{Binding IsChoice}" />
+                                              <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsNumber}">
+                                                <NumericUpDown Width="{Binding NumberWidth}" MinWidth="0" ShowButtonSpinner="False" FormatString="0"
+                                                               Minimum="{Binding Min}" Maximum="{Binding Max}" Value="{Binding Number}" />
+                                                <TextBlock VerticalAlignment="Center" Text="{Binding Share}" IsVisible="{Binding HasShare}" />
+                                              </StackPanel>
+                                            </StackPanel>
+                                          </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                      </ItemsControl>
+                                    </StackPanel>
+                                  </Grid>
+                                </Border>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </ScrollViewer>
+          </DockPanel>
+        </Grid>
+      </DataTemplate>
+    </TabControl.ContentTemplate>
+  </TabControl>
+</UserControl>

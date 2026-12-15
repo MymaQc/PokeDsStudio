@@ -1,0 +1,115 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PokeDsStudio.App.ViewModels"
+             x:Class="PokeDsStudio.App.Views.FieldItemEditorView"
+             x:DataType="vm:FieldItemEditorViewModel">
+  <Grid ColumnDefinitions="320,*">
+    <!-- List of found items-->
+    <DockPanel Margin="12">
+      <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+        <TextBox Watermark="Rechercher (objet, lieu ou numéro)…" Text="{Binding Filter}" />
+        <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Kinds}" SelectedIndex="{Binding KindFilter, Mode=TwoWay}" />
+        <TextBlock Classes="muted" Text="{Binding Summary}" TextWrapping="Wrap" />
+        <TextBlock Classes="muted" Text="{Binding ModifiedCount, StringFormat='{}{0} modifié(s)'}" />
+      </StackPanel>
+      <ListBox ItemsSource="{Binding Entries}" SelectedItem="{Binding Selected}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:FieldItemEntryViewModel">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Image RenderOptions.BitmapInterpolationMode="None" Width="32" Height="32" Source="{Binding Icon}"
+                     IsVisible="{Binding Owner.HasIcons}" />
+              <TextBlock VerticalAlignment="Center" Classes="muted" Text="{Binding Number}" Width="44" />
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding ListLabel}" />
+                <TextBlock Classes="muted" FontSize="11" Text="{Binding Location}" />
+              </StackPanel>
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <!-- Item record-->
+    <ScrollViewer Grid.Column="1">
+      <StackPanel Margin="12,12,24,24" Spacing="12">
+      <ContentControl Content="{Binding Selected}">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="vm:FieldItemEntryViewModel">
+            <StackPanel Spacing="12">
+              <Border Classes="card">
+                <Grid ColumnDefinitions="Auto,*">
+                  <Border Width="72" Height="72" CornerRadius="8" Background="#14808080" Margin="0,0,20,0"
+                          IsVisible="{Binding Owner.HasIcons}">
+                    <Image RenderOptions.BitmapInterpolationMode="None" Width="64" Height="64" Source="{Binding Icon}" />
+                  </Border>
+                  <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+                    <TextBlock Classes="muted" Text="{Binding KindLabel}" />
+                    <TextBlock Classes="h1" FontSize="30" Text="{Binding Name}" />
+                    <TextBlock Classes="muted" Text="{Binding Location, StringFormat='Lieu : {0}'}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+
+              <Border Classes="card">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="h2" Margin="0" Text="Contenu" />
+                  <Grid ColumnDefinitions="120,*,24,120,160" RowSpacing="8">
+                    <TextBlock VerticalAlignment="Center" Text="Objet" />
+                    <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding Owner.ItemNames}" SelectedIndex="{Binding Item, Mode=TwoWay}" />
+                    <TextBlock Grid.Column="3" VerticalAlignment="Center" Text="Quantité" />
+                    <NumericUpDown Grid.Column="4" Minimum="1" Maximum="{Binding MaxQuantity}" FormatString="0"
+                                   Value="{Binding Quantity}" />
+                  </Grid>
+                  <TextBlock Foreground="#E0A030" TextWrapping="Wrap" Text="{Binding Warning}" IsVisible="{Binding HasWarning}" />
+                  <TextBlock Classes="muted" TextWrapping="Wrap"
+                             Text="Seuls l'objet et la quantité sont modifiés : la position de l'objet sur la carte et le drapeau « déjà ramassé » restent identiques." />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+
+      <!-- Pickup Ability-->
+      <Border Classes="card" IsVisible="{Binding HasPickup}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="h2" Margin="0" Text="Ramassage" />
+          <TextBlock Classes="muted" TextWrapping="Wrap"
+                     Text="Objets qu'un Pokémon doté du talent Ramassage peut trouver après un combat. Le jeu choisit dans ces listes selon le niveau du Pokémon (les premiers objets aux bas niveaux)." />
+          <TextBlock Text="Objets courants" FontWeight="SemiBold" />
+          <ItemsControl ItemsSource="{Binding PickupCommon}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="6" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PickupSlotViewModel">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <TextBlock Classes="muted" VerticalAlignment="Center" Width="22" TextAlignment="Right" Text="{Binding Label}" />
+                  <ComboBox Width="170" ItemsSource="{Binding $parent[UserControl].((vm:FieldItemEditorViewModel)DataContext).ItemNames}"
+                            SelectedIndex="{Binding Item, Mode=TwoWay}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Text="Objets rares" FontWeight="SemiBold" />
+          <ItemsControl ItemsSource="{Binding PickupRare}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="6" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PickupSlotViewModel">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <TextBlock Classes="muted" VerticalAlignment="Center" Width="22" TextAlignment="Right" Text="{Binding Label}" />
+                  <ComboBox Width="170" ItemsSource="{Binding $parent[UserControl].((vm:FieldItemEditorViewModel)DataContext).ItemNames}"
+                            SelectedIndex="{Binding Item, Mode=TwoWay}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

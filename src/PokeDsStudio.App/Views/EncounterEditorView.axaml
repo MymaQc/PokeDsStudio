@@ -1,0 +1,120 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PokeDsStudio.App.ViewModels"
+             x:Class="PokeDsStudio.App.Views.EncounterEditorView"
+             x:DataType="vm:EncounterEditorViewModel">
+  <Grid ColumnDefinitions="300,*">
+    <!-- Zone list-->
+    <DockPanel Margin="12">
+      <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+        <TextBox Watermark="Rechercher (lieu, Pokémon ou n°)…" Text="{Binding Filter}" />
+        <TextBlock Classes="muted" Text="{Binding ModifiedCount, StringFormat='{}{0} zone(s) modifiée(s)'}" />
+      </StackPanel>
+      <ListBox ItemsSource="{Binding Zones}" SelectedItem="{Binding Selected}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:EncounterZoneViewModel">
+            <StackPanel Spacing="2" Opacity="{Binding ListOpacity}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxWidth="200" />
+                <TextBlock Classes="muted" Text="{Binding Number}" />
+                <TextBlock Text="●" Foreground="#FF9800" IsVisible="{Binding IsModified}" ToolTip.Tip="Modifiée" />
+              </StackPanel>
+              <TextBlock Classes="muted" FontSize="12" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <!-- Zone details-->
+    <DockPanel Grid.Column="1" Margin="12,12,0,0" IsVisible="{Binding HasSelection}">
+      <Border DockPanel.Dock="Top" Classes="card" Margin="0,0,24,12">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="muted" Text="{Binding Selected.Number}" />
+            <TextBlock Classes="h1" Text="{Binding Selected.Name}" TextWrapping="Wrap" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasSeasons}">
+              <TextBlock VerticalAlignment="Center" Text="{Binding SeasonLabel}" />
+              <ComboBox MinWidth="140" ItemsSource="{Binding Seasons}"
+                        SelectedIndex="{Binding SelectedSeasonIndex, Mode=TwoWay}" />
+            </StackPanel>
+            <CheckBox Content="Afficher les sections vides" IsChecked="{Binding ShowEmptySections}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <ScrollViewer>
+        <StackPanel Margin="0,0,24,24" Spacing="12">
+          <TextBlock Classes="muted" IsVisible="{Binding HasNoVisibleSection}"
+                     Text="Aucune rencontre dans cette zone. Cochez « Afficher les sections vides » pour en ajouter." />
+          <ItemsControl ItemsSource="{Binding Sections}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Spacing="12" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:EncounterSectionViewModel">
+                <Border Classes="card">
+                  <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Classes="h2" Margin="0" VerticalAlignment="Center" Text="{Binding Name}" />
+                      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasRate}">
+                        <TextBlock VerticalAlignment="Center" Text="Taux de rencontre" />
+                        <NumericUpDown Width="120" Minimum="0" Maximum="255" FormatString="0" Value="{Binding Rate}" />
+                      </StackPanel>
+                    </Grid>
+                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Note}" IsVisible="{Binding HasNote}" />
+                    <ItemsControl ItemsSource="{Binding Slots}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <WrapPanel />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:EncounterSlotViewModel">
+                          <Border Width="340" Margin="0,0,8,8" Padding="8" CornerRadius="6" Background="#14808080">
+                            <Grid ColumnDefinitions="68,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
+                              <Border Grid.RowSpan="3" Width="64" Height="64" VerticalAlignment="Center">
+                                <Image RenderOptions.BitmapInterpolationMode="None" Width="64" Height="64" Source="{Binding Sprite}" />
+                              </Border>
+                              <Grid Grid.Column="1" ColumnDefinitions="*,Auto">
+                                <TextBlock Classes="muted" Text="{Binding Number}" />
+                                <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding PercentText}"
+                                           ToolTip.Tip="Probabilité de l'emplacement" />
+                              </Grid>
+                              <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch"
+                                        ItemsSource="{Binding $parent[UserControl].((vm:EncounterEditorViewModel)DataContext).SpeciesNames}"
+                                        SelectedIndex="{Binding SpeciesIndex, Mode=TwoWay}" />
+                              <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                                <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasLevels}">
+                                  <TextBlock VerticalAlignment="Center" Text="Niv." />
+                                  <NumericUpDown Width="56" MinWidth="0" ShowButtonSpinner="False" Minimum="0" Maximum="100" FormatString="0"
+                                                 Value="{Binding MinLevel}" ToolTip.Tip="{Binding LevelLabel}" />
+                                  <TextBlock VerticalAlignment="Center" Text="à" IsVisible="{Binding HasLevelRange}" />
+                                  <NumericUpDown Width="56" MinWidth="0" ShowButtonSpinner="False" Minimum="0" Maximum="100" FormatString="0"
+                                                 Value="{Binding MaxLevel}" IsVisible="{Binding HasLevelRange}" ToolTip.Tip="Niv. max" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="4" Margin="6,0,0,0" IsVisible="{Binding HasForm}">
+                                  <TextBlock VerticalAlignment="Center" Text="Forme" />
+                                  <NumericUpDown Width="48" MinWidth="0" ShowButtonSpinner="False" Minimum="0" Maximum="31" FormatString="0"
+                                                 Value="{Binding Form}" />
+                                </StackPanel>
+                              </StackPanel>
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Grid>
+</UserControl>

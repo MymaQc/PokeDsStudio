@@ -1,0 +1,151 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PokeDsStudio.App.ViewModels"
+             x:Class="PokeDsStudio.App.Views.TradeEditorView"
+             x:DataType="vm:TradeEditorViewModel">
+  <Grid ColumnDefinitions="320,*">
+    <!-- Trade list-->
+    <DockPanel Margin="12">
+      <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,8">
+        <TextBlock Classes="h2" Margin="0" Text="Échanges en jeu" />
+        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Status}" />
+        <TextBlock Classes="muted" Text="{Binding ModifiedCount, StringFormat='{}{0} modifié(s)'}" />
+      </StackPanel>
+      <ListBox ItemsSource="{Binding Entries}" SelectedItem="{Binding Selected}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:TradeEntryViewModel">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Image RenderOptions.BitmapInterpolationMode="None" Width="40" Height="40" Source="{Binding GivenSprite}" />
+              <TextBlock VerticalAlignment="Center" Classes="muted" Text="{Binding Number}" Width="32" />
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="muted" FontSize="12" Text="{Binding Summary}" />
+              </StackPanel>
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <!-- Trade record-->
+    <ScrollViewer Grid.Column="1">
+      <ContentControl Content="{Binding Selected}" Margin="12,12,24,24">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="vm:TradeEntryViewModel">
+            <StackPanel Spacing="12">
+              <Border Classes="card">
+                <Grid ColumnDefinitions="*,Auto,*">
+                  <!-- Pokémon received-->
+                  <StackPanel Spacing="8">
+                    <TextBlock Classes="muted" Text="Pokémon reçu" />
+                    <Border Width="136" Height="136" CornerRadius="8" Background="#14808080" HorizontalAlignment="Left">
+                      <Image RenderOptions.BitmapInterpolationMode="None" Width="128" Height="128" Source="{Binding GivenSprite}" />
+                    </Border>
+                    <ComboBox HorizontalAlignment="Stretch" MaxWidth="260"
+                              ItemsSource="{Binding Owner.PokemonNames}"
+                              SelectedIndex="{Binding GivenSpecies, Mode=TwoWay}" />
+                    <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding Owner.IsGen5}">
+                      <TextBlock VerticalAlignment="Center" Text="N." />
+                      <NumericUpDown Minimum="1" Maximum="100" FormatString="0" Width="110" Value="{Binding Level}" />
+                      <TextBlock VerticalAlignment="Center" Classes="muted" Text="Forme" />
+                      <NumericUpDown Minimum="0" Maximum="31" FormatString="0" Width="110" Value="{Binding Form}" />
+                    </StackPanel>
+                    <TextBlock Classes="muted" TextWrapping="Wrap" MaxWidth="260" IsVisible="{Binding Owner.IsGen4}"
+                               Text="En Gen 4, le Pokémon reçu prend le niveau de celui que l'on donne." />
+                  </StackPanel>
+                  <TextBlock Grid.Column="1" Text="⇄" FontSize="36" VerticalAlignment="Center" Margin="24,0" Classes="muted" />
+                  <!-- Pokémon requested-->
+                  <StackPanel Grid.Column="2" Spacing="8">
+                    <TextBlock Classes="muted" Text="Pokémon demandé" />
+                    <Border Width="136" Height="136" CornerRadius="8" Background="#14808080" HorizontalAlignment="Left">
+                      <Image RenderOptions.BitmapInterpolationMode="None" Width="128" Height="128" Source="{Binding RequestedSprite}" />
+                    </Border>
+                    <ComboBox HorizontalAlignment="Stretch" MaxWidth="260"
+                              ItemsSource="{Binding Owner.PokemonNames}"
+                              SelectedIndex="{Binding RequestedSpecies, Mode=TwoWay}" />
+                    <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding Owner.IsGen5}">
+                      <TextBlock VerticalAlignment="Center" Text="Sexe demandé" />
+                      <ComboBox MinWidth="140" ItemsSource="{Binding Owner.RequestedGenders}"
+                                SelectedIndex="{Binding RequestedGender, Mode=TwoWay}" />
+                    </StackPanel>
+                  </StackPanel>
+                </Grid>
+              </Border>
+
+              <Border Classes="card">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="h2" Margin="0" Text="Surnom et dresseur d'origine" />
+                  <TextBlock Classes="muted" IsVisible="{Binding !HasTexts}"
+                             Text="Textes introuvables pour cette ROM : surnom et nom non modifiables." />
+                  <Grid ColumnDefinitions="130,*,24,130,*" RowDefinitions="Auto,Auto" RowSpacing="8" IsEnabled="{Binding HasTexts}">
+                    <TextBlock VerticalAlignment="Center" Text="Surnom" />
+                    <TextBox Grid.Column="1" Text="{Binding Nickname}" MaxLength="{Binding MaxNickname}" />
+                    <TextBlock Grid.Column="3" VerticalAlignment="Center" Text="Dresseur" />
+                    <TextBox Grid.Column="4" Text="{Binding OtName}" MaxLength="{Binding MaxOtName}" />
+                  </Grid>
+                  <Grid ColumnDefinitions="130,*,24,130,*" RowDefinitions="Auto" RowSpacing="8">
+                    <TextBlock VerticalAlignment="Center" Text="N° de dresseur" />
+                    <StackPanel Grid.Column="1" Spacing="2">
+                      <NumericUpDown Minimum="0" Maximum="4294967295" FormatString="0" Value="{Binding OtId}" />
+                      <TextBlock Classes="muted" FontSize="12" Text="{Binding PublicId}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="3" VerticalAlignment="Center" Text="Sexe du dresseur" />
+                    <ComboBox Grid.Column="4" HorizontalAlignment="Stretch" VerticalAlignment="Top"
+                              ItemsSource="{Binding Owner.OtGenders}" SelectedIndex="{Binding OtGender, Mode=TwoWay}" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <Border Classes="card">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="h2" Margin="0" Text="Caractéristiques" />
+                  <Grid ColumnDefinitions="130,*,24,130,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                    <TextBlock VerticalAlignment="Center" Text="Objet tenu" />
+                    <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding Owner.ItemNames}" SelectedIndex="{Binding HeldItem, Mode=TwoWay}" />
+                    <TextBlock Grid.Column="3" VerticalAlignment="Center" Text="Nature" />
+                    <ComboBox Grid.Column="4" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding Owner.Natures}" SelectedIndex="{Binding Nature, Mode=TwoWay}" />
+
+                    <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="PID" IsVisible="{Binding Owner.IsGen4}" />
+                    <StackPanel Grid.Row="1" Grid.Column="1" Spacing="2" IsVisible="{Binding Owner.IsGen4}">
+                      <NumericUpDown Minimum="0" Maximum="4294967295" FormatString="0" Value="{Binding Pid}" />
+                      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                                 Text="Le PID fixe la nature, le sexe et le talent." />
+                    </StackPanel>
+
+                    <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Sexe" IsVisible="{Binding Owner.IsGen5}" />
+                    <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" IsVisible="{Binding Owner.IsGen5}"
+                              ItemsSource="{Binding Owner.Genders}" SelectedIndex="{Binding Gender, Mode=TwoWay}" />
+                    <TextBlock Grid.Row="1" Grid.Column="3" VerticalAlignment="Center" Text="Talent" IsVisible="{Binding Owner.IsGen5}" />
+                    <ComboBox Grid.Row="1" Grid.Column="4" HorizontalAlignment="Stretch" IsVisible="{Binding Owner.IsGen5}"
+                              ItemsSource="{Binding Owner.AbilitySlots}" SelectedIndex="{Binding AbilitySlot, Mode=TwoWay}" />
+                  </Grid>
+
+                  <TextBlock Classes="muted" Text="IV (0 à 31)" Margin="0,4,0,0" />
+                  <ItemsControl ItemsSource="{Binding Ivs}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:TradeIvViewModel">
+                        <StackPanel Width="150" Margin="0,0,12,8" Spacing="4">
+                          <TextBlock Text="{Binding Label}" />
+                          <NumericUpDown Minimum="0" Maximum="31" FormatString="0" Value="{Binding Value}"
+                                         IsEnabled="{Binding !IsRandom}" />
+                          <CheckBox Content="Aléatoire" IsChecked="{Binding IsRandom}" IsVisible="{Binding CanBeRandom}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

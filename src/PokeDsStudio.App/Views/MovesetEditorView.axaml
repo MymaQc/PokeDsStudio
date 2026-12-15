@@ -1,0 +1,174 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PokeDsStudio.App.ViewModels"
+             x:Class="PokeDsStudio.App.Views.MovesetEditorView"
+             x:DataType="vm:MovesetEditorViewModel">
+  <Grid ColumnDefinitions="280,*">
+    <!-- Pokémon list-->
+    <DockPanel Margin="12">
+      <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+        <TextBox Watermark="Rechercher (nom ou numéro)…" Text="{Binding Filter}" />
+        <TextBlock Classes="muted" Text="{Binding ModifiedCount, StringFormat='{}{0} modifié(s)'}" />
+      </StackPanel>
+      <ListBox ItemsSource="{Binding Entries}" SelectedItem="{Binding Selected}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:MovesetSpeciesViewModel">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Image RenderOptions.BitmapInterpolationMode="None" Width="40" Height="40" Source="{Binding Sprite}" />
+              <TextBlock VerticalAlignment="Center" Classes="muted" Text="{Binding Number}" Width="44" />
+              <TextBlock VerticalAlignment="Center" Text="{Binding Name}" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <!-- Details-->
+    <ScrollViewer Grid.Column="1">
+      <ContentControl Content="{Binding Selected}" Margin="12,12,24,24">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="vm:MovesetSpeciesViewModel">
+            <StackPanel Spacing="12">
+              <!-- Header-->
+              <Border Classes="card">
+                <StackPanel Orientation="Horizontal" Spacing="16">
+                  <Border Width="104" Height="104" CornerRadius="8" Background="#14808080">
+                    <Image RenderOptions.BitmapInterpolationMode="None" Width="96" Height="96" Source="{Binding Sprite}" />
+                  </Border>
+                  <StackPanel VerticalAlignment="Center" Spacing="4">
+                    <TextBlock Classes="muted" Text="{Binding Number}" />
+                    <TextBlock Classes="h1" Text="{Binding Name}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <!-- Level-up moves-->
+              <Border Classes="card">
+                <StackPanel Spacing="6">
+                  <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                      <Button Content="Trier par niveau" Command="{Binding SortLevelMovesCommand}" />
+                      <Button Content="Ajouter une capacité" Command="{Binding AddLevelMoveCommand}" />
+                    </StackPanel>
+                    <TextBlock Classes="h2" Margin="0" VerticalAlignment="Center" Text="Capacités apprises par niveau" />
+                  </DockPanel>
+                  <Grid ColumnDefinitions="110,320,Auto" Margin="0,4,0,0">
+                    <TextBlock Classes="muted" Text="Niveau" />
+                    <TextBlock Grid.Column="1" Classes="muted" Margin="8,0,0,0" Text="Capacité" />
+                  </Grid>
+                  <ItemsControl ItemsSource="{Binding LevelMoves}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:LevelMoveViewModel">
+                        <Grid ColumnDefinitions="110,320,Auto" Margin="0,2">
+                          <NumericUpDown Minimum="1" Maximum="100" FormatString="0" Value="{Binding Level}" />
+                          <ComboBox Grid.Column="1" Margin="8,0,0,0" HorizontalAlignment="Stretch"
+                                    ItemsSource="{Binding $parent[UserControl].((vm:MovesetEditorViewModel)DataContext).MoveNames}"
+                                    SelectedIndex="{Binding Move, Mode=TwoWay}" />
+                          <Button Grid.Column="2" Margin="8,0,0,0" Content="✕" ToolTip.Tip="Retirer"
+                                  Command="{Binding $parent[ItemsControl].((vm:MovesetSpeciesViewModel)DataContext).RemoveLevelMoveCommand}"
+                                  CommandParameter="{Binding}" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+
+              <!-- Evolutions-->
+              <Border Classes="card">
+                <StackPanel Spacing="6">
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Ajouter une évolution"
+                            Command="{Binding AddEvolutionCommand}" IsEnabled="{Binding CanAddEvolution}" />
+                    <TextBlock Classes="h2" Margin="0" VerticalAlignment="Center" Text="Évolutions (7 au maximum)" />
+                  </DockPanel>
+                  <ItemsControl ItemsSource="{Binding Evolutions}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:EvolutionViewModel">
+                        <Grid ColumnDefinitions="300,230,Auto,220,Auto" Margin="0,4">
+                          <ComboBox HorizontalAlignment="Stretch"
+                                    ItemsSource="{Binding $parent[UserControl].((vm:MovesetEditorViewModel)DataContext).MethodLabels}"
+                                    SelectedIndex="{Binding MethodCode, Mode=TwoWay}" />
+
+                          <!-- Parameter depending on the method-->
+                          <Panel Grid.Column="1" Margin="8,0,0,0">
+                            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsLevel}">
+                              <TextBlock VerticalAlignment="Center" Text="Niv." />
+                              <NumericUpDown Width="110" Minimum="1" Maximum="100" FormatString="0" Value="{Binding LevelParameter}" />
+                            </StackPanel>
+                            <ComboBox HorizontalAlignment="Stretch" IsVisible="{Binding IsItem}"
+                                      ItemsSource="{Binding $parent[UserControl].((vm:MovesetEditorViewModel)DataContext).ItemNames}"
+                                      SelectedIndex="{Binding ItemParameter, Mode=TwoWay}" />
+                            <ComboBox HorizontalAlignment="Stretch" IsVisible="{Binding IsMove}"
+                                      ItemsSource="{Binding $parent[UserControl].((vm:MovesetEditorViewModel)DataContext).MoveNames}"
+                                      SelectedIndex="{Binding MoveParameter, Mode=TwoWay}" />
+                            <ComboBox HorizontalAlignment="Stretch" IsVisible="{Binding IsSpecies}"
+                                      ItemsSource="{Binding $parent[UserControl].((vm:MovesetEditorViewModel)DataContext).SpeciesNames}"
+                                      SelectedIndex="{Binding SpeciesParameter, Mode=TwoWay}" />
+                            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsValue}">
+                              <TextBlock VerticalAlignment="Center" Text="Valeur" />
+                              <NumericUpDown Width="130" Minimum="0" Maximum="65535" FormatString="0" Value="{Binding ValueParameter}" />
+                            </StackPanel>
+                          </Panel>
+
+                          <TextBlock Grid.Column="2" Margin="12,0" VerticalAlignment="Center" Text="→" FontSize="18" />
+                          <ComboBox Grid.Column="3" HorizontalAlignment="Stretch"
+                                    ItemsSource="{Binding $parent[UserControl].((vm:MovesetEditorViewModel)DataContext).SpeciesNames}"
+                                    SelectedIndex="{Binding Target, Mode=TwoWay}" />
+                          <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8" Margin="8,0,0,0">
+                            <Image RenderOptions.BitmapInterpolationMode="None" Width="40" Height="40" Source="{Binding TargetSprite}" />
+                            <Button VerticalAlignment="Center" Content="✕" ToolTip.Tip="Retirer"
+                                    Command="{Binding $parent[ItemsControl].((vm:MovesetSpeciesViewModel)DataContext).RemoveEvolutionCommand}"
+                                    CommandParameter="{Binding}" />
+                          </StackPanel>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Classes="muted" TextWrapping="Wrap" FontSize="12"
+                             Text="Le paramètre affiché dépend de la méthode : niveau, objet, capacité connue ou espèce requise." />
+                </StackPanel>
+              </Border>
+
+              <!-- Egg moves-->
+              <Border Classes="card"
+                      IsVisible="{Binding $parent[UserControl].((vm:MovesetEditorViewModel)DataContext).HasEggMoves}">
+                <StackPanel Spacing="6">
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Ajouter une capacité Œuf" Command="{Binding AddEggMoveCommand}" />
+                    <TextBlock Classes="h2" Margin="0" VerticalAlignment="Center" Text="Capacités Œuf" />
+                  </DockPanel>
+                  <TextBlock Classes="muted" FontSize="12"
+                             Text="{Binding $parent[UserControl].((vm:MovesetEditorViewModel)DataContext).EggSpaceText}"
+                             IsVisible="{Binding !!$parent[UserControl].((vm:MovesetEditorViewModel)DataContext).EggSpaceText.Length}" />
+                  <TextBlock Foreground="#E53935" FontWeight="SemiBold" TextWrapping="Wrap"
+                             Text="Place dépassée : retirez des capacités Œuf (ici ou sur d'autres Pokémon) avant d'enregistrer."
+                             IsVisible="{Binding $parent[UserControl].((vm:MovesetEditorViewModel)DataContext).EggSpaceExceeded}" />
+                  <ItemsControl ItemsSource="{Binding EggMoves}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:EggMoveViewModel">
+                        <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,2,12,2">
+                          <ComboBox Width="220"
+                                    ItemsSource="{Binding $parent[UserControl].((vm:MovesetEditorViewModel)DataContext).MoveNames}"
+                                    SelectedIndex="{Binding Move, Mode=TwoWay}" />
+                          <Button Content="✕" ToolTip.Tip="Retirer"
+                                  Command="{Binding $parent[ItemsControl].((vm:MovesetSpeciesViewModel)DataContext).RemoveEggMoveCommand}"
+                                  CommandParameter="{Binding}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

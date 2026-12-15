@@ -1,0 +1,253 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:PokeDsStudio.App.ViewModels"
+        xmlns:views="using:PokeDsStudio.App.Views"
+        x:Class="PokeDsStudio.App.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="{Binding WindowTitle}"
+        Icon="/Assets/icon.png"
+        Width="1280" Height="800" MinWidth="900" MinHeight="600"
+        WindowStartupLocation="CenterScreen">
+  <Window.Styles>
+    <!-- Many tabs: compact headers to fit in a single column-->
+    <Style Selector="TabControl#Tabs > TabItem">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="MinHeight" Value="28" />
+      <Setter Property="Padding" Value="12,2" />
+    </Style>
+  </Window.Styles>
+  <DockPanel>
+    <!-- Menu-->
+    <Menu DockPanel.Dock="Top" Padding="8,2">
+      <MenuItem Header="_Fichier">
+        <MenuItem Header="_Ouvrir une ROM ou un projet…" InputGesture="Ctrl+O" Click="OnOpen" IsEnabled="{Binding !IsBusy}" />
+        <Separator />
+        <MenuItem Header="_Enregistrer le projet" InputGesture="Ctrl+S" Click="OnSaveProject" IsEnabled="{Binding IsRomLoaded}" />
+        <MenuItem Header="Enregistrer le projet _sous…" InputGesture="Ctrl+Shift+S" Click="OnSaveProjectAs" IsEnabled="{Binding IsRomLoaded}" />
+        <Separator />
+        <MenuItem Header="E_xporter la ROM…" InputGesture="Ctrl+E" Click="OnSaveRom" IsEnabled="{Binding IsRomLoaded}" />
+        <MenuItem Header="Générer un _rapport HTML…" Click="OnSaveReport" IsEnabled="{Binding IsRomLoaded}" />
+        <Separator />
+        <MenuItem Header="_Tester dans l'émulateur" InputGesture="F5" Click="OnTestInEmulator" IsEnabled="{Binding IsRomLoaded}" />
+        <MenuItem Header="Choisir l'é_mulateur…" Click="OnChooseEmulator" />
+        <Separator />
+        <MenuItem Header="_Quitter" Click="OnQuit" />
+      </MenuItem>
+      <MenuItem Header="É_dition">
+        <MenuItem Header="_Annuler" InputGesture="Ctrl+Z" Click="OnUndo" IsEnabled="{Binding CanUndo}" />
+        <MenuItem Header="_Rétablir" InputGesture="Ctrl+Y" Click="OnRedo" IsEnabled="{Binding CanRedo}" />
+        <Separator />
+        <MenuItem Header="_Vérifier le projet…" Click="OnValidate" IsEnabled="{Binding IsRomLoaded}" />
+      </MenuItem>
+      <MenuItem Header="_Affichage">
+        <MenuItem Header="_Thème">
+          <MenuItem Header="Comme _Windows" ToggleType="Radio" GroupName="theme" IsChecked="{Binding IsThemeSystem}" />
+          <MenuItem Header="_Clair" ToggleType="Radio" GroupName="theme" IsChecked="{Binding IsThemeLight}" />
+          <MenuItem Header="_Sombre" ToggleType="Radio" GroupName="theme" IsChecked="{Binding IsThemeDark}" />
+        </MenuItem>
+      </MenuItem>
+    </Menu>
+
+    <!-- Top bar-->
+    <Border DockPanel.Dock="Top" Padding="16,10" BorderThickness="0,1,0,1"
+            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="2">
+          <TextBlock Classes="h1" Text="{Binding GameTitle}" />
+          <TextBlock Classes="muted" Text="{Binding GameDetails}" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Content="Annuler" Click="OnUndo" IsEnabled="{Binding CanUndo}" ToolTip.Tip="{Binding UndoTip}" />
+          <Button Content="Rétablir" Click="OnRedo" IsEnabled="{Binding CanRedo}" ToolTip.Tip="{Binding RedoTip}" />
+          <Button Content="Ouvrir…" Click="OnOpen" IsEnabled="{Binding !IsBusy}" ToolTip.Tip="Ouvrir une ROM (.nds) ou un projet (.pdsproj) — Ctrl+O" />
+          <Button Content="Enregistrer le projet" Click="OnSaveProject" ToolTip.Tip="Enregistre vos modifications dans un projet .pdsproj (sans la ROM) — Ctrl+S">
+            <Button.IsEnabled>
+              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="IsRomLoaded" />
+                <Binding Path="!IsBusy" />
+              </MultiBinding>
+            </Button.IsEnabled>
+          </Button>
+          <Button Content="▶ Tester" Click="OnTestInEmulator"
+                  ToolTip.Tip="Crée une ROM de test et la lance dans votre émulateur (melonDS, DeSmuME…) — F5">
+            <Button.IsEnabled>
+              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="IsRomLoaded" />
+                <Binding Path="!IsBusy" />
+              </MultiBinding>
+            </Button.IsEnabled>
+          </Button>
+          <Button Content="Exporter la ROM…" Classes="accent" Click="OnSaveRom" ToolTip.Tip="Vérifie le projet puis crée une nouvelle ROM jouable — Ctrl+E">
+            <Button.IsEnabled>
+              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="IsRomLoaded" />
+                <Binding Path="!IsBusy" />
+              </MultiBinding>
+            </Button.IsEnabled>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Status bar-->
+    <Border DockPanel.Dock="Bottom" Padding="16,6" BorderThickness="0,1,0,0"
+            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <ProgressBar IsIndeterminate="True" Width="80" IsVisible="{Binding IsBusy}" />
+        <TextBlock Text="{Binding Status}" />
+      </StackPanel>
+    </Border>
+
+    <TabControl x:Name="Tabs" TabStripPlacement="Left" Padding="0" SelectionChanged="OnTabChanged">
+      <TabItem Header="Accueil">
+        <ScrollViewer>
+          <StackPanel Margin="24" Spacing="12" MaxWidth="900" HorizontalAlignment="Left">
+            <TextBlock Classes="h1" Text="Bienvenue dans PokeDsStudio" />
+            <TextBlock TextWrapping="Wrap"
+                       Text="Ouvrez votre propre ROM (fichier .nds), modifiez le jeu, puis enregistrez une nouvelle ROM. Le fichier d'origine n'est jamais modifié, et aucune donnée du jeu n'est fournie avec le logiciel : sprites et textes sont lus depuis votre ROM." />
+            <Border Classes="card">
+              <StackPanel Spacing="4">
+                <TextBlock Classes="h2" Margin="0" Text="Jeux pris en charge" />
+                <ItemsControl ItemsSource="{x:Static vm:MainWindowViewModel.SupportedGames}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Text="{Binding StringFormat='• {0}'}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+            <Border Classes="card" IsVisible="{Binding IsRomLoaded}">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="h2" Margin="0" Text="Projet et historique" />
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="Un projet (.pdsproj) garde vos modifications sans contenir la ROM : il se rouvre sur votre ROM d’origine. Un point de restauration est créé à chaque changement d’onglet ; Ctrl+Z / Ctrl+Y pour annuler ou rétablir." />
+                <TextBlock Text="Notes du projet" />
+                <TextBox Text="{Binding ProjectNotes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60" Watermark="Idées, réglages utilisés, choses à vérifier…" />
+                <TextBlock Text="Historique (du plus ancien au plus récent)" />
+                <ListBox x:Name="HistoryList" ItemsSource="{Binding HistoryLabels}" SelectedIndex="{Binding HistoryIndex, Mode=OneWay}" MaxHeight="220" />
+                <Button Content="Revenir à l’état sélectionné" Click="OnGoToHistory" IsEnabled="{Binding !IsBusy}" />
+              </StackPanel>
+            </Border>
+            <Border Classes="card" IsVisible="{Binding !!Warnings.Count}">
+              <StackPanel Spacing="4">
+                <TextBlock Classes="h2" Margin="0" Text="⚠ Points à vérifier" />
+                <ItemsControl ItemsSource="{Binding Warnings}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <TabItem Header="Pokémon" IsEnabled="{Binding PokemonEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:PokemonEditorView DataContext="{Binding PokemonEditor}" />
+      </TabItem>
+
+      <TabItem Header="Textes" IsEnabled="{Binding TextEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:TextEditorView DataContext="{Binding TextEditor}" />
+      </TabItem>
+
+      <TabItem Header="Évolutions et attaques" IsEnabled="{Binding MovesetEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:MovesetEditorView DataContext="{Binding MovesetEditor}" />
+      </TabItem>
+
+      <TabItem Header="Dresseurs" IsEnabled="{Binding TrainerEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:TrainerEditorView DataContext="{Binding TrainerEditor}" />
+      </TabItem>
+
+      <TabItem Header="Rencontres" IsEnabled="{Binding EncounterEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:EncounterEditorView DataContext="{Binding EncounterEditor}" />
+      </TabItem>
+      <TabItem Header="Cartes" IsEnabled="{Binding MapEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:MapEditorView DataContext="{Binding MapEditor}" />
+      </TabItem>
+      <TabItem Header="Zones" IsEnabled="{Binding ZoneEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:ZoneEditorView DataContext="{Binding ZoneEditor}" />
+      </TabItem>
+      <!-- Shown only if the game has any (DP, HGSS).-->
+      <TabItem Header="Lieux spéciaux"
+               IsVisible="{Binding SpecialPlaces, Converter={x:Static ObjectConverters.IsNotNull}}"
+               IsEnabled="{Binding SpecialPlaces, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:SpecialPlacesView DataContext="{Binding SpecialPlaces}" />
+      </TabItem>
+      <TabItem Header="Capacités" IsEnabled="{Binding MoveEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:MoveEditorView DataContext="{Binding MoveEditor}" />
+      </TabItem>
+
+      <TabItem Header="CT / CS" IsEnabled="{Binding MachineEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:MachineEditorView DataContext="{Binding MachineEditor}" />
+      </TabItem>
+
+      <TabItem Header="Objets" IsEnabled="{Binding ItemEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:ItemEditorView DataContext="{Binding ItemEditor}" />
+      </TabItem>
+      <TabItem Header="Objets trouvés" IsEnabled="{Binding FieldItemEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:FieldItemEditorView DataContext="{Binding FieldItemEditor}" />
+      </TabItem>
+
+      <TabItem Header="Boutiques" IsEnabled="{Binding ShopEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:ShopEditorView DataContext="{Binding ShopEditor}" />
+      </TabItem>
+
+      <TabItem Header="Pokémon fixes" IsEnabled="{Binding StaticEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:StaticEncounterEditorView DataContext="{Binding StaticEditor}" />
+      </TabItem>
+
+      <TabItem Header="Échanges" IsEnabled="{Binding TradeEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:TradeEditorView DataContext="{Binding TradeEditor}" />
+      </TabItem>
+
+      <TabItem Header="Tuteurs" IsEnabled="{Binding TutorEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:TutorEditorView DataContext="{Binding TutorEditor}" />
+      </TabItem>
+
+      <!-- Shown only if the game has a recognized battle facility.-->
+      <TabItem Header="Installations"
+               IsVisible="{Binding FacilityEditor, Converter={x:Static ObjectConverters.IsNotNull}}"
+               IsEnabled="{Binding FacilityEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <DockPanel DataContext="{Binding FacilityEditor}">
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="12,12,12,0" IsVisible="{Binding HasSeveral}">
+            <TextBlock VerticalAlignment="Center" Text="Installation" />
+            <ComboBox Width="360" ItemsSource="{Binding Editors}" SelectedItem="{Binding Selected}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:FacilityEditorViewModel">
+                  <TextBlock Text="{Binding Title}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+          <views:FacilityEditorView DataContext="{Binding Selected}" />
+        </DockPanel>
+      </TabItem>
+
+      <TabItem Header="Table des types" IsEnabled="{Binding TypeChartEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:TypeChartEditorView DataContext="{Binding TypeChartEditor}" />
+      </TabItem>
+
+      <TabItem Header="Retouches" IsEnabled="{Binding TweaksEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:TweaksEditorView DataContext="{Binding TweaksEditor}" />
+      </TabItem>
+
+      <TabItem Header="Randomizer" IsEnabled="{Binding Randomizer, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:RandomizerView DataContext="{Binding Randomizer}" />
+      </TabItem>
+
+      <TabItem Header="Musique" IsEnabled="{Binding MusicEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:MusicEditorView DataContext="{Binding MusicEditor}" />
+      </TabItem>
+
+      <TabItem Header="Comparaison" IsEnabled="{Binding Comparison, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:ComparisonView DataContext="{Binding Comparison}" />
+      </TabItem>
+      <TabItem Header="Fichiers" IsEnabled="{Binding FileExplorer, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:FileExplorerView DataContext="{Binding FileExplorer}" />
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</Window>

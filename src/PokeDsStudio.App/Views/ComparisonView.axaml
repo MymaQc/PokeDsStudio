@@ -1,0 +1,57 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PokeDsStudio.App.ViewModels"
+             x:Class="PokeDsStudio.App.Views.ComparisonView"
+             x:DataType="vm:ComparisonViewModel">
+  <DockPanel Margin="12">
+    <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,12">
+      <TextBlock Classes="h2" Margin="0" Text="Comparaison avec la ROM d'origine" />
+      <TextBlock Classes="muted" TextWrapping="Wrap"
+                 Text="Liste lisible de tout ce que vos modifications et la randomisation ont changé : statistiques, attaques, dresseurs, rencontres, textes, retouches du jeu…" />
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Classes="accent" Content="Comparer" Click="OnRefresh" IsEnabled="{Binding !IsBusy}" />
+        <Button Content="Enregistrer (Markdown)…" Click="OnExport" IsEnabled="{Binding !IsBusy}" />
+        <ProgressBar IsIndeterminate="True" Width="80" IsVisible="{Binding IsBusy}" />
+        <TextBlock VerticalAlignment="Center" Text="{Binding Summary}" TextWrapping="Wrap" />
+      </StackPanel>
+    </StackPanel>
+    <Grid ColumnDefinitions="260,*">
+      <ListBox ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedGroup}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:DiffGroupViewModel">
+            <TextBlock Text="{Binding Header}" />
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <ScrollViewer Grid.Column="1" Margin="12,0,0,0">
+        <ItemsControl ItemsSource="{Binding SelectedGroup.Entries}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <VirtualizingStackPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:DiffEntryViewModel">
+              <Border Classes="card" Margin="0,0,0,8">
+                <Grid ColumnDefinitions="Auto,*">
+                  <Image Source="{Binding Icon}" Width="48" Height="48" Margin="0,0,10,0" VerticalAlignment="Top"
+                         IsVisible="{Binding HasIcon}" RenderOptions.BitmapInterpolationMode="None" />
+                  <StackPanel Grid.Column="1" Spacing="2">
+                    <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap" />
+                    <ItemsControl ItemsSource="{Binding Changes}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                          <SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Grid>
+  </DockPanel>
+</UserControl>

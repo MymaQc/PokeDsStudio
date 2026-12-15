@@ -1,0 +1,168 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PokeDsStudio.App.ViewModels"
+             x:Class="PokeDsStudio.App.Views.FacilityEditorView"
+             x:DataType="vm:FacilityEditorViewModel">
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="12,12,12,0">
+      <TextBlock Classes="h2" Margin="0" Text="{Binding Title}" />
+      <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Status}" />
+      <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Help}" IsVisible="{Binding Help, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding IsUnverified}"
+                 Text="⚠ Fichiers non vérifiés sur une ROM de ce jeu : vérifiez le résultat en jeu." />
+    </StackPanel>
+
+    <TabControl SelectedIndex="{Binding SelectedTab}" Margin="4,4,4,0">
+      <!-- Pokémon sets (editable)-->
+      <TabItem Header="Jeux de Pokémon">
+        <Grid ColumnDefinitions="320,*">
+          <DockPanel Margin="8">
+            <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+              <TextBox Watermark="Rechercher (Pokémon, objet ou numéro)…" Text="{Binding SetFilter}" />
+              <TextBlock Classes="muted" Text="{Binding ModifiedCount, StringFormat='{}{0} modifié(s)'}" />
+            </StackPanel>
+            <ListBox ItemsSource="{Binding Sets}" SelectedItem="{Binding SelectedSet}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:FacilitySetViewModel">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Image RenderOptions.BitmapInterpolationMode="None" Width="32" Height="32" Source="{Binding Icon}" />
+                    <TextBlock VerticalAlignment="Center" Classes="muted" Text="{Binding Number}" Width="40" />
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="muted" FontSize="12" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+
+          <ScrollViewer Grid.Column="1">
+            <ContentControl Content="{Binding SelectedSet}" Margin="8,8,24,24">
+              <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType="vm:FacilitySetViewModel">
+                  <StackPanel Spacing="12">
+                    <Border Classes="card">
+                      <Grid ColumnDefinitions="Auto,*">
+                        <Border Width="136" Height="136" CornerRadius="8" Background="#14808080" Margin="0,0,20,0" VerticalAlignment="Top">
+                          <Image RenderOptions.BitmapInterpolationMode="None" Width="128" Height="128" Source="{Binding Sprite}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="8">
+                          <TextBlock Classes="muted" Text="{Binding Number}" />
+                          <TextBlock Classes="h1" FontSize="28" Text="{Binding Display}" />
+                          <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="8" MaxWidth="520" HorizontalAlignment="Left">
+                            <TextBlock VerticalAlignment="Center" Text="Pokémon" />
+                            <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                      ItemsSource="{Binding Owner.PokemonNames}" SelectedIndex="{Binding Species, Mode=TwoWay}" />
+                            <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Objet tenu" />
+                            <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch"
+                                      ItemsSource="{Binding Owner.ItemNames}" SelectedIndex="{Binding Item, Mode=TwoWay}" />
+                            <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="Nature" />
+                            <ComboBox Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch"
+                                      ItemsSource="{Binding Owner.Natures}" SelectedIndex="{Binding Nature, Mode=TwoWay}" />
+                            <TextBlock Grid.Row="3" VerticalAlignment="Center" Text="EV" />
+                            <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Spacing="12">
+                              <TextBlock VerticalAlignment="Center" Text="{Binding EvText}" />
+                              <TextBlock VerticalAlignment="Center" Classes="muted" Text="{Binding FormText}" />
+                            </StackPanel>
+                          </Grid>
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+
+                    <Border Classes="card">
+                      <StackPanel Spacing="8">
+                        <TextBlock Classes="h2" Margin="0" Text="Capacités" />
+                        <ItemsControl ItemsSource="{Binding Moves}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <UniformGrid Columns="2" />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FacilityMoveViewModel">
+                              <StackPanel Margin="0,0,12,8" Spacing="4">
+                                <TextBlock Classes="muted" Text="{Binding Label}" />
+                                <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding MoveNames}"
+                                          SelectedIndex="{Binding Move, Mode=TwoWay}" />
+                              </StackPanel>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+
+                    <Border Classes="card">
+                      <StackPanel Spacing="6">
+                        <TextBlock Classes="h2" Margin="0" Text="Dresseurs" />
+                        <TextBlock TextWrapping="Wrap" Text="{Binding UsedBy}" />
+                        <TextBlock Classes="muted" TextWrapping="Wrap"
+                                   Text="Le jeu évite deux Pokémon de même espèce ou de même objet dans une équipe : gardez-les distincts dans la liste de chaque dresseur." />
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+                </DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
+          </ScrollViewer>
+        </Grid>
+      </TabItem>
+
+      <!-- Trainers (read-only)-->
+      <TabItem Header="Dresseurs">
+        <Grid ColumnDefinitions="320,*">
+          <DockPanel Margin="8">
+            <TextBox DockPanel.Dock="Top" Margin="0,0,0,8" Watermark="Rechercher (classe, nom, numéro ou Pokémon)…" Text="{Binding TrainerFilter}" />
+            <ListBox ItemsSource="{Binding Trainers}" SelectedItem="{Binding SelectedTrainer}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:FacilityTrainerViewModel">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock VerticalAlignment="Center" Classes="muted" Text="{Binding Number}" Width="40" />
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="muted" FontSize="12" Text="{Binding Summary}" />
+                    </StackPanel>
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+
+          <ScrollViewer Grid.Column="1">
+            <ContentControl Content="{Binding SelectedTrainer}" Margin="8,8,24,24">
+              <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType="vm:FacilityTrainerViewModel">
+                  <Border Classes="card">
+                    <StackPanel Spacing="8">
+                      <TextBlock Classes="muted" Text="{Binding Number}" />
+                      <TextBlock Classes="h1" FontSize="28" Text="{Binding Display}" />
+                      <TextBlock Classes="muted" TextWrapping="Wrap"
+                                 Text="L’équipe est tirée au sort parmi ces jeux de Pokémon (lecture seule ; cliquez sur un jeu pour le modifier)." />
+                      <ItemsControl ItemsSource="{Binding Sets}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:FacilitySetViewModel">
+                            <Button Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                    Margin="0,1" Padding="6,2"
+                                    Command="{Binding Owner.OpenSetCommand}" CommandParameter="{Binding}">
+                              <Grid ColumnDefinitions="40,48,150,170,*">
+                                <Image RenderOptions.BitmapInterpolationMode="None" Width="32" Height="32" Source="{Binding Icon}" />
+                                <TextBlock Grid.Column="1" VerticalAlignment="Center" Classes="muted" Text="{Binding Number}" />
+                                <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="3" VerticalAlignment="Center" Classes="muted" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="4" VerticalAlignment="Center" FontSize="12" Text="{Binding MovesSummary}" TextTrimming="CharacterEllipsis" />
+                              </Grid>
+                            </Button>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
+          </ScrollViewer>
+        </Grid>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</UserControl>

@@ -1,0 +1,261 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PokeDsStudio.App.ViewModels"
+             x:Class="PokeDsStudio.App.Views.MapEditorView"
+             x:DataType="vm:MapEditorViewModel">
+  <UserControl.Styles>
+    <!-- Markers placed on the map (position and display order provided by the model)-->
+    <Style Selector="ItemsControl#MarkerLayer > ContentPresenter" x:DataType="vm:MapMarkerViewModel">
+      <Setter Property="Canvas.Left" Value="{Binding Left}" />
+      <Setter Property="Canvas.Top" Value="{Binding Top}" />
+      <Setter Property="ZIndex" Value="{Binding ZIndex}" />
+      <Setter Property="IsVisible" Value="{Binding IsVisible}" />
+    </Style>
+  </UserControl.Styles>
+  <Grid ColumnDefinitions="250,*,320">
+    <!-- Map list-->
+    <DockPanel Margin="12">
+      <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+        <TextBox Watermark="Rechercher (lieu, n° ou nom interne)…" Text="{Binding Filter}" />
+        <TextBlock Classes="muted" Text="{Binding Summary}" TextWrapping="Wrap" />
+        <TextBlock Classes="muted" Text="{Binding ModifiedCount, StringFormat='{}{0} fichier(s) d’événements modifié(s)'}" />
+      </StackPanel>
+      <ListBox ItemsSource="{Binding Maps}" SelectedItem="{Binding Selected}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:MapEntryViewModel">
+            <Grid ColumnDefinitions="46,*,Auto">
+              <TextBlock VerticalAlignment="Center" Classes="muted" Text="{Binding Number}" />
+              <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="muted" FontSize="11" Text="{Binding Details}" />
+              </StackPanel>
+              <TextBlock Grid.Column="2" VerticalAlignment="Center" Foreground="#E0A030" Text="{Binding ModifiedMark}"
+                         ToolTip.Tip="Événements modifiés" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <!-- Top-down view-->
+    <DockPanel Grid.Column="1" Margin="0,12,0,12">
+      <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,8">
+        <TextBlock Classes="h1" Text="{Binding MapTitle}" TextTrimming="CharacterEllipsis" />
+        <TextBlock Classes="muted" Text="{Binding MapDetails}" TextWrapping="Wrap" />
+        <TextBlock Classes="muted" Text="{Binding EventCounts}" TextWrapping="Wrap" />
+        <Grid ColumnDefinitions="Auto,160,*" Margin="0,4,0,0">
+          <TextBlock VerticalAlignment="Center" Text="Zoom" Margin="0,0,8,0" />
+          <Slider Grid.Column="1" Minimum="3" Maximum="28" Value="{Binding Zoom}" IsSnapToTickEnabled="True" TickFrequency="1" />
+          <TextBlock Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0" Classes="muted" FontSize="12"
+                     Text="{Binding HoverInfo}" TextTrimming="CharacterEllipsis" />
+        </Grid>
+      </StackPanel>
+      <TextBlock DockPanel.Dock="Bottom" Classes="muted" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
+                 Text="Cliquez sur un marqueur pour voir ses propriétés ; faites-le glisser (ou utilisez les flèches du clavier) pour le déplacer. Les blocs grisés appartiennent à des cartes voisines." />
+      <Border BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" CornerRadius="6"
+              Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" ClipToBounds="True">
+        <Panel>
+          <ScrollViewer x:Name="MapScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                        IsVisible="{Binding HasLayout}">
+            <Panel x:Name="Surface" Width="{Binding CanvasWidth}" Height="{Binding CanvasHeight}" Margin="8"
+                   HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent" Focusable="True">
+              <Image Source="{Binding TerrainImage}" Stretch="None" RenderOptions.BitmapInterpolationMode="None"
+                     HorizontalAlignment="Left" VerticalAlignment="Top" />
+              <ItemsControl x:Name="MarkerLayer" ItemsSource="{Binding Markers}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><Canvas /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:MapMarkerViewModel">
+                    <Border Width="{Binding Width}" Height="{Binding Height}" Background="{Binding Fill}"
+                            BorderBrush="{Binding Outline}" BorderThickness="{Binding OutlineThickness}"
+                            CornerRadius="{Binding Corner}" Cursor="Hand" ToolTip.Tip="{Binding ListLabel}">
+                      <TextBlock Text="{Binding Glyph}" FontSize="{Binding GlyphSize}" FontWeight="Bold"
+                                 Foreground="{Binding GlyphBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Panel>
+          </ScrollViewer>
+          <TextBlock IsVisible="{Binding HasNoLayout}" Margin="16" Classes="muted" TextWrapping="Wrap"
+                     Text="Cette carte n'a pas de terrain affichable (matrice vide ou inconnue). Ses événements restent listés à droite." />
+        </Panel>
+      </Border>
+    </DockPanel>
+
+    <!-- Encounters, selected event, list and legend-->
+    <ScrollViewer Grid.Column="2">
+      <StackPanel Margin="12,12,16,16" Spacing="12">
+        <Border CornerRadius="6" Padding="10,8" Background="#33E0A030" IsVisible="{Binding EditMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <TextBlock x:Name="EditMessageText" TextWrapping="Wrap" Text="{Binding EditMessage}" />
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="h2" Margin="0" Text="Rencontres" />
+            <TextBlock Text="{Binding WildSummary}" TextWrapping="Wrap" />
+            <Button Content="Ouvrir dans l’onglet Rencontres" Click="OnOpenEncounters" IsVisible="{Binding HasWild}"
+                    IsEnabled="{Binding CanOpenEncounters}" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" IsVisible="{Binding HasSelectedMarker}">
+          <StackPanel Spacing="10">
+          <ContentControl Content="{Binding SelectedMarker}">
+            <ContentControl.ContentTemplate>
+              <DataTemplate x:DataType="vm:MapMarkerViewModel">
+                <StackPanel Spacing="8">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Border Width="22" Height="22" CornerRadius="4" Background="{Binding Fill}" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Glyph}" FontWeight="Bold" Foreground="{Binding GlyphBrush}"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Classes="muted" Text="{Binding KindLabel}" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <TextBlock FontSize="18" FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap" />
+                  <Grid ColumnDefinitions="24,160" RowDefinitions="Auto,Auto" RowSpacing="6" IsEnabled="{Binding CanMove}">
+                    <TextBlock VerticalAlignment="Center" Text="X" />
+                    <NumericUpDown Grid.Column="1" Minimum="0" Maximum="{Binding MaxCoordinate}" FormatString="0" Increment="1"
+                                   Value="{Binding X}" />
+                    <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Y" />
+                    <NumericUpDown Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="{Binding MaxCoordinate}" FormatString="0" Increment="1"
+                                   Value="{Binding Y}" />
+                  </Grid>
+                  <TextBlock Classes="muted" FontSize="12" Text="{Binding PositionText, StringFormat='Position : {0}'}" />
+                  <TextBlock Foreground="#E0A030" TextWrapping="Wrap" Text="{Binding RailNote}" IsVisible="{Binding IsOnRail}" />
+                  <ItemsControl ItemsSource="{Binding Fields}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:EventField">
+                        <Grid ColumnDefinitions="120,*" Margin="0,2">
+                          <TextBlock VerticalAlignment="Center" Text="{Binding Name}" ToolTip.Tip="{Binding Hint}" />
+                          <NumericUpDown Grid.Column="1" MinWidth="0" Minimum="0" Maximum="{Binding Max}" FormatString="0"
+                                         Increment="1" Value="{Binding Value}" ToolTip.Tip="{Binding Hint}" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <ItemsControl ItemsSource="{Binding Properties}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:PropertyRow">
+                        <Grid ColumnDefinitions="120,*" Margin="0,2">
+                          <TextBlock Classes="muted" Text="{Binding Name}" />
+                          <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Button Content="Aller à la destination" Click="OnGoToDestination" IsVisible="{Binding IsWarp}"
+                          IsEnabled="{Binding CanGoToDestination}" />
+                </StackPanel>
+              </DataTemplate>
+            </ContentControl.ContentTemplate>
+          </ContentControl>
+          <Separator />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="DuplicateButton" Content="Dupliquer" Click="OnDuplicate" IsEnabled="{Binding CanDuplicate}"
+                    ToolTip.Tip="Ajoute une copie sur la case libre la plus proche (nouveau numéro de personnage)" />
+            <Button x:Name="DeleteButton" Content="Supprimer" Click="OnDelete" IsEnabled="{Binding CanDelete}" />
+          </StackPanel>
+          <StackPanel Spacing="6" IsVisible="{Binding IsInactiveWarp}">
+            <TextBlock Foreground="#E0A030" FontSize="12" TextWrapping="Wrap"
+                       Text="La case n'est ni une porte, ni un escalier, ni une dalle : ce téléporteur sert seulement d'arrivée, marcher dessus ne fait rien." />
+            <Button x:Name="ActivateWarpButton" Content="Rendre la case active" Click="OnActivateWarp"
+                    ToolTip.Tip="La case devient une dalle de téléportation, comme celles des repaires des teams" />
+          </StackPanel>
+          <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding DuplicateHint}"
+                     IsVisible="{Binding DuplicateHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding DeleteWarning}"
+                     IsVisible="{Binding DeleteWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" IsVisible="{Binding HasLayout}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h2" Margin="0" Text="Placer un objet trouvé" />
+            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                       Text="Déplace une Poké Ball ou un objet caché d'une autre carte vers celle-ci (même objet, même drapeau : ramassable une seule fois). Il apparaît sur une case libre ; faites-le ensuite glisser." />
+            <ComboBox x:Name="FieldItemBox" HorizontalAlignment="Stretch" PlaceholderText="Choisir un objet…"
+                      ItemsSource="{Binding FieldItemChoices}" SelectedItem="{Binding SelectedFieldItem}" />
+            <Button x:Name="PlaceButton" Content="Placer sur cette carte" Click="OnPlaceFieldItem" IsEnabled="{Binding CanPlaceFieldItem}" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" IsVisible="{Binding HasLayout}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h2" Margin="0" Text="Créer un passage" />
+            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                       Text="Relie cette carte à une autre, dans les deux sens : marcher sur la case téléporte le joueur. Invisible en jeu (aucun décor ajouté) ; les deux cases se déplacent ensuite comme les autres événements." />
+            <ComboBox x:Name="PassageBox" HorizontalAlignment="Stretch" PlaceholderText="Carte d'arrivée…" IsTextSearchEnabled="True"
+                      TextSearch.TextBinding="{Binding Name, DataType=vm:MapEntryViewModel}"
+                      ItemsSource="{Binding PassageTargets}" SelectedItem="{Binding PassageTarget}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:MapEntryViewModel">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="{Binding Name}" />
+                    <TextBlock Classes="muted" Text="{Binding Number}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button x:Name="PassageButton" Content="Créer le passage" Click="OnCreatePassage" IsEnabled="{Binding CanCreatePassage}" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="h2" Margin="0" Text="Événements" />
+            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding !!OffMapCount}"
+                       Text="{Binding OffMapCount, StringFormat='{}{0} événement(s) hors de la zone affichée ou sur rail.'}" />
+            <ListBox ItemsSource="{Binding Markers}" SelectedItem="{Binding SelectedMarker}" MaxHeight="260">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:MapMarkerViewModel">
+                  <Grid ColumnDefinitions="Auto,*">
+                    <Border Width="18" Height="18" CornerRadius="3" Background="{Binding Fill}" Margin="0,0,8,0" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Glyph}" FontSize="11" FontWeight="Bold" Foreground="{Binding GlyphBrush}"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1">
+                      <TextBlock Text="{Binding ListLabel}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="muted" FontSize="11" Text="{Binding PositionText}" />
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="h2" Margin="0" Text="Légende" />
+            <ItemsControl ItemsSource="{Binding MarkerLegend}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:LegendEntry">
+                  <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,1">
+                    <Border Width="14" Height="14" CornerRadius="7" Background="{Binding Brush}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Label}" FontSize="12" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Separator Margin="0,4" />
+            <ItemsControl ItemsSource="{Binding TerrainLegend}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:LegendEntry">
+                  <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,1">
+                    <Border Width="14" Height="14" CornerRadius="2" Background="{Binding Brush}" BorderThickness="1"
+                            BorderBrush="#40000000" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Label}" FontSize="12" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"
+                       Text="Couleurs déduites des permissions de déplacement (le modèle 3D n'est pas affiché)." />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

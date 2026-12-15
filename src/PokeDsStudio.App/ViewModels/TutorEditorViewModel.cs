@@ -1,0 +1,274 @@
+using System.Collections.ObjectModel;
+using Avalonia.Media.Imaging;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using PokeDsStudio.Core;
+using PokeDsStudio.Core.Graphics;
+using PokeDsStudio.Core.Tutors;
+
+namespace PokeDsStudio.App.ViewModels;
+
+/// <summary>
+/// Move tutor editor (Platinum, HeartGold/SoulSilver, Black 2/White 2): moves, costs and compatibility.
+/// In B2W2 the compatibility is stored in the personal records: apply this editor AFTER the Pokémon editor.
+/// </summary>
+public partial class TutorEditorViewModel : ObservableObject
+{
+    private readonly RomProject _project;
+    private readonly TutorTable? _table;
+    private readonly List<TutorPokemonViewModel> _allPokemon;
+    private (int Move, int Cost)[] _originalMoves;
+    private bool[][] _originalCompat;
+
+    [ObservableProperty] private string _filter = "";
+    [ObservableProperty] private TutorPokemonViewModel? _selected;
+
+    public IReadOnlyList<string> MoveNames { get; }
+    public IReadOnlyList<TutorMoveViewModel> Moves { get; }
+    public IReadOnlyList<TutorGroupViewModel> Groups { get; }
+    public ObservableCollection<TutorPokemonViewModel> Pokemon { get; }
+    public PokemonSprites? Sprites { get; }
+    public bool IsAvailable => _table is not null;
+    public bool IsB2W2 => _table?.IsB2W2 == true;
+    public string CostLabel => IsB2W2 ? "Tessons" : "PCo";
+    public string Status { get; }
+
+    public TutorEditorViewModel(RomProject project, PokemonSprites? sprites = null)
+    {
+        _project = project;
+        Sprites = sprites;
+        MoveNames = project.MoveNames.ToList();
+        _table = project.LoadTutors();
+
+        if (_table is null)
+        {
+            Status = project.Game.Generation == 5
+                ? "Noir et Blanc n'ont pas de Donneurs de capacités (seulement les capacités ultimes, non prises en charge)."
+                : project.Game.Family == Core.Games.GameFamily.DiamondPearl
+                    ? "Diamant et Perle n'ont pas de Donneurs de capacités."
+                    : "Table des Donneurs de capacités introuvable dans cette ROM.";
+            Moves = [];
+            Groups = [];
+            _allPokemon = [];
+            Pokemon = [];
+            _originalMoves = [];
+            _originalCompat = [];
+            return;
+        }
+
+        Status = $"{_table.Count} capacités · overlay {_table.Overlay}, offset 0x{_table.Offset:X}"
+                 + (IsB2W2 ? " · compatibilité dans les fiches personnelles" : $" · compatibilité dans {MoveTutorData.Gen4CompatibilityPath}");
+        Moves = _table.Moves.Select(m => new TutorMoveViewModel(this, _table, m)).ToList();
+        Groups = Moves.GroupBy(m => m.Data.Group)
+            .Select(g => new TutorGroupViewModel(_table.GroupName(g.Key), g.ToList()))
+            .ToList();
+
+        var names = project.PokemonNames;
+        _allPokemon = Enumerable.Range(1, Math.Max(0, _table.Compatibility.Length - 1))
+            .Where(i => _table.Compatibility[i].Length > 0)
+            .Select(i => new TutorPokemonViewModel(this, _table, i,
+                i < names.Count && !string.IsNullOrWhiteSpace(names[i]) ? names[i] : $"Forme (fiche {i})"))
+            .ToList();
+        Pokemon = new ObservableCollection<TutorPokemonViewModel>(_allPokemon);
+        _originalMoves = Snapshot();
+        _originalCompat = _table.Compatibility.Select(r => (bool[])r.Clone()).ToArray();
+        Selected = Pokemon.FirstOrDefault();
+    }
+
+    private (int, int)[] Snapshot() => _table!.Moves.Select(m => (m.Move, m.Cost)).ToArray();
+
+    partial void OnFilterChanged(string value)
+    {
+        Pokemon.Clear();
+        foreach (var p in _allPokemon.Where(p => p.Matches(value)))
+            Pokemon.Add(p);
+    }
+
+    public int ModifiedCount
+    {
+        get
+        {
+            if (_table is null)
+                return 0;
+            int moves = _table.Moves.Where((m, i) => (m.Move, m.Cost) != _originalMoves[i]).Count();
+            int pokemon = _table.Compatibility.Where((r, i) => !r.AsSpan().SequenceEqual(_originalCompat[i])).Count();
+            return moves + pokemon;
+        }
+    }
+
+    internal void NotifyModified() => OnPropertyChanged(nameof(ModifiedCount));
+
+    /// <summary>Displayed name of a tutor move (follows the table's modifications).</summary>
+    internal string MoveName(int move) => MoveNames.ElementAtOrDefault(move) ?? $"Capacité {move}";
+
+    internal void MoveChanged()
+    {
+        foreach (var p in _allPokemon)
+            p.RefreshNames();
+        NotifyModified();
+    }
+
+    /// <summary>
+    /// Writes the table (overlay) and the compatibility into the project; the ROM is written on save.
+    /// B2W2: writes into the personal records, so call after the Pokémon editor.
+    /// </summary>
+    public void ApplyChanges()
+    {
+        if (_table is null || ModifiedCount == 0)
+            return;
+        _project.SaveTutors(_table);
+        _originalMoves = Snapshot();
+        _originalCompat = _table.Compatibility.Select(r => (bool[])r.Clone()).ToArray();
+        NotifyModified();
+    }
+}
+
+public sealed class TutorGroupViewModel(string name, IReadOnlyList<TutorMoveViewModel> moves)
+{
+    public string Name { get; } = name;
+    public IReadOnlyList<TutorMoveViewModel> Moves { get; } = moves;
+}
+
+public partial class TutorMoveViewModel : ObservableObject
+{
+    private readonly TutorEditorViewModel _owner;
+    private readonly TutorTable _table;
+
+    public TutorMove Data { get; }
+    public TutorEditorViewModel Owner => _owner;
+
+    public TutorMoveViewModel(TutorEditorViewModel owner, TutorTable table, TutorMove data)
+    {
+        _owner = owner;
+        _table = table;
+        Data = data;
+    }
+
+    public int Move
+    {
+        get => Data.Move;
+        set
+        {
+            if (value <= 0 || value >= _owner.MoveNames.Count || value == Data.Move)
+                return;
+            Data.Move = value;
+            OnPropertyChanged();
+            _owner.MoveChanged();
+        }
+    }
+
+    /// <summary>Cost (BP in HGSS/Platinum, Shards in B2W2; 1 byte in Gen 4).</summary>
+    public decimal? Cost
+    {
+        get => Data.Cost;
+        set
+        {
+            int v = (int)Math.Clamp(value ?? 0, 0, 255);
+            if (v == Data.Cost)
+                return;
+            Data.Cost = v;
+            OnPropertyChanged();
+            _owner.NotifyModified();
+        }
+    }
+}
+
+public partial class TutorPokemonViewModel : ObservableObject
+{
+    private readonly TutorEditorViewModel _owner;
+    private readonly TutorTable _table;
+    private Bitmap? _sprite;
+    private bool _spriteLoaded;
+
+    public int Index { get; }
+    public string Name { get; }
+    public string Number => $"#{Index:D3}";
+    public IReadOnlyList<TutorCompatViewModel> Moves { get; }
+
+    public TutorPokemonViewModel(TutorEditorViewModel owner, TutorTable table, int index, string name)
+    {
+        _owner = owner;
+        _table = table;
+        Index = index;
+        Name = name;
+        Moves = table.Moves.Select(m => new TutorCompatViewModel(this, m)).ToList();
+    }
+
+    internal bool[] Row => _table.Compatibility[Index];
+    internal TutorEditorViewModel Owner => _owner;
+
+    public string CountText => $"{Row.Count(b => b)} / {Row.Length}";
+
+    public Bitmap? Sprite
+    {
+        get
+        {
+            if (!_spriteLoaded)
+            {
+                _spriteLoaded = true;
+                // Indices beyond the species are forms: no reliable image.
+                if (_owner.Sprites is { } s && Index <= (_owner.IsB2W2 ? 649 : 493))
+                    _sprite = Imaging.ToBitmap(s.GetFront(Index));
+            }
+            return _sprite;
+        }
+    }
+
+    public bool Matches(string filter) =>
+        string.IsNullOrWhiteSpace(filter)
+        || Name.Contains(filter.Trim(), StringComparison.CurrentCultureIgnoreCase)
+        || Index.ToString() == filter.Trim();
+
+    internal void RefreshNames()
+    {
+        foreach (var m in Moves)
+            m.RefreshName();
+    }
+
+    internal void Changed()
+    {
+        OnPropertyChanged(nameof(CountText));
+        _owner.NotifyModified();
+    }
+
+    [RelayCommand]
+    private void CheckAll() => SetAll(true);
+
+    [RelayCommand]
+    private void UncheckAll() => SetAll(false);
+
+    private void SetAll(bool value)
+    {
+        foreach (var m in Moves)
+            m.IsChecked = value;
+    }
+}
+
+public partial class TutorCompatViewModel : ObservableObject
+{
+    private readonly TutorPokemonViewModel _pokemon;
+    private readonly TutorMove _move;
+
+    public TutorCompatViewModel(TutorPokemonViewModel pokemon, TutorMove move)
+    {
+        _pokemon = pokemon;
+        _move = move;
+    }
+
+    public string MoveName => _pokemon.Owner.MoveName(_move.Move);
+
+    internal void RefreshName() => OnPropertyChanged(nameof(MoveName));
+
+    public bool IsChecked
+    {
+        get => _pokemon.Row[_move.Index];
+        set
+        {
+            if (value == _pokemon.Row[_move.Index])
+                return;
+            _pokemon.Row[_move.Index] = value;
+            OnPropertyChanged();
+            _pokemon.Changed();
+        }
+    }
+}

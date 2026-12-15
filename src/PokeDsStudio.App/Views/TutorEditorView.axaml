@@ -1,0 +1,109 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PokeDsStudio.App.ViewModels"
+             x:Class="PokeDsStudio.App.Views.TutorEditorView"
+             x:DataType="vm:TutorEditorViewModel">
+  <DockPanel Margin="12">
+    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,8">
+      <TextBlock Classes="h2" Margin="0" Text="Donneurs de capacités" />
+      <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Status}" />
+      <TextBlock Classes="muted" Text="{Binding ModifiedCount, StringFormat='{}{0} modification(s)'}" IsVisible="{Binding IsAvailable}" />
+    </StackPanel>
+
+    <TabControl IsVisible="{Binding IsAvailable}">
+      <!-- Moves taught and costs-->
+      <TabItem Header="Capacités">
+        <ScrollViewer>
+          <ItemsControl ItemsSource="{Binding Groups}" Margin="0,8,0,0">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:TutorGroupViewModel">
+                <StackPanel Spacing="6" Margin="0,0,0,12">
+                  <TextBlock Classes="h2" Margin="0" Text="{Binding Name}" />
+                  <ItemsControl ItemsSource="{Binding Moves}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:TutorMoveViewModel">
+                        <Border Classes="card" Width="400" Margin="0,0,8,8" Padding="10,6">
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <ComboBox Width="180" ItemsSource="{Binding Owner.MoveNames}"
+                                      SelectedIndex="{Binding Move, Mode=TwoWay}" />
+                            <NumericUpDown Width="130" Minimum="0" Maximum="255" FormatString="0" Value="{Binding Cost}" />
+                            <TextBlock VerticalAlignment="Center" Classes="muted" Text="{Binding Owner.CostLabel}" />
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- Compatibility per Pokémon-->
+      <TabItem Header="Compatibilité">
+        <Grid ColumnDefinitions="300,*" Margin="0,8,0,0">
+          <DockPanel>
+            <TextBox DockPanel.Dock="Top" Margin="0,0,0,8" Watermark="Rechercher (nom ou numéro)…" Text="{Binding Filter}" />
+            <ListBox ItemsSource="{Binding Pokemon}" SelectedItem="{Binding Selected}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:TutorPokemonViewModel">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Image RenderOptions.BitmapInterpolationMode="None" Width="40" Height="40" Source="{Binding Sprite}" />
+                    <TextBlock VerticalAlignment="Center" Classes="muted" Text="{Binding Number}" Width="44" />
+                    <TextBlock VerticalAlignment="Center" Text="{Binding Name}" TextTrimming="CharacterEllipsis" Width="110" />
+                    <TextBlock VerticalAlignment="Center" Classes="muted" Text="{Binding CountText}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+
+          <ScrollViewer Grid.Column="1">
+            <ContentControl Content="{Binding Selected}" Margin="12,0,24,24">
+              <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType="vm:TutorPokemonViewModel">
+                  <Border Classes="card">
+                    <StackPanel Spacing="10">
+                      <Grid ColumnDefinitions="Auto,*">
+                        <Border Width="104" Height="104" CornerRadius="8" Background="#14808080" Margin="0,0,16,0">
+                          <Image RenderOptions.BitmapInterpolationMode="None" Width="96" Height="96" Source="{Binding Sprite}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+                          <TextBlock Classes="muted" Text="{Binding Number}" />
+                          <TextBlock Classes="h1" FontSize="26" Text="{Binding Name}" />
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="Tout cocher" Command="{Binding CheckAllCommand}" />
+                            <Button Content="Tout décocher" Command="{Binding UncheckAllCommand}" />
+                            <TextBlock VerticalAlignment="Center" Classes="muted" Text="{Binding CountText}" />
+                          </StackPanel>
+                        </StackPanel>
+                      </Grid>
+                      <ItemsControl ItemsSource="{Binding Moves}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <WrapPanel />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:TutorCompatViewModel">
+                            <CheckBox Width="200" Margin="0,0,8,4" Content="{Binding MoveName}" IsChecked="{Binding IsChecked}" />
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
+          </ScrollViewer>
+        </Grid>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</UserControl>

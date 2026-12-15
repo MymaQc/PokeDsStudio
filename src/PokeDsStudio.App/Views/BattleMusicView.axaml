@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PokeDsStudio.App.ViewModels"
+             x:Class="PokeDsStudio.App.Views.BattleMusicView"
+             x:DataType="vm:BattleMusicViewModel">
+  <UserControl.Resources>
+    <DataTemplate x:Key="Entry" x:DataType="vm:BattleMusicEntryViewModel">
+      <Grid ColumnDefinitions="*,440,Auto" ColumnSpacing="10" Margin="0,0,0,8">
+        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <TextBlock Text="{Binding Label}" TextWrapping="Wrap" MaxWidth="330" />
+          <TextBlock Text="●" Foreground="#E0A030" FontSize="10" VerticalAlignment="Center"
+                     IsVisible="{Binding IsModified}" ToolTip.Tip="Modifiée" />
+        </StackPanel>
+        <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Owner.Tracks}"
+                  SelectedItem="{Binding Track, Mode=TwoWay}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:MusicTrack">
+              <TextBlock Text="{Binding Label}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <Button Grid.Column="2" Content="↺" ToolTip.Tip="Rétablir la musique" Command="{Binding ResetCommand}"
+                IsEnabled="{Binding IsModified}" />
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+  <ScrollViewer>
+    <StackPanel Spacing="12" Margin="0,8,24,24" MaxWidth="1000" HorizontalAlignment="Left">
+      <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsSupported}">
+        <TextBox Width="320" Watermark="Rechercher (dresseur, Pokémon ou musique)…" Text="{Binding Filter}" />
+        <TextBlock Classes="muted" VerticalAlignment="Center" Text="{Binding ModifiedCount, StringFormat='{}{0} musique(s) modifiée(s)'}" />
+      </StackPanel>
+      <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Help}" />
+      <Border Classes="card" IsVisible="{Binding IsSupported}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="h2" Margin="0" Text="Dresseurs" />
+          <ItemsControl ItemsSource="{Binding Trainers}" ItemTemplate="{StaticResource Entry}" />
+        </StackPanel>
+      </Border>
+      <Border Classes="card" IsVisible="{Binding IsSupported}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="h2" Margin="0" Text="Pokémon sauvages" />
+          <ItemsControl ItemsSource="{Binding Wild}" ItemTemplate="{StaticResource Entry}" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

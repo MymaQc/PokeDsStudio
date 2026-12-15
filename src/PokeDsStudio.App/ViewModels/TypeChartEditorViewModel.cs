@@ -1,0 +1,150 @@
+using Avalonia.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
+using PokeDsStudio.Core;
+using PokeDsStudio.Core.Battle;
+
+namespace PokeDsStudio.App.ViewModels;
+
+/// <summary>
+/// Type chart editor: 17 × 17 grid (row = type of the move, column = type of the Pokémon receiving it).
+/// One click cycles a cell from ×1 to ×2, ×½, ×0, then back to ×1.
+/// </summary>
+public partial class TypeChartEditorViewModel : ObservableObject
+{
+    private readonly RomProject _project;
+    private readonly TypeChart _chart;
+    private bool _modified;
+
+    /// <summary>Grid cells, row by row, headers included (18 × 18).</summary>
+    public IReadOnlyList<TypeCellViewModel> Cells { get; }
+    public int Columns => _chart.Types.Count + 1;
+    public bool HasCapacityLimit => _chart.Generation == 4;
+
+    [ObservableProperty] private string _status = "";
+
+    /// <param name="chart">Chart already read (reading can happen off the UI thread; not this constructor, which
+    /// creates brushes).</param>
+    public TypeChartEditorViewModel(RomProject project, TypeChart? chart)
+    {
+        _project = project;
+        _chart = chart ?? throw new NotSupportedException("Table des types introuvable dans cette ROM.");
+        var names = project.TypeNames;
+        string Name(int t) => names.ElementAtOrDefault(t) ?? $"Type {t}";
+        int gen = project.Game.Generation;
+
+        var cells = new List<TypeCellViewModel> { TypeCellViewModel.Header("Att. ↓  Déf. →", Brushes.Transparent, small: true) };
+        cells.AddRange(_chart.Types.Select(t => TypeCellViewModel.Header(Short(Name(t)), Imaging.TypeBrush(gen, t), tip: Name(t))));
+        foreach (int atk in _chart.Types)
+        {
+            cells.Add(TypeCellViewModel.Header(Name(atk), Imaging.TypeBrush(gen, atk)));
+            cells.AddRange(_chart.Types.Select(def => new TypeCellViewModel(this, atk, def, $"{Name(atk)} contre {Name(def)}")));
+        }
+        Cells = cells;
+        UpdateStatus();
+    }
+
+    private static string Short(string name) => name.Length <= 5 ? name : name[..4] + ".";
+
+    internal Effectiveness Get(int atk, int def) => _chart.Get(atk, def);
+
+    /// <summary>Moves to the next effectiveness. Returns false if there is no room left (Gen 4).</summary>
+    internal bool Cycle(int atk, int def)
+    {
+        var current = _chart.Get(atk, def);
+        var next = current switch
+        {
+            Effectiveness.Normal => Effectiveness.Super,
+            Effectiveness.Super => Effectiveness.NotVery,
+            Effectiveness.NotVery => Effectiveness.Immune,
+            _ => Effectiveness.Normal,
+        };
+        if (current == Effectiveness.Normal && _chart.UsedEntries >= _chart.Capacity)
+        {
+            Status = $"⚠ Table pleine ({_chart.Capacity} combinaisons au plus dans ce jeu) : remettez d'abord une autre case à ×1.";
+            return false;
+        }
+        _chart.Set(atk, def, next);
+        _modified = true;
+        UpdateStatus();
+        return true;
+    }
+
+    private void UpdateStatus() => Status = HasCapacityLimit
+        ? $"{_chart.UsedEntries} combinaisons différentes de ×1, sur {_chart.Capacity} possibles dans ce jeu."
+        : $"{_chart.UsedEntries} combinaisons différentes de ×1.";
+
+    public void ApplyChanges()
+    {
+        if (!_modified)
+            return;
+        _chart.Save(_project);
+        _modified = false;
+    }
+}
+
+public partial class TypeCellViewModel : ObservableObject
+{
+    private readonly TypeChartEditorViewModel? _owner;
+    private readonly int _atk, _def;
+
+    public bool IsHeader => _owner is null;
+    public bool IsCell => _owner is not null;
+    public string Tip { get; }
+    public IBrush HeaderBrush { get; } = Brushes.Transparent;
+    public string HeaderText { get; } = "";
+    public double HeaderFontSize { get; } = 11;
+
+    private TypeCellViewModel(string text, IBrush brush, string tip, bool small)
+    {
+        HeaderText = text;
+        HeaderBrush = brush;
+        Tip = tip;
+        HeaderFontSize = small ? 9 : 11;
+    }
+
+    public static TypeCellViewModel Header(string text, IBrush brush, string? tip = null, bool small = false) =>
+        new(text, brush, tip ?? text, small);
+
+    public TypeCellViewModel(TypeChartEditorViewModel owner, int atk, int def, string tip)
+    {
+        _owner = owner;
+        _atk = atk;
+        _def = def;
+        Tip = tip;
+    }
+
+    private Effectiveness Value => _owner?.Get(_atk, _def) ?? Effectiveness.Normal;
+
+    public string Text => IsHeader ? HeaderText : Value switch
+    {
+        Effectiveness.Super => "2",
+        Effectiveness.NotVery => "½",
+        Effectiveness.Immune => "0",
+        _ => "",
+    };
+
+    public IBrush Background => IsHeader ? HeaderBrush : Value switch
+    {
+        Effectiveness.Super => new SolidColorBrush(Color.Parse("#4CAF50")),
+        Effectiveness.NotVery => new SolidColorBrush(Color.Parse("#E57373")),
+        Effectiveness.Immune => new SolidColorBrush(Color.Parse("#424242")),
+        _ => new SolidColorBrush(Color.Parse("#18808080")),
+    };
+
+    public IBrush Foreground => IsHeader || Value is Effectiveness.Super or Effectiveness.Immune or Effectiveness.NotVery
+        ? Brushes.White
+        : Brushes.Gray;
+
+    public string ToolTip => IsHeader ? Tip : $"{Tip} : ×{TypeChart.Multiplier(Value):0.#} (clic pour changer)";
+
+    public void Click()
+    {
+        if (_owner?.Cycle(_atk, _def) == true)
+        {
+            OnPropertyChanged(nameof(Text));
+            OnPropertyChanged(nameof(Background));
+            OnPropertyChanged(nameof(Foreground));
+            OnPropertyChanged(nameof(ToolTip));
+        }
+    }
+}

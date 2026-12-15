@@ -1,0 +1,102 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PokeDsStudio.App.ViewModels"
+             x:Class="PokeDsStudio.App.Views.StaticEncounterEditorView"
+             x:DataType="vm:StaticEncounterEditorViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="12,12,24,24" Spacing="12">
+      <!-- Starters-->
+      <Border Classes="card" IsVisible="{Binding HasStarters}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="h2" Margin="0" Text="Starters" />
+          <TextBlock Classes="muted" TextWrapping="Wrap"
+                     Text="Les trois Pokémon proposés au début de l'aventure. Ils sont réécrits partout où le jeu les mentionne (écran de choix, scripts)." />
+          <ItemsControl ItemsSource="{Binding StarterSlots}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:StarterSlotViewModel">
+                <Border Width="250" Margin="0,0,8,8" Padding="8" CornerRadius="6" Background="#14808080">
+                  <Grid ColumnDefinitions="68,*" RowDefinitions="Auto,Auto" RowSpacing="4">
+                    <Image Grid.RowSpan="2" Width="64" Height="64" RenderOptions.BitmapInterpolationMode="None"
+                           Source="{Binding Sprite}" />
+                    <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Label}" />
+                    <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding $parent[UserControl].((vm:StaticEncounterEditorViewModel)DataContext).SpeciesNames}"
+                              SelectedIndex="{Binding SpeciesIndex, Mode=TwoWay}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <!-- Static Pokémon-->
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="h2" Margin="0" Text="Légendaires, dons et œufs" />
+              <TextBlock Classes="muted" Text="{Binding Summary}" />
+            </StackPanel>
+            <ComboBox Grid.Column="1" VerticalAlignment="Center" MinWidth="110"
+                      ItemsSource="{x:Static vm:StaticEncounterEditorViewModel.KindFilters}"
+                      SelectedIndex="{Binding KindFilter, Mode=TwoWay}" />
+            <TextBox Grid.Column="2" Width="240" VerticalAlignment="Center"
+                     Watermark="Rechercher (lieu ou Pokémon)…" Text="{Binding Filter}" />
+          </Grid>
+          <TextBlock Classes="muted" Text="{Binding ModifiedCount, StringFormat='{}{0} élément(s) modifié(s)'}" />
+          <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasNoItems}"
+                     Text="Aucun Pokémon fixe reconnu dans les scripts de ce jeu." />
+          <ItemsControl ItemsSource="{Binding Items}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:StaticEncounterItemViewModel">
+                <Border Width="300" Margin="0,0,8,8" Padding="8" CornerRadius="6" Background="#14808080">
+                  <Grid ColumnDefinitions="68,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="4">
+                    <Image Grid.RowSpan="4" Width="64" Height="64" VerticalAlignment="Top"
+                           RenderOptions.BitmapInterpolationMode="None" Source="{Binding Sprite}" />
+                    <Grid Grid.Column="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                      <Border Padding="6,1" CornerRadius="4" Background="#30808080">
+                        <TextBlock FontSize="11" FontWeight="SemiBold" Text="{Binding KindLabel}" />
+                      </Border>
+                      <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Location}"
+                                 TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Location}" />
+                      <TextBlock Grid.Column="2" Text="●" Foreground="#FF9800" IsVisible="{Binding IsModified}"
+                                 ToolTip.Tip="Modifié" />
+                    </Grid>
+                    <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding $parent[UserControl].((vm:StaticEncounterEditorViewModel)DataContext).SpeciesNames}"
+                              SelectedIndex="{Binding SpeciesIndex, Mode=TwoWay}" />
+                    <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                      <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasLevel}">
+                        <TextBlock VerticalAlignment="Center" Text="Niv." />
+                        <NumericUpDown Width="56" ShowButtonSpinner="False" Minimum="1" Maximum="100" FormatString="0" Value="{Binding Level}" />
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal" Spacing="4" Margin="6,0,0,0" IsVisible="{Binding HasForm}">
+                        <TextBlock VerticalAlignment="Center" Text="Forme" />
+                        <NumericUpDown Width="48" ShowButtonSpinner="False" Minimum="0" Maximum="31" FormatString="0" Value="{Binding Form}" />
+                      </StackPanel>
+                      <TextBlock VerticalAlignment="Center" Text="ⓘ" IsVisible="{Binding HasOccurrences}"
+                                 ToolTip.Tip="{Binding OccurrencesHint}" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="3" Grid.Column="1" Classes="muted" FontSize="12" Text="{Binding Origin}"
+                               TextTrimming="CharacterEllipsis" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

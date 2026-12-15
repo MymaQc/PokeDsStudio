@@ -1,0 +1,106 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PokeDsStudio.App.ViewModels"
+             xmlns:views="using:PokeDsStudio.App.Views"
+             x:Class="PokeDsStudio.App.Views.MusicEditorView"
+             x:DataType="vm:MusicEditorViewModel">
+  <TabControl Margin="12,8,0,0">
+  <TabItem Header="Zones">
+  <Grid ColumnDefinitions="340,*">
+    <!-- Zone list-->
+    <DockPanel Margin="12">
+      <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+        <TextBlock Classes="h2" Margin="0" Text="Musique des zones" />
+        <TextBox Watermark="Rechercher (lieu, musique ou n° de zone)…" Text="{Binding Filter}" />
+        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Summary}" />
+        <TextBlock Classes="muted" Text="{Binding ModifiedCount, StringFormat='{}{0} zone(s) modifiée(s)'}" />
+      </StackPanel>
+      <ListBox ItemsSource="{Binding Zones}" SelectedItem="{Binding Selected}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:MusicZoneViewModel">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock VerticalAlignment="Center" Classes="muted" Text="{Binding Number}" Width="40" />
+              <StackPanel VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Text="{Binding Location}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="●" Foreground="#E0A030" FontSize="10" VerticalAlignment="Center"
+                             IsVisible="{Binding IsModified}" ToolTip.Tip="Modifiée" />
+                </StackPanel>
+                <TextBlock Classes="muted" FontSize="11" Text="{Binding MusicSummary}" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <!-- Zone record-->
+    <ScrollViewer Grid.Column="1">
+      <StackPanel Spacing="12" Margin="12,12,24,24">
+        <ContentControl Content="{Binding Selected}">
+          <ContentControl.ContentTemplate>
+            <DataTemplate x:DataType="vm:MusicZoneViewModel">
+              <Border Classes="card">
+                <StackPanel Spacing="10">
+                  <TextBlock Classes="muted" Text="{Binding Number, StringFormat='Zone {0}'}" />
+                  <TextBlock Classes="h1" FontSize="28" Text="{Binding Location}" />
+                  <ItemsControl ItemsSource="{Binding Slots}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:MusicSlotViewModel">
+                        <Grid ColumnDefinitions="110,*" Margin="0,0,0,10">
+                          <TextBlock VerticalAlignment="Center" Text="{Binding Label}" />
+                          <StackPanel Grid.Column="1" Spacing="2">
+                            <ComboBox HorizontalAlignment="Stretch" MaxWidth="560"
+                                      ItemsSource="{Binding Editor.TrackLabels}"
+                                      SelectedIndex="{Binding TrackIndex, Mode=TwoWay}" />
+                            <TextBlock Classes="muted" FontSize="12" Text="{Binding Details}" />
+                          </StackPanel>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Button Content="Même musique pour toutes les périodes" Command="{Binding SameForAllCommand}"
+                          IsVisible="{Binding HasSeveralSlots}" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
+
+        <Border Classes="card" IsVisible="{Binding IsSupported}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h2" Margin="0" Text="Remplacer une musique partout" />
+            <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto" RowSpacing="8">
+              <TextBlock VerticalAlignment="Center" Text="Musique" />
+              <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" MaxWidth="560"
+                        ItemsSource="{Binding TrackLabels}" SelectedIndex="{Binding ReplaceFrom, Mode=TwoWay}" />
+              <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Remplacée par" />
+              <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" MaxWidth="560"
+                        ItemsSource="{Binding TrackLabels}" SelectedIndex="{Binding ReplaceTo, Mode=TwoWay}" />
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Button Content="Remplacer dans toutes les zones" Command="{Binding ReplaceEverywhereCommand}" />
+              <TextBlock Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding ReplaceMessage}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="h2" Margin="0" Text="À savoir" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding PeriodHelp}" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="La musique d'une zone est celle jouée en arrivant sur la carte. Les scripts (rival, événements), le vélo et le surf jouent leurs propres musiques, qui ne changent pas ici." />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Les noms viennent de l'archive son du jeu (SEQ_…) ; le lieu indiqué à côté est celui qui utilise le plus cette musique. Les fanfares ne sont pas proposées." />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+  </TabItem>
+  <TabItem Header="Combats">
+    <views:BattleMusicView DataContext="{Binding Battles}" />
+  </TabItem>
+  </TabControl>
+</UserControl>

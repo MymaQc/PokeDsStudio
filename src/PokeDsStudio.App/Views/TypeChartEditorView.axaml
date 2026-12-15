@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PokeDsStudio.App.ViewModels"
+             x:Class="PokeDsStudio.App.Views.TypeChartEditorView"
+             x:DataType="vm:TypeChartEditorViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Auto">
+    <StackPanel Margin="12" Spacing="10" HorizontalAlignment="Left">
+      <TextBlock Classes="h2" Margin="0" Text="Table des types" />
+      <TextBlock Classes="muted" TextWrapping="Wrap" MaxWidth="900" HorizontalAlignment="Left"
+                 Text="Ligne = type de la capacité, colonne = type du Pokémon qui la reçoit. Cliquez sur une case pour passer de ×1 à ×2, ×½, ×0 puis de nouveau ×1. Les cases vides valent ×1." />
+      <StackPanel Orientation="Horizontal" Spacing="16">
+        <StackPanel Orientation="Horizontal" Spacing="4"><Border Width="16" Height="16" Background="#4CAF50" CornerRadius="3" /><TextBlock Text="×2 super efficace" /></StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="4"><Border Width="16" Height="16" Background="#E57373" CornerRadius="3" /><TextBlock Text="×½ pas très efficace" /></StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="4"><Border Width="16" Height="16" Background="#424242" CornerRadius="3" /><TextBlock Text="×0 aucun effet" /></StackPanel>
+      </StackPanel>
+      <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+      <ItemsControl ItemsSource="{Binding Cells}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <UniformGrid Columns="{Binding $parent[UserControl].((vm:TypeChartEditorViewModel)DataContext).Columns}" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:TypeCellViewModel">
+            <Panel Width="54" Height="28" Margin="1">
+              <Border IsVisible="{Binding IsHeader}" Background="{Binding Background}" CornerRadius="4" ToolTip.Tip="{Binding ToolTip}">
+                <TextBlock Text="{Binding Text}" Foreground="White" FontWeight="SemiBold" FontSize="{Binding HeaderFontSize}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </Border>
+              <Button IsVisible="{Binding IsCell}" Command="{Binding Click}" Background="{Binding Background}"
+                      HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Padding="0" CornerRadius="4"
+                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="{Binding ToolTip}">
+                <TextBlock Text="{Binding Text}" Foreground="{Binding Foreground}" FontWeight="Bold" />
+              </Button>
+            </Panel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Classes="muted" TextWrapping="Wrap" MaxWidth="900" HorizontalAlignment="Left"
+                 Text="La table est utilisée par le calcul des dégâts du jeu. Les comportements codés à part (Lévitation, Clairvoyance sur les Spectres, immunités des types aux statuts…) ne changent pas." />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

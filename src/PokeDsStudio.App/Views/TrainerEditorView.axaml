@@ -1,0 +1,264 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PokeDsStudio.App.ViewModels"
+             xmlns:v="using:PokeDsStudio.App.Views"
+             x:Class="PokeDsStudio.App.Views.TrainerEditorView"
+             x:DataType="vm:TrainerEditorViewModel">
+  <Grid ColumnDefinitions="300,*">
+    <!-- Trainer list-->
+    <DockPanel Margin="12">
+      <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+        <TextBox Watermark="Rechercher (classe, nom ou numéro)…" Text="{Binding Filter}" />
+        <TextBlock Classes="muted" Text="{Binding ModifiedCount, StringFormat='{}{0} modifié(s)'}" />
+        <ToggleButton Content="Courbe de difficulté" IsChecked="{Binding ShowCurve}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                      ToolTip.Tip="Graphique des niveaux des dresseurs au fil de l'aventure, avec ajustement progressif." />
+        <CheckBox Content="{Binding AlertLabel}" IsChecked="{Binding OnlyAlerts}" IsVisible="{Binding HasAlerts}"
+                  ToolTip.Tip="N'affiche que les dresseurs trop forts ou trop faibles pour leur moment de l'aventure." />
+      </StackPanel>
+      <ListBox ItemsSource="{Binding Entries}" SelectedItem="{Binding Selected}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:TrainerEntryViewModel">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Image RenderOptions.BitmapInterpolationMode="None" Width="40" Height="40" Source="{Binding Sprite}" />
+              <TextBlock VerticalAlignment="Center" Classes="muted" Text="{Binding Number}" Width="44" />
+              <TextBlock VerticalAlignment="Center" Text="⚠" Foreground="#E0A030" IsVisible="{Binding HasAlert}" ToolTip.Tip="{Binding AlertText}" />
+              <TextBlock VerticalAlignment="Center" Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <!-- Difficulty curve-->
+    <ScrollViewer Grid.Column="1" IsVisible="{Binding ShowCurve}">
+      <Border Classes="card" Margin="12,12,24,24">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="h2" Margin="0" Text="Niveaux des dresseurs au fil de l'aventure" />
+          <TextBlock Classes="muted" TextWrapping="Wrap"
+                     Text="L'avancée de chaque dresseur est estimée : son niveau est comparé à celui des champions d'arène (l'ordre de l'aventure n'est pas écrit dans la ROM)." />
+          <WrapPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,20,0">
+              <Rectangle Width="16" Height="2" Fill="#2f85e6" VerticalAlignment="Center" />
+              <TextBlock Text="Moyenne des dresseurs" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,20,0">
+              <Rectangle Width="16" Height="2" Fill="#ee6c2a" VerticalAlignment="Center" />
+              <TextBlock Text="Champion (Pokémon le plus fort)" />
+            </StackPanel>
+            <TextBlock Classes="muted" Text="Pointillés : après ajustement" IsVisible="{Binding CurvePreview, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </WrapPanel>
+          <StackPanel Spacing="2">
+            <TextBlock Classes="muted" FontSize="12" Text="Niveau" />
+            <v:DifficultyChart Height="280" Current="{Binding Curve}" Preview="{Binding CurvePreview}" />
+            <TextBlock Classes="muted" FontSize="12" HorizontalAlignment="Center" Text="Badges obtenus" />
+          </StackPanel>
+          <WrapPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,16,8">
+              <TextBlock VerticalAlignment="Center" Text="Niveaux au début (%)" />
+              <NumericUpDown Minimum="50" Maximum="300" Increment="5" FormatString="0" Width="130" Value="{Binding CurveStartPercent}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,16,8">
+              <TextBlock VerticalAlignment="Center" Text="à la Ligue (%)" />
+              <NumericUpDown Minimum="50" Maximum="300" Increment="5" FormatString="0" Width="130" Value="{Binding CurveEndPercent}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+              <Button Content="Appliquer aux dresseurs" Command="{Binding ApplyCurveCommand}" />
+              <Button Content="Annuler l'ajustement" Command="{Binding UndoCurveCommand}" />
+            </StackPanel>
+          </WrapPanel>
+          <TextBlock TextWrapping="Wrap" Text="{Binding CurveMessage}" IsVisible="{Binding CurveMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <StackPanel MaxWidth="560" HorizontalAlignment="Left">
+            <Grid ColumnDefinitions="120,120,160,160" Margin="0,0,0,4">
+              <TextBlock Classes="muted" Text="Badges" />
+              <TextBlock Grid.Column="1" Classes="muted" Text="Dresseurs" />
+              <TextBlock Grid.Column="2" Classes="muted" Text="Niveau moyen" />
+              <TextBlock Grid.Column="3" Classes="muted" Text="Champion" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding CurveRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:CurveRow">
+                  <Grid ColumnDefinitions="120,120,160,160" Margin="0,2">
+                    <TextBlock Text="{Binding Step}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Count}" />
+                    <TextBlock Grid.Column="2" Text="{Binding Average}" />
+                    <TextBlock Grid.Column="3" Text="{Binding Boss}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
+
+    <!-- Trainer record-->
+    <ScrollViewer Grid.Column="1" IsVisible="{Binding !ShowCurve}">
+      <ContentControl Content="{Binding Selected}" Margin="12,12,24,24">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="vm:TrainerEntryViewModel">
+            <StackPanel Spacing="12">
+              <Border Classes="card">
+                <Grid ColumnDefinitions="Auto,*">
+                  <Border Width="168" Height="168" CornerRadius="8" Background="#14808080" Margin="0,0,20,0">
+                    <Image RenderOptions.BitmapInterpolationMode="None" Width="160" Height="160" Source="{Binding Sprite}" />
+                  </Border>
+                  <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock Classes="muted" Text="{Binding Number}" />
+                    <TextBlock Classes="h1" FontSize="30" Text="{Binding Display}" />
+                    <TextBlock TextWrapping="Wrap" Foreground="#E0A030" Text="{Binding AlertText, StringFormat='⚠ {0}'}" IsVisible="{Binding HasAlert}" />
+                    <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8" MaxWidth="520" HorizontalAlignment="Left">
+                      <TextBlock VerticalAlignment="Center" Text="Classe" />
+                      <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                ItemsSource="{Binding Owner.ClassNames}"
+                                SelectedIndex="{Binding Class, Mode=TwoWay}" />
+                      <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Nom" />
+                      <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Name}" />
+                      <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="Combat" />
+                      <ComboBox Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch"
+                                ItemsSource="{Binding Owner.BattleTypes}"
+                                SelectedIndex="{Binding BattleType, Mode=TwoWay}" />
+                    </Grid>
+                  </StackPanel>
+                </Grid>
+              </Border>
+
+              <Border Classes="card" DataContext="{Binding Owner}" IsVisible="{Binding CanEditSprites}">
+                <Expander Header="{Binding SpriteTitle}" HorizontalAlignment="Stretch">
+                  <Grid ColumnDefinitions="Auto,*">
+                    <Border Width="168" Height="168" CornerRadius="8" Background="#14808080" Margin="0,0,20,0" VerticalAlignment="Top" IsVisible="{Binding !ShowsAnimation}">
+                      <Image RenderOptions.BitmapInterpolationMode="None" Width="160" Height="160" Source="{Binding EditedSprite}" />
+                    </Border>
+                    <Border Width="224" Height="224" CornerRadius="8" Background="#14808080" Margin="0,0,20,0" VerticalAlignment="Top" ClipToBounds="True" IsVisible="{Binding ShowsAnimation}">
+                      <v:SpriteAnimationView Sprite="{Binding EditedAnimation}" Sequence="{Binding EditedSequence}" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="8">
+                      <WrapPanel>
+                        <ToggleSwitch OnContent="Dos (héros, partenaires)" OffContent="Face (classe)" IsChecked="{Binding SpriteBack}" Margin="0,0,12,0" />
+                        <ComboBox MinWidth="170" VerticalAlignment="Center" ItemsSource="{Binding BackNames}" SelectedIndex="{Binding BackIndex}" IsVisible="{Binding SpriteBack}" />
+                      </WrapPanel>
+                      <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding SpriteUsers}" />
+                      <WrapPanel>
+                        <Button Content="Exporter PNG…" Click="OnExportSprite" Margin="0,0,8,8" />
+                        <Button Content="Importer PNG…" Click="OnImportSprite" Margin="0,0,8,8" />
+                        <Button Content="Exporter la planche animée…" Click="OnExportSheet" Margin="0,0,0,8" IsVisible="{Binding HasAnimations}"
+                                ToolTip.Tip="Morceaux du sprite (256x128 pixels). Réimportée avec « Importer PNG », elle garde les mouvements d'origine." />
+                      </WrapPanel>
+                      <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding HasAnimations}">
+                        <CheckBox Content="Aperçu animé" IsChecked="{Binding AnimateSprite}" />
+                        <CheckBox Content="Garder l'animation d'origine à l'import" IsChecked="{Binding KeepAnimation}"
+                                  ToolTip.Tip="Les combats affichent des morceaux animés, pas l'image fixe. Sans cette case, l'image importée remplace l'animation." />
+                      </StackPanel>
+                      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="Image de 80x80 pixels, 15 couleurs au plus (réduites automatiquement), fond transparent." />
+                      <TextBlock TextWrapping="Wrap" Text="{Binding SpriteStatus}" IsVisible="{Binding SpriteStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                  </Grid>
+                </Expander>
+              </Border>
+
+              <Border Classes="card">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="h2" Margin="0" Text="Objets et IA" />
+                  <Grid ColumnDefinitions="110,*,24,110,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                    <TextBlock VerticalAlignment="Center" Text="Objet 1" />
+                    <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding Owner.ItemNames}" SelectedIndex="{Binding Item1, Mode=TwoWay}" />
+                    <TextBlock Grid.Column="3" VerticalAlignment="Center" Text="Objet 2" />
+                    <ComboBox Grid.Column="4" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding Owner.ItemNames}" SelectedIndex="{Binding Item2, Mode=TwoWay}" />
+
+                    <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Objet 3" />
+                    <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding Owner.ItemNames}" SelectedIndex="{Binding Item3, Mode=TwoWay}" />
+                    <TextBlock Grid.Row="1" Grid.Column="3" VerticalAlignment="Center" Text="Objet 4" />
+                    <ComboBox Grid.Row="1" Grid.Column="4" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding Owner.ItemNames}" SelectedIndex="{Binding Item4, Mode=TwoWay}" />
+
+                    <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="IA (drapeaux)" />
+                    <NumericUpDown Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="4294967295" FormatString="0"
+                                   Value="{Binding AiFlags}" />
+                  </Grid>
+                  <StackPanel Orientation="Horizontal" Spacing="16" IsVisible="{Binding Owner.IsGen5}">
+                    <CheckBox Content="Soigne après le combat" IsChecked="{Binding Healer}" />
+                    <TextBlock VerticalAlignment="Center" Text="Argent (×)" />
+                    <NumericUpDown Minimum="0" Maximum="255" FormatString="0" Width="120" Value="{Binding Money}" />
+                    <TextBlock VerticalAlignment="Center" Text="Objet offert" />
+                    <ComboBox MinWidth="200" ItemsSource="{Binding Owner.ItemNames}"
+                              SelectedIndex="{Binding PrizeItem, Mode=TwoWay}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <Border Classes="card">
+                <StackPanel Spacing="10">
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Ajouter un Pokémon"
+                            Command="{Binding AddPokemonCommand}" IsEnabled="{Binding CanAddPokemon}" />
+                    <TextBlock Classes="h2" Margin="0" VerticalAlignment="Center" Text="{Binding TeamHeader}" />
+                  </DockPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="16">
+                    <CheckBox Content="Capacités personnalisées" IsChecked="{Binding HasMoves}" />
+                    <CheckBox Content="Objets tenus" IsChecked="{Binding HasItems}" />
+                  </StackPanel>
+                  <ItemsControl ItemsSource="{Binding Team}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:TrainerPokemonViewModel">
+                        <Border Classes="card" Width="370" Margin="0,0,10,10">
+                          <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                              <Border Width="84" Height="84" CornerRadius="8" Background="#14808080" Margin="0,0,10,0">
+                                <Image RenderOptions.BitmapInterpolationMode="None" Width="80" Height="80" Source="{Binding Sprite}" />
+                              </Border>
+                              <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+                                <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Editor.PokemonNames}"
+                                          SelectedIndex="{Binding Species, Mode=TwoWay}" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                  <TextBlock VerticalAlignment="Center" Text="N." />
+                                  <NumericUpDown Minimum="1" Maximum="100" FormatString="0" Width="110" Value="{Binding Level}" />
+                                  <TextBlock VerticalAlignment="Center" Classes="muted" Text="Forme" />
+                                  <NumericUpDown Minimum="0" Maximum="63" FormatString="0" Width="90" Value="{Binding Form}" />
+                                </StackPanel>
+                              </StackPanel>
+                              <Button Grid.Column="2" VerticalAlignment="Top" Margin="6,0,0,0" Content="✕"
+                                      ToolTip.Tip="Retirer ce Pokémon"
+                                      Command="{Binding RemoveCommand}" IsEnabled="{Binding CanRemove}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="80,*" RowDefinitions="Auto,Auto" RowSpacing="6">
+                              <TextBlock VerticalAlignment="Center" Text="Difficulté" />
+                              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                <NumericUpDown Minimum="0" Maximum="255" FormatString="0" Width="120" Value="{Binding Difficulty}" />
+                                <TextBlock VerticalAlignment="Center" Classes="muted" Text="{Binding IvText}" />
+                              </StackPanel>
+                              <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Objet" IsVisible="{Binding HasItems}" />
+                              <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" IsVisible="{Binding HasItems}"
+                                        ItemsSource="{Binding Editor.ItemNames}" SelectedIndex="{Binding HeldItem, Mode=TwoWay}" />
+                            </Grid>
+                            <StackPanel Spacing="4" IsVisible="{Binding HasMoves}">
+                              <TextBlock Classes="muted" Text="Capacités" />
+                              <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Editor.MoveNames}"
+                                        SelectedIndex="{Binding Move1, Mode=TwoWay}" />
+                              <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Editor.MoveNames}"
+                                        SelectedIndex="{Binding Move2, Mode=TwoWay}" />
+                              <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Editor.MoveNames}"
+                                        SelectedIndex="{Binding Move3, Mode=TwoWay}" />
+                              <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Editor.MoveNames}"
+                                        SelectedIndex="{Binding Move4, Mode=TwoWay}" />
+                            </StackPanel>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

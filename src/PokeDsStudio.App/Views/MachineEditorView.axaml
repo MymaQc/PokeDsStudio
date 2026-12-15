@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PokeDsStudio.App.ViewModels"
+             x:Class="PokeDsStudio.App.Views.MachineEditorView"
+             x:DataType="vm:MachineEditorViewModel">
+  <DockPanel Margin="12">
+    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,8">
+      <TextBlock Classes="h2" Margin="0" Text="Capacités Techniques et Secrètes" />
+      <TextBlock Classes="muted" Text="{Binding Status}" />
+      <TextBlock Classes="muted" Text="{Binding ModifiedCount, StringFormat='{}{0} modifiée(s)'}" />
+    </StackPanel>
+    <ScrollViewer>
+      <ItemsControl ItemsSource="{Binding Entries}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:MachineEntryViewModel">
+            <Border Classes="card" Width="300" Margin="0,0,8,8" Padding="10,6">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Width="48" VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding Label}" />
+                <ComboBox Width="210"
+                          ItemsSource="{Binding $parent[UserControl].((vm:MachineEditorViewModel)DataContext).MoveNames}"
+                          SelectedIndex="{Binding Move, Mode=TwoWay}" />
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

@@ -1,0 +1,106 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PokeDsStudio.App.ViewModels"
+             x:Class="PokeDsStudio.App.Views.ZoneEditorView"
+             x:DataType="vm:ZoneEditorViewModel">
+  <Grid ColumnDefinitions="340,*">
+    <DockPanel Margin="12">
+      <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+        <TextBlock Classes="h2" Margin="0" Text="Zones" />
+        <TextBox Watermark="Rechercher (lieu, météo, décor ou n°)…" Text="{Binding Filter}" />
+        <CheckBox Content="Seulement les zones avec une météo" IsChecked="{Binding OnlyWeather}" />
+        <TextBlock Classes="muted" Text="{Binding Summary}" />
+        <TextBlock Classes="muted" Text="{Binding ModifiedCount, StringFormat='{}{0} zone(s) modifiée(s)'}" />
+      </StackPanel>
+      <ListBox ItemsSource="{Binding Zones}" SelectedItem="{Binding Selected}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:ZoneEntryViewModel">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock VerticalAlignment="Center" Classes="muted" Text="{Binding Number}" Width="40" />
+              <StackPanel VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="●" Foreground="#E0A030" FontSize="10" VerticalAlignment="Center"
+                             IsVisible="{Binding IsModified}" ToolTip.Tip="Modifiée" />
+                </StackPanel>
+                <TextBlock Classes="muted" FontSize="11" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <ScrollViewer Grid.Column="1">
+      <StackPanel Spacing="12" Margin="12,12,24,24">
+        <ContentControl Content="{Binding Selected}">
+          <ContentControl.ContentTemplate>
+            <DataTemplate x:DataType="vm:ZoneEntryViewModel">
+              <StackPanel Spacing="12">
+                <Border Classes="card">
+                  <StackPanel Spacing="10">
+                    <TextBlock Classes="muted" Text="{Binding Number, StringFormat='Zone {0}'}" />
+                    <TextBlock Classes="h1" FontSize="28" Text="{Binding Title}" />
+                    <Grid HorizontalAlignment="Left" ColumnDefinitions="150,460" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="10">
+                      <TextBlock VerticalAlignment="Center" Text="Lieu" />
+                      <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                ItemsSource="{Binding Owner.Places}" SelectedIndex="{Binding PlaceIndex, Mode=TwoWay}" />
+                      <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Renommer ce lieu" />
+                      <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding PlaceText, UpdateSourceTrigger=LostFocus}" />
+                      <TextBlock Grid.Row="2" Grid.Column="1" Classes="muted" FontSize="12" Text="{Binding PlaceUsage}" />
+                      <TextBlock Grid.Row="3" VerticalAlignment="Center" Text="Décor de combat" />
+                      <ComboBox Grid.Row="3" Grid.Column="1" HorizontalAlignment="Stretch"
+                                ItemsSource="{Binding Owner.Backgrounds}" SelectedItem="{Binding Background, Mode=TwoWay}" />
+                      <TextBlock Grid.Row="4" VerticalAlignment="Center" Text="Météo" IsVisible="{Binding !HasCalendar}" />
+                      <ComboBox Grid.Row="4" Grid.Column="1" HorizontalAlignment="Stretch" IsVisible="{Binding !HasCalendar}"
+                                ItemsSource="{Binding Owner.Weathers}" SelectedItem="{Binding Weather, Mode=TwoWay}" />
+                      <TextBlock Grid.Row="5" VerticalAlignment="Center" Text="Modes Facile et Défi" IsVisible="{Binding Owner.Table.HasModeLevels}" />
+                      <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Spacing="8" IsVisible="{Binding Owner.Table.HasModeLevels}">
+                        <NumericUpDown Width="110" Minimum="0" Maximum="7" FormatString="0" Value="{Binding ModeLevels, Mode=TwoWay}" />
+                        <TextBlock VerticalAlignment="Center" Classes="muted" FontSize="12" Text="niveaux de plus (Défi) ou de moins (Facile) pour les dresseurs" />
+                      </StackPanel>
+                    </Grid>
+                    <Button Content="Rétablir cette zone" Command="{Binding ResetCommand}" IsEnabled="{Binding IsModified}" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="card" IsVisible="{Binding HasCalendar}">
+                  <StackPanel Spacing="10">
+                    <TextBlock Classes="h2" Margin="0" Text="Calendrier météo" />
+                    <Grid HorizontalAlignment="Left" ColumnDefinitions="150,460">
+                      <TextBlock VerticalAlignment="Center" Text="Toute l'année" />
+                      <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" PlaceholderText="(change selon la date)"
+                                ItemsSource="{Binding Owner.Weathers}" SelectedItem="{Binding YearWeather, Mode=TwoWay}" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Months}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <WrapPanel />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ZoneMonthViewModel">
+                          <StackPanel Width="260" Margin="0,0,12,8" Spacing="2">
+                            <TextBlock Classes="muted" FontSize="12" Text="{Binding Name}" />
+                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Choices}" SelectedItem="{Binding Weather, Mode=TwoWay}" />
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
+        <Border Classes="card">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="h2" Margin="0" Text="À savoir" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding WeatherHelp}" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="La musique de la zone se règle dans l'onglet Musique." />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

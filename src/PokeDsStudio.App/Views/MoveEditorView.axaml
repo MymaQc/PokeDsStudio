@@ -1,0 +1,159 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PokeDsStudio.App.ViewModels"
+             x:Class="PokeDsStudio.App.Views.MoveEditorView"
+             x:DataType="vm:MoveEditorViewModel">
+  <Grid ColumnDefinitions="300,*">
+    <!-- Move list-->
+    <DockPanel Margin="12">
+      <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+        <TextBox Watermark="Rechercher (nom ou numéro)…" Text="{Binding Filter}" />
+        <TextBlock Classes="muted" Text="{Binding ModifiedCount, StringFormat='{}{0} modifiée(s)'}" />
+      </StackPanel>
+      <ListBox ItemsSource="{Binding Entries}" SelectedItem="{Binding Selected}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:MoveEntryViewModel">
+            <Grid ColumnDefinitions="44,*,Auto">
+              <TextBlock VerticalAlignment="Center" Classes="muted" Text="{Binding Number}" />
+              <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+              <Border Grid.Column="2" Classes="type" Background="{Binding TypeBrush}">
+                <TextBlock Text="{Binding TypeName}" />
+              </Border>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <!-- Detail record-->
+    <ScrollViewer Grid.Column="1">
+      <ContentControl Content="{Binding Selected}" Margin="12,12,24,24">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="vm:MoveEntryViewModel">
+            <StackPanel Spacing="12">
+              <Border Classes="card">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="muted" Text="{Binding Number}" />
+                  <TextBlock Classes="h1" FontSize="30" Text="{Binding Name}" />
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Border Classes="type" Background="{Binding TypeBrush}">
+                      <TextBlock Text="{Binding TypeName}" />
+                    </Border>
+                    <TextBlock Classes="muted" VerticalAlignment="Center" Text="{Binding Summary}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <Border Classes="card" IsVisible="{Binding HasText}">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="h2" Margin="0" Text="Nom et description" />
+                  <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                    <TextBlock VerticalAlignment="Center" Text="Nom" />
+                    <TextBox Grid.Column="1" Text="{Binding Name}" MaxWidth="360" HorizontalAlignment="Left" MinWidth="240" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Classes="muted" TextWrapping="Wrap" Text="{Binding NameWarning}"
+                               IsVisible="{Binding NameWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Grid.Row="2" VerticalAlignment="Top" Margin="0,6,0,0" Text="Description" />
+                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Description}" AcceptsReturn="True" TextWrapping="NoWrap"
+                             FontFamily="Consolas,Menlo,monospace" MinHeight="80" MaxWidth="480" HorizontalAlignment="Left" MinWidth="360"
+                             ToolTip.Tip="Chaque retour à la ligne est un retour à la ligne dans le jeu. Gardez des lignes de longueur proche de l'original." />
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <Border Classes="card">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="h2" Margin="0" Text="Caractéristiques" />
+                  <Grid ColumnDefinitions="150,*,24,150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+                    <TextBlock VerticalAlignment="Center" Text="Type" />
+                    <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding $parent[UserControl].((vm:MoveEditorViewModel)DataContext).TypeNames}"
+                              SelectedIndex="{Binding Type, Mode=TwoWay}" />
+                    <TextBlock Grid.Column="3" VerticalAlignment="Center" Text="Catégorie" />
+                    <ComboBox Grid.Column="4" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding $parent[UserControl].((vm:MoveEditorViewModel)DataContext).Categories}"
+                              SelectedIndex="{Binding Category, Mode=TwoWay}" />
+
+                    <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Puissance" />
+                    <NumericUpDown Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="255" FormatString="0" Value="{Binding Power}" />
+                    <TextBlock Grid.Row="1" Grid.Column="3" VerticalAlignment="Center" Text="Précision (0 = sûre)" />
+                    <NumericUpDown Grid.Row="1" Grid.Column="4" Minimum="0" Maximum="255" FormatString="0" Value="{Binding Accuracy}" />
+
+                    <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="PP" />
+                    <NumericUpDown Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="255" FormatString="0" Value="{Binding PP}" />
+                    <TextBlock Grid.Row="2" Grid.Column="3" VerticalAlignment="Center" Text="Priorité" />
+                    <NumericUpDown Grid.Row="2" Grid.Column="4" Minimum="-7" Maximum="7" FormatString="0" Value="{Binding Priority}" />
+
+                    <TextBlock Grid.Row="3" VerticalAlignment="Center" Text="Chance d'effet (%)" />
+                    <NumericUpDown Grid.Row="3" Grid.Column="1" Minimum="0" Maximum="255" FormatString="0" Value="{Binding EffectChance}" />
+                    <TextBlock Grid.Row="3" Grid.Column="3" VerticalAlignment="Center" Text="Effet (n° interne)" />
+                    <NumericUpDown Grid.Row="3" Grid.Column="4" Minimum="0" Maximum="65535" FormatString="0" Value="{Binding Effect}" />
+
+                    <TextBlock Grid.Row="4" VerticalAlignment="Center" Text="Cible (n° interne)" />
+                    <NumericUpDown Grid.Row="4" Grid.Column="1" Minimum="0" Maximum="65535" FormatString="0" Value="{Binding Target}" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <Border Classes="card"
+                      IsVisible="{Binding $parent[UserControl].((vm:MoveEditorViewModel)DataContext).IsGen5}">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="h2" Margin="0" Text="Effets secondaires (5e génération)" />
+                  <Grid ColumnDefinitions="150,*,24,150,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                    <TextBlock VerticalAlignment="Center" Text="Taux de critique" />
+                    <NumericUpDown Grid.Column="1" Minimum="0" Maximum="255" FormatString="0" Value="{Binding CritStage}" />
+                    <TextBlock Grid.Column="3" VerticalAlignment="Center" Text="Peur (%)" />
+                    <NumericUpDown Grid.Column="4" Minimum="0" Maximum="255" FormatString="0" Value="{Binding FlinchChance}" />
+
+                    <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Coups min." />
+                    <NumericUpDown Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="15" FormatString="0" Value="{Binding MinHits}" />
+                    <TextBlock Grid.Row="1" Grid.Column="3" VerticalAlignment="Center" Text="Coups max." />
+                    <NumericUpDown Grid.Row="1" Grid.Column="4" Minimum="0" Maximum="15" FormatString="0" Value="{Binding MaxHits}" />
+
+                    <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="Recul / drain (%)" />
+                    <NumericUpDown Grid.Row="2" Grid.Column="1" Minimum="-128" Maximum="127" FormatString="0" Value="{Binding Recoil}" />
+                    <TextBlock Grid.Row="2" Grid.Column="3" VerticalAlignment="Center" Text="Soin (%)" />
+                    <NumericUpDown Grid.Row="2" Grid.Column="4" Minimum="0" Maximum="255" FormatString="0" Value="{Binding Heal}" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <Border Classes="card"
+                      IsVisible="{Binding $parent[UserControl].((vm:MoveEditorViewModel)DataContext).IsGen4}">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="h2" Margin="0" Text="Concours (4e génération)" />
+                  <Grid ColumnDefinitions="150,*,24,150,*" RowSpacing="8">
+                    <TextBlock VerticalAlignment="Center" Text="Type de concours" />
+                    <NumericUpDown Grid.Column="1" Minimum="0" Maximum="255" FormatString="0" Value="{Binding ContestType}" />
+                    <TextBlock Grid.Column="3" VerticalAlignment="Center" Text="Effet de concours" />
+                    <NumericUpDown Grid.Column="4" Minimum="0" Maximum="255" FormatString="0" Value="{Binding ContestEffect}" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <Border Classes="card">
+                <StackPanel Spacing="8">
+                  <StackPanel Orientation="Horizontal" Spacing="12">
+                    <TextBlock Classes="h2" Margin="0" Text="Drapeaux" />
+                    <TextBlock Classes="muted" VerticalAlignment="Center" Text="{Binding FlagsHex}" />
+                  </StackPanel>
+                  <ItemsControl ItemsSource="{Binding FlagItems}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:MoveFlagViewModel">
+                        <CheckBox Width="200" Content="{Binding Name}" IsChecked="{Binding IsChecked}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PokeDsStudio.App.ViewModels"
+             x:Class="PokeDsStudio.App.Views.ShopEditorView"
+             x:DataType="vm:ShopEditorViewModel">
+  <Grid ColumnDefinitions="320,*">
+    <!-- Shop list-->
+    <DockPanel Margin="12">
+      <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+        <TextBlock Classes="h2" Margin="0" Text="Boutiques" />
+        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Message}" />
+        <TextBlock Classes="muted" Text="Modifications non appliquées" IsVisible="{Binding IsModified}" />
+      </StackPanel>
+      <ListBox ItemsSource="{Binding Shops}" SelectedItem="{Binding Selected}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:ShopViewModel">
+            <StackPanel>
+              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Classes="muted" FontSize="11" Text="{Binding SizeInfo}" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <!-- Shop contents-->
+    <ScrollViewer Grid.Column="1">
+      <ContentControl Content="{Binding Selected}" Margin="12,12,24,24">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="vm:ShopViewModel">
+            <StackPanel Spacing="12">
+              <Border Classes="card">
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="h1" FontSize="26" Text="{Binding Name}" TextWrapping="Wrap" />
+                  <TextBlock Classes="muted" Text="{Binding SizeInfo}" />
+                </StackPanel>
+              </Border>
+
+              <Border Classes="card">
+                <StackPanel Spacing="8">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="h2" Margin="0" VerticalAlignment="Center" Text="Articles" />
+                    <Button Grid.Column="1" Content="Ajouter un objet" Command="{Binding AddCommand}" />
+                  </Grid>
+                  <ItemsControl ItemsSource="{Binding Entries}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:ShopEntryViewModel">
+                        <Grid ColumnDefinitions="40,*,90,Auto,Auto,Auto" Margin="0,0,0,6">
+                          <Image RenderOptions.BitmapInterpolationMode="None" Width="32" Height="32" Source="{Binding Icon}"
+                                 IsVisible="{Binding HasIcons}" />
+                          <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                                    ItemsSource="{Binding ItemNames}" SelectedIndex="{Binding Item, Mode=TwoWay}" />
+                          <TextBlock Grid.Column="2" Classes="muted" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                     Margin="0,0,12,0" Text="{Binding Price}" />
+                          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" Margin="0,0,12,0"
+                                      IsVisible="{Binding HasBadges}">
+                            <TextBlock VerticalAlignment="Center" Text="Badges" />
+                            <NumericUpDown Width="110" Minimum="0" Maximum="8" FormatString="0" Value="{Binding Badges}" />
+                          </StackPanel>
+                          <TextBlock Grid.Column="4" VerticalAlignment="Center" Foreground="#E0A030" Margin="0,0,12,0"
+                                     Text="{Binding Warning}" IsVisible="{Binding HasWarning}" />
+                          <Button Grid.Column="5" Content="Retirer" Command="{Binding RemoveCommand}"
+                                  IsEnabled="{Binding CanRemove}" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

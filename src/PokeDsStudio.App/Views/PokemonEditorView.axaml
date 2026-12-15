@@ -1,0 +1,260 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PokeDsStudio.App.ViewModels"
+             xmlns:v="using:PokeDsStudio.App.Views"
+             x:Class="PokeDsStudio.App.Views.PokemonEditorView"
+             x:DataType="vm:PokemonEditorViewModel">
+  <Grid ColumnDefinitions="280,*">
+    <!-- Pokémon list-->
+    <DockPanel Margin="12">
+      <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+        <TextBox Watermark="Rechercher (nom ou numéro)…" Text="{Binding Filter}" />
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <CheckBox Content="Chromatiques" IsChecked="{Binding ShowShiny}" IsVisible="{Binding HasSprites}" />
+          <TextBlock Classes="muted" VerticalAlignment="Center"
+                     Text="{Binding ModifiedCount, StringFormat='{}{0} modifié(s)'}" />
+        </StackPanel>
+        <ToggleButton Content="Comparer des Pokémon" IsChecked="{Binding ShowCompare}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                      ToolTip.Tip="Statistiques, types et faiblesses de trois Pokémon au plus, côte à côte." />
+      </StackPanel>
+      <ListBox ItemsSource="{Binding Entries}" SelectedItem="{Binding Selected}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:PokemonEntryViewModel">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Image RenderOptions.BitmapInterpolationMode="None" Width="32" Height="32" Source="{Binding Icon}" />
+              <TextBlock VerticalAlignment="Center" Classes="muted" Text="{Binding Number}" Width="44" />
+              <TextBlock VerticalAlignment="Center" Text="{Binding Name}" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <!-- Comparator-->
+    <ScrollViewer Grid.Column="1" IsVisible="{Binding ShowCompare}">
+      <Border Classes="card" Margin="12,12,24,24">
+        <StackPanel Spacing="14">
+          <TextBlock Classes="h2" Margin="0" Text="Comparer des Pokémon" />
+          <TextBlock Classes="muted" TextWrapping="Wrap"
+                     Text="Choisissez jusqu'à trois Pokémon ci-dessous ou dans la liste de gauche. Les valeurs sont celles du projet, vos modifications comprises." />
+          <ItemsControl ItemsSource="{Binding CompareSlots}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:CompareSlot">
+                <StackPanel Spacing="6" Margin="0,0,12,0">
+                  <Border Height="100" CornerRadius="8" Background="#14808080">
+                    <Image RenderOptions.BitmapInterpolationMode="None" Width="96" Height="96" Source="{Binding Sprite}" />
+                  </Border>
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <v:SeriesSwatch Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center" Slot="{Binding Slot}" />
+                    <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" PlaceholderText="Choisir…"
+                              ItemsSource="{Binding Names}" SelectedIndex="{Binding Index, Mode=TwoWay}" />
+                    <Button Grid.Column="2" Margin="4,0,0,0" Content="Retirer" Command="{Binding Clear}" IsEnabled="{Binding HasPokemon}" />
+                  </Grid>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <v:StatChart Series="{Binding CompareSeries}" />
+          <ItemsControl ItemsSource="{Binding CompareRows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:CompareRow">
+                <Border BorderBrush="#22808080" BorderThickness="0,1,0,0" Padding="0,5">
+                  <Grid ColumnDefinitions="120,*,*,*">
+                    <TextBlock Classes="muted" Text="{Binding Label}" />
+                    <TextBlock Grid.Column="1" Margin="0,0,12,0" TextWrapping="Wrap" Text="{Binding A}" FontWeight="{Binding WeightA}" />
+                    <TextBlock Grid.Column="2" Margin="0,0,12,0" TextWrapping="Wrap" Text="{Binding B}" FontWeight="{Binding WeightB}" />
+                    <TextBlock Grid.Column="3" TextWrapping="Wrap" Text="{Binding C}" FontWeight="{Binding WeightC}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                     Text="En gras : la valeur la plus haute. Faiblesses et résistances viennent des types seuls, sans tenir compte des talents." />
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
+
+    <!-- Detail record-->
+    <DockPanel Grid.Column="1" IsVisible="{Binding !ShowCompare}">
+    <!-- Sprite: PNG export / import-->
+    <Border DockPanel.Dock="Top" Classes="card" Margin="12,12,24,0" IsVisible="{Binding CanEditSprites}">
+      <StackPanel Spacing="6">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <TextBlock VerticalAlignment="Center" Text="Sprite" FontWeight="SemiBold" />
+          <ToggleSwitch OnContent="Dos" OffContent="Face" IsChecked="{Binding SpriteBack}" />
+          <CheckBox VerticalAlignment="Center" Content="Recalculer le chromatique à l'import" IsChecked="{Binding RecalculateShiny}" />
+          <Button Content="Exporter PNG…" Click="OnExportSprite" />
+          <Button Content="Importer PNG…" Click="OnImportSprite" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding HasAnimations}">
+          <CheckBox Content="Aperçu animé" IsChecked="{Binding AnimateSprite}" />
+          <CheckBox Content="Garder l'animation d'origine à l'import" IsChecked="{Binding KeepAnimation}"
+                    ToolTip.Tip="Les combats affichent des morceaux animés, pas l'image fixe. Sans cette case, l'image importée remplace l'animation ; avec elle, seuls les écrans de menu changent." />
+          <Button Content="Exporter la planche animée…" Click="OnExportSheet"
+                  ToolTip.Tip="Morceaux du sprite (256x128 pixels). Réimportée avec « Importer PNG », elle garde les mouvements d'origine." />
+        </StackPanel>
+        <TextBlock Classes="muted" Text="{Binding SpriteStatus}" TextWrapping="Wrap"
+                   IsVisible="{Binding SpriteStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+    </Border>
+    <ScrollViewer>
+      <ContentControl Content="{Binding Selected}" Margin="12,12,24,24">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="vm:PokemonEntryViewModel">
+            <StackPanel Spacing="12">
+              <Border Classes="card">
+                <Grid ColumnDefinitions="Auto,*">
+                  <Border Width="168" Height="168" CornerRadius="8" Background="#14808080" Margin="0,0,20,0" IsVisible="{Binding !HasAnimation}">
+                    <Image RenderOptions.BitmapInterpolationMode="None" Width="160" Height="160" Source="{Binding DetailSprite}" />
+                  </Border>
+                  <Border Width="224" Height="224" CornerRadius="8" Background="#14808080" Margin="0,0,20,0" ClipToBounds="True" IsVisible="{Binding HasAnimation}">
+                    <v:SpriteAnimationView Sprite="{Binding Animation}" />
+                  </Border>
+                  <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock Classes="muted" Text="{Binding Number}" />
+                    <TextBlock Classes="h1" FontSize="30" Text="{Binding Name}" />
+                    <StackPanel Orientation="Horizontal">
+                      <Border Classes="type" Background="{Binding Type1Brush}">
+                        <TextBlock Text="{Binding Type1Name}" />
+                      </Border>
+                      <Border Classes="type" Background="{Binding Type2Brush}" IsVisible="{Binding IsDualType}">
+                        <TextBlock Text="{Binding Type2Name}" />
+                      </Border>
+                    </StackPanel>
+                    <TextBlock Classes="muted" Text="{Binding GenderText}" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+
+              <Border Classes="card">
+                <StackPanel>
+                  <TextBlock Classes="h2" Margin="0,0,0,8" Text="Statistiques de base" />
+                  <Grid ColumnDefinitions="110,110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
+                    <TextBlock Grid.Row="0" VerticalAlignment="Center" Text="PV" />
+                    <NumericUpDown Grid.Row="0" Grid.Column="1" Minimum="1" Maximum="255" FormatString="0" Value="{Binding Hp}" />
+                    <ProgressBar Grid.Row="0" Grid.Column="2" Margin="12,0" Maximum="255" Value="{Binding Hp}" Foreground="#4CAF50" />
+
+                    <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Attaque" />
+                    <NumericUpDown Grid.Row="1" Grid.Column="1" Minimum="1" Maximum="255" FormatString="0" Value="{Binding Attack}" />
+                    <ProgressBar Grid.Row="1" Grid.Column="2" Margin="12,0" Maximum="255" Value="{Binding Attack}" Foreground="#F44336" />
+
+                    <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="Défense" />
+                    <NumericUpDown Grid.Row="2" Grid.Column="1" Minimum="1" Maximum="255" FormatString="0" Value="{Binding Defense}" />
+                    <ProgressBar Grid.Row="2" Grid.Column="2" Margin="12,0" Maximum="255" Value="{Binding Defense}" Foreground="#FF9800" />
+
+                    <TextBlock Grid.Row="3" VerticalAlignment="Center" Text="Attaque Spé." />
+                    <NumericUpDown Grid.Row="3" Grid.Column="1" Minimum="1" Maximum="255" FormatString="0" Value="{Binding SpAttack}" />
+                    <ProgressBar Grid.Row="3" Grid.Column="2" Margin="12,0" Maximum="255" Value="{Binding SpAttack}" Foreground="#2196F3" />
+
+                    <TextBlock Grid.Row="4" VerticalAlignment="Center" Text="Défense Spé." />
+                    <NumericUpDown Grid.Row="4" Grid.Column="1" Minimum="1" Maximum="255" FormatString="0" Value="{Binding SpDefense}" />
+                    <ProgressBar Grid.Row="4" Grid.Column="2" Margin="12,0" Maximum="255" Value="{Binding SpDefense}" Foreground="#9C27B0" />
+
+                    <TextBlock Grid.Row="5" VerticalAlignment="Center" Text="Vitesse" />
+                    <NumericUpDown Grid.Row="5" Grid.Column="1" Minimum="1" Maximum="255" FormatString="0" Value="{Binding Speed}" />
+                    <ProgressBar Grid.Row="5" Grid.Column="2" Margin="12,0" Maximum="255" Value="{Binding Speed}" Foreground="#E91E63" />
+
+                    <TextBlock Grid.Row="6" FontWeight="SemiBold" Text="Total" />
+                    <TextBlock Grid.Row="6" Grid.Column="1" FontWeight="SemiBold" Text="{Binding Total}" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <Border Classes="card">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="h2" Margin="0" Text="Types, talents et objets" />
+                  <Grid ColumnDefinitions="150,*,24,150,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                    <TextBlock VerticalAlignment="Center" Text="Type 1" />
+                    <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding $parent[UserControl].((vm:PokemonEditorViewModel)DataContext).TypeNames}"
+                              SelectedIndex="{Binding Type1, Mode=TwoWay}" />
+                    <TextBlock Grid.Column="3" VerticalAlignment="Center" Text="Type 2" />
+                    <ComboBox Grid.Column="4" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding $parent[UserControl].((vm:PokemonEditorViewModel)DataContext).TypeNames}"
+                              SelectedIndex="{Binding Type2, Mode=TwoWay}" />
+
+                    <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Talent 1" />
+                    <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding $parent[UserControl].((vm:PokemonEditorViewModel)DataContext).AbilityNames}"
+                              SelectedIndex="{Binding Ability1, Mode=TwoWay}" />
+                    <TextBlock Grid.Row="1" Grid.Column="3" VerticalAlignment="Center" Text="Talent 2" />
+                    <ComboBox Grid.Row="1" Grid.Column="4" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding $parent[UserControl].((vm:PokemonEditorViewModel)DataContext).AbilityNames}"
+                              SelectedIndex="{Binding Ability2, Mode=TwoWay}" />
+
+                    <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="Objet tenu (50 %)" />
+                    <ComboBox Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding $parent[UserControl].((vm:PokemonEditorViewModel)DataContext).ItemNames}"
+                              SelectedIndex="{Binding HeldItem1, Mode=TwoWay}" />
+                    <TextBlock Grid.Row="2" Grid.Column="3" VerticalAlignment="Center" Text="Objet tenu (5 %)" />
+                    <ComboBox Grid.Row="2" Grid.Column="4" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding $parent[UserControl].((vm:PokemonEditorViewModel)DataContext).ItemNames}"
+                              SelectedIndex="{Binding HeldItem2, Mode=TwoWay}" />
+                  </Grid>
+                  <StackPanel Orientation="Horizontal" Spacing="12"
+                              IsVisible="{Binding $parent[UserControl].((vm:PokemonEditorViewModel)DataContext).HasHiddenAbility}">
+                    <TextBlock Width="150" VerticalAlignment="Center" Text="Talent caché" />
+                    <ComboBox MinWidth="220"
+                              ItemsSource="{Binding $parent[UserControl].((vm:PokemonEditorViewModel)DataContext).AbilityNames}"
+                              SelectedIndex="{Binding HiddenAbility, Mode=TwoWay}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <Border Classes="card" IsVisible="{Binding HasDex}">
+                <StackPanel Spacing="8">
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <TextBlock Classes="h2" Margin="0" Text="Pokédex" />
+                    <TextBlock Classes="muted" VerticalAlignment="Center" Text="{Binding DexSummary}" />
+                  </StackPanel>
+                  <Grid ColumnDefinitions="110,*,24,110,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                    <TextBlock VerticalAlignment="Center" Text="Taille (m)" />
+                    <NumericUpDown Grid.Column="1" Minimum="0.1" Maximum="6553.5" Increment="0.1" FormatString="0.0" Value="{Binding DexHeight}" />
+                    <TextBlock Grid.Column="3" VerticalAlignment="Center" Text="Poids (kg)" />
+                    <NumericUpDown Grid.Column="4" Minimum="0.1" Maximum="6553.5" Increment="0.1" FormatString="0.0" Value="{Binding DexWeight}" />
+                    <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Catégorie" />
+                    <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" Text="{Binding DexCategory}" />
+                    <TextBlock Grid.Row="2" VerticalAlignment="Top" Margin="0,6,0,0" Text="Description" />
+                    <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="4" Text="{Binding DexDescription}" AcceptsReturn="True"
+                             TextWrapping="NoWrap" MinHeight="90" FontFamily="Consolas,Menlo,monospace"
+                             ToolTip.Tip="Chaque retour à la ligne est un retour à la ligne dans le Pokédex. Gardez des lignes de longueur proche de l'original." />
+                  </Grid>
+                  <TextBlock Classes="muted" TextWrapping="Wrap" FontSize="12"
+                             Text="Le Pokédex affiche aussi la taille et le poids en texte (pieds et livres dans les versions anglaises) : ce texte est réécrit automatiquement. L'écran de comparaison des tailles (Gen 4) n'est pas modifié." />
+                </StackPanel>
+              </Border>
+              <Border Classes="card">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="h2" Margin="0" Text="Divers" />
+                  <Grid ColumnDefinitions="150,*,24,150,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                    <TextBlock VerticalAlignment="Center" Text="Taux de capture" />
+                    <NumericUpDown Grid.Column="1" Minimum="0" Maximum="255" FormatString="0" Value="{Binding CatchRate}" />
+                    <TextBlock Grid.Column="3" VerticalAlignment="Center" Text="Exp. de base" />
+                    <NumericUpDown Grid.Column="4" Minimum="0" Maximum="65535" FormatString="0" Value="{Binding BaseExp}" />
+
+                    <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Courbe d'expérience" />
+                    <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding $parent[UserControl].((vm:PokemonEditorViewModel)DataContext).GrowthRates}"
+                              SelectedIndex="{Binding GrowthRate, Mode=TwoWay}" />
+                    <TextBlock Grid.Row="1" Grid.Column="3" VerticalAlignment="Center" Text="Bonheur de base" />
+                    <NumericUpDown Grid.Row="1" Grid.Column="4" Minimum="0" Maximum="255" FormatString="0" Value="{Binding BaseFriendship}" />
+
+                    <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="Ratio mâle/femelle" />
+                    <NumericUpDown Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="255" FormatString="0" Value="{Binding GenderRatio}" />
+                    <TextBlock Grid.Row="2" Grid.Column="3" VerticalAlignment="Center" Text="Cycles d'éclosion" />
+                    <NumericUpDown Grid.Row="2" Grid.Column="4" Minimum="0" Maximum="255" FormatString="0" Value="{Binding EggCycles}" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+    </ScrollViewer>
+    </DockPanel>
+  </Grid>
+</UserControl>

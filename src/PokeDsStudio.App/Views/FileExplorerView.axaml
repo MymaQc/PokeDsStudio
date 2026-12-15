@@ -1,0 +1,74 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PokeDsStudio.App.ViewModels"
+             x:Class="PokeDsStudio.App.Views.FileExplorerView"
+             x:DataType="vm:FileExplorerViewModel">
+  <Grid ColumnDefinitions="360,*" Margin="16">
+    <DockPanel Grid.Column="0" Margin="0,0,12,0">
+      <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
+        <TextBlock Classes="h1" Text="Fichiers" />
+        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Summary}" />
+        <TextBox Watermark="Chercher un fichier (ex. poketool, a/0/1/6)…" Text="{Binding Filter}" />
+      </StackPanel>
+      <Panel>
+        <TreeView ItemsSource="{Binding Roots}" SelectedItem="{Binding SelectedNode}" IsVisible="{Binding !IsSearching}">
+          <TreeView.ItemTemplate>
+            <TreeDataTemplate ItemsSource="{Binding Children}">
+              <TextBlock Text="{Binding Label}" />
+            </TreeDataTemplate>
+          </TreeView.ItemTemplate>
+        </TreeView>
+        <ListBox ItemsSource="{Binding SearchResults}" SelectedItem="{Binding SelectedNode}" IsVisible="{Binding IsSearching}">
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem">
+              <Setter Property="Padding" Value="8,3" />
+              <Setter Property="MinHeight" Value="0" />
+            </Style>
+          </ListBox.Styles>
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding PathLabel}" />
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Panel>
+    </DockPanel>
+
+    <DockPanel Grid.Column="1">
+      <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
+        <TextBlock Classes="h2" Margin="0" Text="{Binding Title}" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding Description}" TextWrapping="Wrap" />
+        <WrapPanel ItemSpacing="8" IsVisible="{Binding HasFile}">
+          <Button Content="Extraire…" Click="OnExtract"
+                  ToolTip.Tip="Enregistre le fichier (ou le fichier sélectionné de l'archive) sur votre ordinateur." />
+          <Button Content="Remplacer…" Click="OnReplace"
+                  ToolTip.Tip="Remplace le fichier (ou le fichier sélectionné de l'archive) par un fichier de votre ordinateur. Ctrl+Z pour annuler." />
+        </WrapPanel>
+        <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasFile}"
+                   Text="Pour les utilisateurs avancés : un fichier mal formé peut faire planter le jeu. Les onglets dédiés restent le moyen le plus sûr de modifier les données." />
+      </StackPanel>
+      <Grid RowDefinitions="Auto,Auto,*">
+        <ListBox Grid.Row="0" MaxHeight="220" Margin="0,0,0,8" ItemsSource="{Binding Members}" SelectedItem="{Binding SelectedMember}"
+                 IsVisible="{Binding IsNarc}" FontFamily="Consolas,Cascadia Mono,monospace">
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem">
+              <Setter Property="Padding" Value="8,2" />
+              <Setter Property="MinHeight" Value="0" />
+            </Style>
+          </ListBox.Styles>
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding Label}" />
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <Border Grid.Row="1" Classes="card" HorizontalAlignment="Left" Margin="0,0,0,8"
+                IsVisible="{Binding Preview, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Image Source="{Binding Preview}" Stretch="None" RenderOptions.BitmapInterpolationMode="None" MaxHeight="256" />
+        </Border>
+        <TextBox Grid.Row="2" IsReadOnly="True" Text="{Binding Hex}" FontFamily="Consolas,Cascadia Mono,monospace"
+                 TextWrapping="NoWrap" AcceptsReturn="True" />
+      </Grid>
+    </DockPanel>
+  </Grid>
+</UserControl>
