@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Low-level layer: generic Nintendo DS formats (no Pokémon knowledge here). -->
+  <PropertyGroup>
+    <RootNamespace>PokeDsStudio.Nds</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PokeDsStudio.Tests" />
+  </ItemGroup>
+</Project>
