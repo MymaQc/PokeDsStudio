@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Internal tool: captures the application tabs without opening a window (Avalonia headless). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>pokeds-screenshots</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\PokeDsStudio.App\PokeDsStudio.App.csproj" />
+    <PackageReference Include="Avalonia.Headless" Version="11.3.12" />
+    <PackageReference Include="Avalonia.Skia" Version="11.3.12" />
+  </ItemGroup>
+</Project>
