@@ -43,12 +43,21 @@ public partial class StaticEncounterEditorViewModel : ObservableObject
         {
             _savedStarters = starters;
             for (int i = 0; i < 3; i++)
+            {
                 StarterSlots.Add(new StarterSlotViewModel(this, i, starters[i]));
+            }
         }
 
         List<StaticEncounter> statics;
-        try { statics = project.LoadStaticEncounters(); }
-        catch (Exception) { statics = []; }
+        try
+        {
+            statics = project.LoadStaticEncounters();
+        }
+        catch (Exception)
+        {
+            statics = [];
+        }
+
         _all = statics.Select(s => new StaticEncounterItemViewModel(this, s)).ToList();
         Items = new ObservableCollection<StaticEncounterItemViewModel>(_all);
 
@@ -65,13 +74,24 @@ public partial class StaticEncounterEditorViewModel : ObservableObject
     internal Bitmap? GetSprite(int species)
     {
         if (species <= 0 || !Sprites.IsSupported)
-            return null;
-        if (!_spriteCache.TryGetValue(species, out var bmp))
         {
-            try { bmp = Imaging.ToBitmap(Sprites.GetFront(species)); }
-            catch (Exception) { bmp = null; }
+            return null;
+        }
+
+        if (!_spriteCache.TryGetValue(species, out Bitmap? bmp))
+        {
+            try
+            {
+                bmp = Imaging.ToBitmap(Sprites.GetFront(species));
+            }
+            catch (Exception)
+            {
+                bmp = null;
+            }
+
             _spriteCache[species] = bmp;
         }
+
         return bmp;
     }
 
@@ -81,13 +101,15 @@ public partial class StaticEncounterEditorViewModel : ObservableObject
     private void Refilter()
     {
         Items.Clear();
-        foreach (var item in _all.Where(i => i.Matches(Filter, KindFilter)))
+        foreach (StaticEncounterItemViewModel item in _all.Where(i => i.Matches(Filter, KindFilter)))
+        {
             Items.Add(item);
+        }
     }
 
-    public int ModifiedCount => _all.Count(i => i.Encounter.IsModified) + (StartersModified ? 1 : 0);
+    public int ModifiedCount => _all.Count(i => i.Encounter.IsModified) + (AreStartersModified ? 1 : 0);
 
-    private bool StartersModified => _savedStarters is not null
+    private bool AreStartersModified => _savedStarters is not null
         && StarterSlots.Select(s => s.Species).SequenceEqual(_savedStarters) is false;
 
     internal void NotifyModified() => OnPropertyChanged(nameof(ModifiedCount));
@@ -95,19 +117,26 @@ public partial class StaticEncounterEditorViewModel : ObservableObject
     /// <summary>Writes the modified starters and static encounters into the project.</summary>
     public void ApplyChanges()
     {
-        if (StartersModified && _savedStarters is { } previous)
+        if (AreStartersModified && _savedStarters is { } previous)
         {
             int[] chosen = [.. StarterSlots.Select(s => s.Species)];
             Starters.Save(_project, chosen);
             // Introduction texts ("TURTWIG, le Pokémon Plante…"): best-effort.
-            try { Starters.UpdateTexts(_project, previous, chosen, _project.LoadPersonal()); }
+            try
+            {
+                Starters.UpdateTexts(_project, previous, chosen, _project.LoadPersonal());
+            }
             catch (Exception) { }
+
             _savedStarters = chosen;
             NotifyModified();
         }
+
         var modified = _all.Select(i => i.Encounter).Where(e => e.IsModified).ToList();
         if (modified.Count > 0)
+        {
             _project.SaveStaticEncounters(modified);
+        }
     }
 }
 
@@ -133,7 +162,10 @@ public partial class StarterSlotViewModel : ObservableObject
         set
         {
             if (value <= 0 || value == Species)
+            {
                 return;
+            }
+
             Species = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(Sprite));
@@ -173,10 +205,16 @@ public partial class StaticEncounterItemViewModel : ObservableObject
     public bool Matches(string filter, int kind)
     {
         if (kind > 0 && (int)Encounter.Kind != kind - 1)
+        {
             return false;
+        }
+
         if (string.IsNullOrWhiteSpace(filter))
+        {
             return true;
-        var f = filter.Trim();
+        }
+
+        string f = filter.Trim();
         return Location.Contains(f, StringComparison.OrdinalIgnoreCase)
             || _owner.SpeciesName(Encounter.Species).Contains(f, StringComparison.OrdinalIgnoreCase)
             || _owner.SpeciesName(Encounter.OriginalSpecies).Contains(f, StringComparison.OrdinalIgnoreCase);
@@ -185,7 +223,10 @@ public partial class StaticEncounterItemViewModel : ObservableObject
     private void Changed(string? property = null)
     {
         if (property is not null)
+        {
             OnPropertyChanged(property);
+        }
+
         OnPropertyChanged(nameof(IsModified));
         _owner.NotifyModified();
     }
@@ -196,12 +237,16 @@ public partial class StaticEncounterItemViewModel : ObservableObject
         set
         {
             if (value <= 0 || value == Encounter.Species)
+            {
                 return;
+            }
+
             if (value > Encounter.MaxSpecies)
             {
                 OnPropertyChanged(); // species not possible here: the list goes back to the old one
                 return;
             }
+
             Encounter.Species = value;
             OnPropertyChanged(nameof(Sprite));
             Changed(nameof(SpeciesIndex));
@@ -215,7 +260,10 @@ public partial class StaticEncounterItemViewModel : ObservableObject
         {
             value = Math.Clamp(value, 1, 100);
             if (value == Encounter.Level)
+            {
                 return;
+            }
+
             Encounter.Level = value;
             Changed(nameof(Level));
         }
@@ -228,7 +276,10 @@ public partial class StaticEncounterItemViewModel : ObservableObject
         {
             value = Math.Clamp(value, 0, 31);
             if (value == Encounter.Form)
+            {
                 return;
+            }
+
             Encounter.Form = value;
             Changed(nameof(Form));
         }

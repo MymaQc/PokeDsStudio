@@ -14,7 +14,10 @@ public partial class App : Application
     {
         Preferences.ApplyTheme(Preferences.StartupTheme);
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
             desktop.MainWindow = new MainWindow { DataContext = new MainWindowViewModel() };
+        }
+
         base.OnFrameworkInitializationCompleted();
     }
 }

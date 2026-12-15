@@ -40,16 +40,21 @@ public partial class FieldItemEditorViewModel : ObservableObject
         Entries = new ObservableCollection<FieldItemEntryViewModel>(_all);
         Selected = Entries.FirstOrDefault();
         Summary = IsSupported
-            ? $"{_items.Count(i => !i.Hidden)} Poké Balls au sol, {_items.Count(i => i.Hidden)} objets cachés"
+            ? $"{_items.Count(i => !i.IsHidden)} Poké Balls au sol, {_items.Count(i => i.IsHidden)} objets cachés"
             : "Objets trouvés introuvables dans cette ROM.";
 
         _pickup = PickupItems.LoadWithSource(project);
         if (_pickup is not null)
         {
             for (int k = 0; k < _pickup.Common.Length; k++)
+            {
                 PickupCommon.Add(new PickupSlotViewModel(_pickup.Common, k, $"{k + 1}"));
+            }
+
             for (int k = 0; k < _pickup.Rare.Length; k++)
+            {
                 PickupRare.Add(new PickupSlotViewModel(_pickup.Rare, k, $"{k + 1}"));
+            }
         }
     }
 
@@ -64,10 +69,13 @@ public partial class FieldItemEditorViewModel : ObservableObject
 
     private void Refresh()
     {
-        var keep = Selected;
+        FieldItemEntryViewModel? keep = Selected;
         Entries.Clear();
-        foreach (var e in _all.Where(e => e.Matches(Filter, KindFilter)))
+        foreach (FieldItemEntryViewModel e in _all.Where(e => e.Matches(Filter, KindFilter)))
+        {
             Entries.Add(e);
+        }
+
         Selected = keep is not null && Entries.Contains(keep) ? keep : Entries.FirstOrDefault();
     }
 
@@ -78,16 +86,25 @@ public partial class FieldItemEditorViewModel : ObservableObject
     internal Bitmap? LoadIcon(int itemId)
     {
         if (!HasIcons)
+        {
             return null;
-        if (!_icons.TryGetValue(itemId, out var icon))
+        }
+
+        if (!_icons.TryGetValue(itemId, out Bitmap? icon))
+        {
             _icons[itemId] = icon = Imaging.ToBitmap(_project.GetItemIcon(itemId));
+        }
+
         return icon;
     }
 
     public void ApplyChanges()
     {
         if (IsSupported)
+        {
             _project.SaveFieldItems(_items);
+        }
+
         _pickup?.Save(_project);
         OnPropertyChanged(nameof(ModifiedCount));
     }
@@ -104,8 +121,8 @@ public partial class FieldItemEntryViewModel : ObservableObject
         Data = data;
     }
 
-    public string Number => $"{(Data.Hidden ? "C" : "V")}{Data.Index:D3}";
-    public string KindLabel => Data.Hidden
+    public string Number => $"{(Data.IsHidden ? "C" : "V")}{Data.Index:D3}";
+    public string KindLabel => Data.IsHidden
         ? $"Objet caché n° {Data.Index} (script {8000 + Data.Index})"
         : $"Poké Ball au sol n° {Data.Index} (script {7000 + Data.Index})";
     public string Location => Data.Location;
@@ -124,10 +141,16 @@ public partial class FieldItemEntryViewModel : ObservableObject
 
     public bool Matches(string filter, int kind)
     {
-        if (kind == 1 && Data.Hidden || kind == 2 && !Data.Hidden)
+        if (kind == 1 && Data.IsHidden || kind == 2 && !Data.IsHidden)
+        {
             return false;
+        }
+
         if (string.IsNullOrWhiteSpace(filter))
+        {
             return true;
+        }
+
         filter = filter.Trim();
         return Name.Contains(filter, StringComparison.CurrentCultureIgnoreCase)
             || Location.Contains(filter, StringComparison.CurrentCultureIgnoreCase)
@@ -141,7 +164,10 @@ public partial class FieldItemEntryViewModel : ObservableObject
         set
         {
             if (value <= 0 || value >= Owner.ItemNames.Count || value == Data.Item)
+            {
                 return;
+            }
+
             Data.Item = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(Name));
@@ -160,7 +186,10 @@ public partial class FieldItemEntryViewModel : ObservableObject
         {
             int v = Math.Clamp(value, 1, Data.MaxQuantity);
             if (v == Data.Quantity)
+            {
                 return;
+            }
+
             Data.Quantity = v;
             OnPropertyChanged();
             OnPropertyChanged(nameof(ListLabel));
@@ -180,7 +209,10 @@ public partial class PickupSlotViewModel(int[] list, int index, string label) : 
         set
         {
             if (value < 0 || list[index] == value)
+            {
                 return;
+            }
+
             list[index] = value;
             OnPropertyChanged();
         }

@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using PokeDsStudio.Core;
-using PokeDsStudio.Core.Games;
-using PokeDsStudio.Core.Moves;
+using PokeDsStudio.Core.Pokemon;
 using PokeDsStudio.Core.Randomizer;
 using PokeDsStudio.Core.Trades;
 using PokeDsStudio.Core.Tutors;
@@ -17,11 +16,21 @@ public class TradeTutorTests
     [Fact]
     public void Gen4TradeFieldsAndRoundTrip()
     {
-        var raw = new byte[InGameTrade.SizeHgss];
+        byte[] raw = new byte[InGameTrade.SizeHgss];
         for (int i = 0; i < raw.Length; i++)
+        {
             raw[i] = (byte)(0xA0 + i);
+        }
+
         void W(int o, uint v) => BinaryPrimitives.WriteUInt32LittleEndian(raw.AsSpan(o), v);
-        W(0x00, 95); W(0x04, 31); W(0x20, 48926); W(0x38, 0x1234_5678); W(0x3C, 0); W(0x40, 0); W(0x48, 2); W(0x4C, 69);
+        W(0x00, 95);
+        W(0x04, 31);
+        W(0x20, 48926);
+        W(0x38, 0x1234_5678);
+        W(0x3C, 0);
+        W(0x40, 0);
+        W(0x48, 2);
+        W(0x4C, 69);
         var t = InGameTrade.Read(4, 0, raw);
         Assert.Equal(95, t.GivenSpecies);
         Assert.Equal(69, t.RequestedSpecies);
@@ -33,7 +42,7 @@ public class TradeTutorTests
         t.SetGen4Nature(3);
         Assert.Equal(3, t.EffectiveNature);
         t.GivenSpecies = 25;
-        var w = t.Write();
+        byte[] w = t.Write();
         Assert.Equal(25u, BinaryPrimitives.ReadUInt32LittleEndian(w));
         Assert.Equal(raw[0x24], w[0x24]); // unknown bytes preserved
         Assert.Equal(raw[0x50], w[0x50]);
@@ -42,10 +51,19 @@ public class TradeTutorTests
     [Fact]
     public void Gen5TradeFieldsAndRoundTrip()
     {
-        var raw = new byte[InGameTrade.SizeGen5];
+        byte[] raw = new byte[InGameTrade.SizeGen5];
         void W(int o, uint v) => BinaryPrimitives.WriteUInt32LittleEndian(raw.AsSpan(o), v);
-        W(0x00, 7); W(0x04, 548); W(0x0C, 15); W(0x10, 0xFF); W(0x2C, 0xFF); W(0x30, 1);
-        W(0x5C, 546); W(0x60, 2); W(0x64, 3); W(0x68, 16); raw[0x54] = 0x77;
+        W(0x00, 7);
+        W(0x04, 548);
+        W(0x0C, 15);
+        W(0x10, 0xFF);
+        W(0x2C, 0xFF);
+        W(0x30, 1);
+        W(0x5C, 546);
+        W(0x60, 2);
+        W(0x64, 3);
+        W(0x68, 16);
+        raw[0x54] = 0x77;
         var t = InGameTrade.Read(5, 0, raw);
         Assert.Equal(548, t.GivenSpecies);
         Assert.Equal(15, t.Level);
@@ -71,10 +89,13 @@ public class TradeTutorTests
 
     private static string? Rom(string name)
     {
-        var dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
+        string? dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
         if (string.IsNullOrEmpty(dir))
+        {
             return null;
-        var path = Path.Combine(dir, name + ".nds");
+        }
+
+        string path = Path.Combine(dir, name + ".nds");
         return TestRoms.Accept(path);
     }
 
@@ -85,14 +106,20 @@ public class TradeTutorTests
     public void TradesRoundTripByteExact(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
         Assert.True(p.HasTrades());
         var narc = Nds.Archives.Narc.Parse(p.Rom.GetFile(TradeData.TradePath(p.Game)));
-        var trades = p.LoadTrades();
+        List<InGameTrade> trades = p.LoadTrades();
         Assert.Equal(narc.Count, trades.Count);
         for (int i = 0; i < trades.Count; i++)
+        {
             Assert.Equal(narc[i].ToArray(), trades[i].Write());
+        }
+
         Assert.All(trades.Take(4), t => Assert.False(string.IsNullOrEmpty(t.Nickname)));
     }
 
@@ -106,8 +133,11 @@ public class TradeTutorTests
     public void KnownTrades(string name, int index, int given, int requested, string nickname)
     {
         if (Rom(name) is not { } path)
+        {
             return;
-        var t = RomProject.Open(path).LoadTrades()[index];
+        }
+
+        InGameTrade t = RomProject.Open(path).LoadTrades()[index];
         Assert.Equal(given, t.GivenSpecies);
         Assert.Equal(requested, t.RequestedSpecies);
         Assert.Equal(nickname, t.Nickname);
@@ -124,14 +154,18 @@ public class TradeTutorTests
     public void TutorTableIsFound(string name, int count)
     {
         if (Rom(name) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
-        var table = p.LoadTutors();
+        TutorTable? table = p.LoadTutors();
         if (count == 0)
         {
             Assert.Null(table);
             return;
         }
+
         Assert.NotNull(table);
         Assert.Equal(count, table.Count);
         Assert.Equal(count, table.Moves.Select(m => m.Move).Distinct().Count());
@@ -142,7 +176,9 @@ public class TradeTutorTests
         Assert.DoesNotContain(true, table.Compatibility[132]);
         Assert.Equal([340], table.Moves.Where(m => table.Compatibility[129][m.Index]).Select(m => m.Move));
         if (!table.IsB2W2)
+        {
             Assert.Contains(table.Moves, m => m.Move == 29 && m.Group == 3); // Headbutt
+        }
     }
 
     [Theory]
@@ -150,9 +186,12 @@ public class TradeTutorTests
     public void ModifiedTradesAndTutorsSurviveSaveAndReload(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
-        var trades = p.LoadTrades();
+        List<InGameTrade> trades = p.LoadTrades();
         trades[0].GivenSpecies = 25;
         trades[0].Nickname = "Pikou";
         trades[0].OtName = "Sacha";
@@ -161,8 +200,8 @@ public class TradeTutorTests
         trades[1].RequestedSpecies = 133;
         p.SaveTrades(trades);
 
-        var table = p.LoadTutors();
-        var personalBefore = p.LoadPersonal();
+        TutorTable? table = p.LoadTutors();
+        List<PokemonPersonal> personalBefore = p.LoadPersonal();
         if (table is not null)
         {
             table.Moves[0].Move = 85;
@@ -172,12 +211,12 @@ public class TradeTutorTests
             p.SaveTutors(table);
         }
 
-        var output = Path.Combine(Path.GetTempPath(), $"pokeds_tradetutor_{name}.nds");
+        string output = Path.Combine(Path.GetTempPath(), $"pokeds_tradetutor_{name}.nds");
         try
         {
             p.Save(output);
             var r = RomProject.Open(output);
-            var t = r.LoadTrades();
+            List<InGameTrade> t = r.LoadTrades();
             Assert.Equal(25, t[0].GivenSpecies);
             Assert.Equal("Pikou", t[0].Nickname);
             Assert.Equal("Sacha", t[0].OtName);
@@ -188,17 +227,18 @@ public class TradeTutorTests
 
             if (table is not null)
             {
-                var rt = r.LoadTutors()!;
+                TutorTable rt = r.LoadTutors()!;
                 Assert.Equal(85, rt.Moves[0].Move);
                 Assert.Equal(12, rt.Moves[0].Cost);
                 Assert.True(rt.Compatibility[132][0]);
                 Assert.Equal(table.Compatibility[25][1], rt.Compatibility[25][1]);
                 Assert.Equal(table.Moves.Skip(1).Select(m => m.Move), rt.Moves.Skip(1).Select(m => m.Move));
                 // The other fields of the personal records are intact.
-                var personalAfter = r.LoadPersonal();
+                List<PokemonPersonal> personalAfter = r.LoadPersonal();
                 Assert.Equal(personalBefore[129].BaseStats, personalAfter[129].BaseStats);
                 Assert.Equal(personalBefore[25].TmCompatibility, personalAfter[25].TmCompatibility);
             }
+
             Assert.True(NdsRom.Load(output).Header.IsCrcValid);
         }
         finally
@@ -215,13 +255,16 @@ public class TradeTutorTests
     public void RandomizerStepsAreDeterministicAndKeepPersonalChanges(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
+        }
+
         var settings = new RandomizerSettings { Seed = 7, BaseStats = BaseStatsMode.RandomKeepTotal };
         var options = new TradeTutorOptions
         {
             InGameTrades = InGameTradesMode.RandomGivenAndRequested,
-            TradesRandomIvs = true,
-            TradesRandomItems = true,
+            ShouldRandomizeTradeIvs = true,
+            ShouldRandomizeTradeItems = true,
             TutorMoves = TutorMovesMode.Random,
             TutorCompatibility = TmCompatibilityMode.Full,
         };
@@ -229,27 +272,27 @@ public class TradeTutorTests
         (RomProject Project, RandomizerResult Result) Run()
         {
             var p = RomProject.Open(path);
-            var result = new Randomizer(TradeTutorSteps.All(options)).Run(p, settings);
+            RandomizerResult result = new Randomizer(TradeTutorSteps.All(options)).Run(p, settings);
             return (p, result);
         }
 
-        var (p1, r1) = Run();
-        var (p2, _) = Run();
+        (RomProject p1, RandomizerResult r1) = Run();
+        (RomProject p2, RandomizerResult _) = Run();
         Assert.Empty(r1.Log.Warnings);
 
         var original = RomProject.Open(path);
-        var originalTrades = original.LoadTrades();
-        var t1 = p1.LoadTrades();
+        List<InGameTrade> originalTrades = original.LoadTrades();
+        List<InGameTrade> t1 = p1.LoadTrades();
         Assert.Equal(t1.Select(t => Convert.ToHexString(t.Write())), p2.LoadTrades().Select(t => Convert.ToHexString(t.Write())));
         Assert.Contains(t1, t => originalTrades[t.Index].GivenSpecies != t.GivenSpecies);
         Assert.All(t1, t => Assert.InRange(t.Ivs[0], 0, 31));
 
         // Base stats modified by another step: kept despite the tutor writes.
-        var personal = p1.LoadPersonal();
-        var originalPersonal = original.LoadPersonal();
+        List<PokemonPersonal> personal = p1.LoadPersonal();
+        List<PokemonPersonal> originalPersonal = original.LoadPersonal();
         Assert.Contains(Enumerable.Range(1, 493), s => !personal[s].BaseStats.SequenceEqual(originalPersonal[s].BaseStats));
 
-        var table = p1.LoadTutors();
+        TutorTable? table = p1.LoadTutors();
         if (table is not null)
         {
             Assert.Equal(table.Count, table.Moves.Select(m => m.Move).Distinct().Count());

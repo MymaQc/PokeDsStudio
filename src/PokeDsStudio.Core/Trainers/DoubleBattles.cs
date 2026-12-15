@@ -3,6 +3,7 @@ using PokeDsStudio.Core.Games;
 using PokeDsStudio.Core.Items;
 using PokeDsStudio.Core.Tweaks;
 using PokeDsStudio.Nds.Archives;
+using PokeDsStudio.Nds.Rom;
 
 namespace PokeDsStudio.Core.Trainers;
 
@@ -39,8 +40,12 @@ public static class DoubleBattles
         public void ApplyTo(byte[] data)
         {
             for (int i = 0; i < Bytes.Length; i++)
+            {
                 if (Bytes[i] >= 0)
+                {
                     data[Offset + i] = (byte)Bytes[i];
+                }
+            }
         }
     }
 
@@ -55,23 +60,30 @@ public static class DoubleBattles
 
     private static string? PrepareGen4(RomProject p)
     {
-        var arm9 = p.GetArm9View();
+        byte[] arm9 = p.GetArm9View();
         var edits = new List<Edit>();
         string? error = null;
 
         void Site(string label, string original, string patched, Func<byte[], int, bool> check, int at, int[] bytes)
         {
             if (error is not null)
+            {
                 return;
+            }
+
             var o = Thumb.FindAll(arm9, original).Where(x => check(arm9, x)).ToList();
             var done = Thumb.FindAll(arm9, patched).Where(x => check(arm9, x)).ToList();
             if (o.Count == 1)
+            {
                 edits.Add(new Edit(o[0] + at, bytes));
+            }
             else if (!(o.Count == 0 && done.Count >= 1))
+            {
                 error = $"code « {label} » introuvable ({o.Count} occurrences)";
+            }
         }
 
-        static bool Any(byte[] _, int __) => true;
+        static bool Any(byte[] data, int offset) => true;
         static bool BlAt(byte[] a, int o) => Thumb.BlTarget(a, o) is not null;
 
         // Special intro of doubles: beq → b (special trainers keep their intro and music).
@@ -92,34 +104,48 @@ public static class DoubleBattles
         // End-of-battle script (battle/skill/sub_seq, file 4, byte 0xD8: 4 → 0).
         string subSeqPath = p.Game.Family == GameFamily.HeartGoldSoulSilver ? "a/0/0/1" : "battle/skill/sub_seq.narc";
         Narc? subSeq = null;
-        bool subSeqPatch = false;
+        bool hasSubSeqPatch = false;
         if (error is null)
         {
             if (!p.Rom.FileExists(subSeqPath))
+            {
                 error = $"fichier {subSeqPath} introuvable";
+            }
             else
             {
                 subSeq = Narc.Parse(p.Rom.GetFile(subSeqPath));
-                const int file = 4, offset = 0xD8;
-                byte value = subSeq.Count > file && subSeq[file].Length > offset ? subSeq[file][offset] : (byte)0xFF;
+                const int File = 4;
+                const int Offset = 0xD8;
+                byte value = subSeq.Count > File && subSeq[File].Length > Offset ? subSeq[File][Offset] : (byte)0xFF;
                 if (value == 4)
-                    subSeqPatch = true;
+                {
+                    hasSubSeqPatch = true;
+                }
                 else if (value != 0)
+                {
                     error = "script de fin de combat inattendu";
+                }
             }
         }
+
         if (error is not null)
+        {
             return error;
+        }
 
         // All tweaks were found: write them.
         p.Rom.DecompressArm9();
-        foreach (var e in edits)
+        foreach (Edit e in edits)
+        {
             e.ApplyTo(p.Rom.Arm9);
-        if (subSeqPatch)
+        }
+
+        if (hasSubSeqPatch)
         {
             subSeq![4][0xD8] = 0;
             p.Rom.SetFile(subSeqPath, subSeq.ToBytes());
         }
+
         return null;
     }
 
@@ -127,109 +153,150 @@ public static class DoubleBattles
 
     private static string? PrepareGen5(RomProject p, IReadOnlySet<int> originalDoubles)
     {
-        bool b2w2 = p.Game.Family == GameFamily.Black2White2;
+        bool isB2W2 = p.Game.Family == GameFamily.Black2White2;
         // Field overlay: the one that contains the code of the trainers' dialogue boxes.
-        const string textOriginal = "00 04 00 0C 03 D1 03 20 05 21 06 22";
-        const string textPatched = "00 04 00 0C 03 D1 00 20 02 21 18 22";
+        const string TextOriginal = "00 04 00 0C 03 D1 03 20 05 21 06 22";
+        const string TextPatched = "00 04 00 0C 03 D1 00 20 02 21 18 22";
         int overlay = -1;
         byte[]? ovl = null;
-        foreach (var entry in p.Rom.Arm9Overlays)
+        foreach (OverlayEntry entry in p.Rom.Arm9Overlays)
         {
             byte[] data;
-            try { data = p.Rom.GetOverlay((int)entry.Id); }
-            catch (Exception) { continue; }
+            try
+            {
+                data = p.Rom.GetOverlay((int)entry.Id);
+            }
+            catch (Exception)
+            {
+                continue;
+            }
             // The tweaked form already exists once in the original game (the lone trainer case).
-            int original = Thumb.FindAll(data, textOriginal).Count;
-            if ((original == 1 || (original == 0 && Thumb.FindAll(data, textPatched).Count >= 2))
+            int original = Thumb.FindAll(data, TextOriginal).Count;
+            if ((original == 1 || (original == 0 && Thumb.FindAll(data, TextPatched).Count >= 2))
                 && Thumb.FindAll(data, "0A 99 06 98 09 04 09 0C").Count == 1)
             {
                 if (ovl is not null)
+                {
                     return "overlay du terrain ambigu";
+                }
+
                 overlay = (int)entry.Id;
                 ovl = (byte[])data.Clone();
             }
         }
+
         if (ovl is null)
+        {
             return "overlay du terrain introuvable";
+        }
 
         var ovlEdits = new List<Edit>();
         string? error = null;
         void Site(byte[] data, List<Edit> edits, string label, string original, string patched, int at, int[] bytes)
         {
             if (error is not null)
+            {
                 return;
-            var o = Thumb.FindAll(data, original);
-            var done = Thumb.FindAll(data, patched);
+            }
+
+            List<int> o = Thumb.FindAll(data, original);
+            List<int> done = Thumb.FindAll(data, patched);
             if (o.Count == 1)
+            {
                 edits.Add(new Edit(o[0] + at, bytes));
+            }
             else if (!(o.Count == 0 && done.Count >= 1))
+            {
                 error = $"code « {label} » introuvable ({o.Count} occurrences)";
+            }
         }
 
         // The 1st trainer of a pair uses the boxes of a lone trainer (types 0, 2, 0x18).
-        Site(ovl, ovlEdits, "boîtes de dialogue", textOriginal, textPatched, 6, [0x00, 0x20, 0x02, 0x21, 0x18]);
+        Site(ovl, ovlEdits, "boîtes de dialogue", TextOriginal, TextPatched, 6, [0x00, 0x20, 0x02, 0x21, 0x18]);
         // No more minimum of 2 Pokémon to be spotted by a double-battle trainer: cmp r?,#2 ; bcc → nop ; nop.
         Site(ovl, ovlEdits, "limite des duos", "01 ?? 17 D1 02 ?? 24 D3", "01 ?? 17 D1 C0 46 C0 46", 4,
             [0xC0, 0x46, 0xC0, 0x46]);
         // If the second trainer does not exist (null pointer), go to the "lone trainer" case.
         // BW: beq -0x5A (D0D1); B2W2: beq -0x6E (D0C7) — checked by the exact bytes that follow.
-        string reg = b2w2 ? "38" : "30";
-        byte beq = b2w2 ? (byte)0xC7 : (byte)0xD1;
+        string reg = isB2W2 ? "38" : "30";
+        byte beq = isB2W2 ? (byte)0xC7 : (byte)0xD1;
         Site(ovl, ovlEdits, "dresseur seul",
             $"0A 99 06 98 09 04 09 0C ?? ?? ?? ?? 08 9B ?? ?? 1B 04 01 1C 07 9A {reg} 1C 1B 0C",
             $"0A 99 06 98 09 04 09 0C ?? ?? ?? ?? 08 9B ?? ?? 00 28 {beq:X2} D0 01 1C 07 9A {reg} 1C",
             16, [0x00, 0x28, beq, 0xD0, 0x01, 0x1C, 0x07, 0x9A, Convert.ToByte(reg, 16), 0x1C]);
 
         // ARM9: only look at the trainer concerned to choose the dialogue box (bne +0x0A → +0x02).
-        var arm9 = p.GetArm9View();
+        byte[] arm9 = p.GetArm9View();
         var armEdits = new List<Edit>();
         Site(arm9, armEdits, "choix de la boîte de dialogue", "60 88 ?? 42 0A D1 A0 88", "60 88 ?? 42 02 D1 A0 88", 4, [0x02]);
 
         // Table of trainer dialogue boxes (u16 pairs: trainer, box type).
-        string textBoxPath = b2w2 ? "a/0/8/9" : "a/0/9/0";
+        string textBoxPath = isB2W2 ? "a/0/8/9" : "a/0/9/0";
         Narc? boxes = null;
         if (error is null)
         {
             if (!p.Rom.FileExists(textBoxPath))
+            {
                 error = $"table des dialogues {textBoxPath} introuvable";
+            }
             else
             {
                 boxes = Narc.Parse(p.Rom.GetFile(textBoxPath));
                 if (boxes.Count != 1 || boxes[0].Length % 4 != 0)
+                {
                     error = "table des dialogues des dresseurs inattendue";
+                }
             }
         }
-        if (error is not null)
-            return error;
 
-        foreach (var e in ovlEdits)
+        if (error is not null)
+        {
+            return error;
+        }
+
+        foreach (Edit e in ovlEdits)
+        {
             e.ApplyTo(ovl);
+        }
+
         if (ovlEdits.Count > 0)
+        {
             p.Rom.SetOverlay(overlay, ovl);
+        }
+
         if (armEdits.Count > 0)
         {
             p.Rom.DecompressArm9();
-            foreach (var e in armEdits)
+            foreach (Edit e in armEdits)
+            {
                 e.ApplyTo(p.Rom.Arm9);
+            }
         }
 
-        var table = boxes![0];
-        bool changed = false;
+        byte[] table = boxes![0];
+        bool hasChanged = false;
         for (int i = 0; i + 4 <= table.Length; i += 4)
         {
             int trainer = BinaryPrimitives.ReadUInt16LittleEndian(table.AsSpan(i));
             if (!originalDoubles.Contains(trainer))
+            {
                 continue;
+            }
+
             int box = BinaryPrimitives.ReadUInt16LittleEndian(table.AsSpan(i + 2));
             int? fixedBox = box switch { 3 => 0, 5 => 2, 6 => 0x18, _ => null };
             if (fixedBox is { } f)
             {
                 BinaryPrimitives.WriteUInt16LittleEndian(table.AsSpan(i + 2), (ushort)f);
-                changed = true;
+                hasChanged = true;
             }
         }
-        if (changed)
+
+        if (hasChanged)
+        {
             p.Rom.SetFile(textBoxPath, boxes.ToBytes());
+        }
+
         return null;
     }
 }

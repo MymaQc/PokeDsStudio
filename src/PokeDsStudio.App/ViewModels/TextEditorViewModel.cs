@@ -11,11 +11,11 @@ public partial class TextEditorViewModel : ObservableObject
     private readonly RomProject _project;
 
     [ObservableProperty] private int _bankIndex;
-    [ObservableProperty] private bool _storyTexts;
+    [ObservableProperty] private bool _isStoryText;
     [ObservableProperty] private string _error = "";
     [ObservableProperty] private string _searchQuery = "";
     [ObservableProperty] private string _replacement = "";
-    [ObservableProperty] private bool _caseSensitive;
+    [ObservableProperty] private bool _isCaseSensitive;
     [ObservableProperty] private string _searchStatus = "";
     [ObservableProperty] private TextHit? _selectedHit;
 
@@ -24,7 +24,7 @@ public partial class TextEditorViewModel : ObservableObject
     public ObservableCollection<TextLineViewModel> Lines { get; } = [];
     public bool HasStoryTexts => _project.Has(GameFile.TextStory);
     public int BankCount => _project.GetNarc(CurrentFile).Count;
-    private GameFile CurrentFile => StoryTexts ? GameFile.TextStory : GameFile.TextSystem;
+    private GameFile CurrentFile => IsStoryText ? GameFile.TextStory : GameFile.TextSystem;
 
     public TextEditorViewModel(RomProject project)
     {
@@ -35,7 +35,7 @@ public partial class TextEditorViewModel : ObservableObject
 
     partial void OnBankIndexChanged(int value) => Load();
 
-    partial void OnStoryTextsChanged(bool value)
+    partial void OnIsStoryTextChanged(bool value)
     {
         OnPropertyChanged(nameof(BankCount));
         BankIndex = 0;
@@ -51,20 +51,27 @@ public partial class TextEditorViewModel : ObservableObject
             SearchStatus = "";
             return;
         }
+
         int total = 0;
-        foreach (var hit in TextTools.Search(_project, SearchQuery, CaseSensitive))
+        foreach (TextHit hit in TextTools.Search(_project, SearchQuery, IsCaseSensitive))
         {
             if (total++ < 500)
+            {
                 SearchResults.Add(hit);
+            }
         }
+
         SearchStatus = total > 500 ? $"{total} résultats (500 affichés)" : $"{total} résultat(s)";
     }
 
     public void ReplaceAll()
     {
         if (string.IsNullOrEmpty(SearchQuery))
+        {
             return;
-        int n = TextTools.ReplaceAll(_project, SearchQuery, Replacement, CaseSensitive);
+        }
+
+        int n = TextTools.ReplaceAll(_project, SearchQuery, Replacement, IsCaseSensitive);
         SearchStatus = $"{n} ligne(s) modifiée(s).";
         Load();
         SearchResults.Clear();
@@ -74,13 +81,14 @@ public partial class TextEditorViewModel : ObservableObject
     {
         if (value is null)
             return;
-        bool story = value.File == GameFile.TextStory;
-        if (story != StoryTexts)
+        bool isStory = value.File == GameFile.TextStory;
+        if (isStory != IsStoryText)
         {
-            _storyTexts = story;
-            OnPropertyChanged(nameof(StoryTexts));
+            _isStoryText = isStory;
+            OnPropertyChanged(nameof(IsStoryText));
             OnPropertyChanged(nameof(BankCount));
         }
+
         if (BankIndex != value.Bank)
             BankIndex = value.Bank;
         else
@@ -92,10 +100,11 @@ public partial class TextEditorViewModel : ObservableObject
 
     // --- Preview with the game font ---
     private GameFont? _font;
-    private bool _fontLoaded;
+    private bool _isFontLoaded;
     [ObservableProperty] private Avalonia.Media.Imaging.Bitmap? _preview;
     [ObservableProperty] private string _previewStatus = "Sélectionnez une ligne pour la voir avec la police du jeu.";
-    [ObservableProperty] private bool _previewOverflows;
+    [ObservableProperty] private bool _isPreviewOverflowing;
+
     /// <summary>Preview shown at 2x (crisp pixels).</summary>
     public double PreviewWidth => (Preview?.PixelSize.Width ?? 0) * 2;
     public double PreviewHeight => (Preview?.PixelSize.Height ?? 0) * 2;
@@ -110,12 +119,19 @@ public partial class TextEditorViewModel : ObservableObject
     {
         get
         {
-            if (!_fontLoaded)
+            if (!_isFontLoaded)
             {
-                _fontLoaded = true;
-                try { _font = GameFont.Load(_project); }
-                catch (Exception) { _font = null; }
+                _isFontLoaded = true;
+                try
+                {
+                    _font = GameFont.Load(_project);
+                }
+                catch (Exception)
+                {
+                    _font = null;
+                }
             }
+
             return _font;
         }
     }
@@ -139,18 +155,20 @@ public partial class TextEditorViewModel : ObservableObject
             Preview = null;
             return;
         }
+
         if (Font is not { } font)
         {
             PreviewStatus = "Police du jeu introuvable dans cette ROM : aperçu indisponible.";
             return;
         }
+
         try
         {
             Preview = Imaging.ToBitmap(font.Render(line.Text, maxPages: 6));
             int width = font.MeasureWidth(line.Text);
             int pages = GameFont.SplitPages(line.Text).Count;
-            PreviewOverflows = width > font.MaxLineWidth;
-            PreviewStatus = (PreviewOverflows
+            IsPreviewOverflowing = width > font.MaxLineWidth;
+            PreviewStatus = (IsPreviewOverflowing
                     ? $"⚠ Ligne trop longue pour une boîte de dialogue : {width} px pour {font.MaxLineWidth} disponibles (en rouge). Ajoutez un \n."
                     : $"Ligne la plus large : {width} px sur {font.MaxLineWidth}.")
                 + (pages > 1 ? $" {pages} boîtes." : "")
@@ -170,13 +188,16 @@ public partial class TextEditorViewModel : ObservableObject
             PreviewStatus = "Police du jeu introuvable dans cette ROM.";
             return;
         }
+
         var overflows = font.FindOverflows(_project.GetText(BankIndex, CurrentFile)).ToList();
         PreviewStatus = overflows.Count == 0
             ? $"Banque {BankIndex} : aucune ligne de dialogue trop longue."
             : $"Banque {BankIndex} : {overflows.Count} ligne(s) trop longue(s) — n° {string.Join(", ", overflows.Select(o => o.Line).Distinct().Take(20))}"
               + (overflows.Count > 20 ? "…" : ".");
         if (overflows.Count > 0)
+        {
             HighlightedLine = Lines.ElementAtOrDefault(overflows[0].Line);
+        }
     }
 
     public string ExportCsv(string path)
@@ -197,12 +218,17 @@ public partial class TextEditorViewModel : ObservableObject
         Lines.Clear();
         Error = "";
         if (BankIndex < 0 || BankIndex >= BankCount)
+        {
             return;
+        }
+
         try
         {
-            var bank = _project.GetText(BankIndex, CurrentFile);
+            TextBank bank = _project.GetText(BankIndex, CurrentFile);
             for (int i = 0; i < bank.Count; i++)
+            {
                 Lines.Add(new TextLineViewModel(_project, bank, CurrentFile, BankIndex, i));
+            }
         }
         catch (Exception ex)
         {
@@ -235,7 +261,10 @@ public partial class TextLineViewModel : ObservableObject
         set
         {
             if (value == _bank[Index])
+            {
                 return;
+            }
+
             _bank[Index] = value;
             _project.MarkTextDirty(_bankIndex, _file);
             OnPropertyChanged();

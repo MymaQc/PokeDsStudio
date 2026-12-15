@@ -34,8 +34,8 @@
               <Button Grid.Column="1" Margin="8,0,0,0" Content="Charger" Click="OnApplyShareCode" />
             </Grid>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button Content="Ouvrir des réglages…" Click="OnLoadSettings" />
-              <Button Content="Enregistrer les réglages…" Click="OnSaveSettings" />
+              <Button Content="Ouvrir des réglages…" Click="OnLoadSettingsAsync" />
+              <Button Content="Enregistrer les réglages…" Click="OnSaveSettingsAsync" />
             </StackPanel>
           </StackPanel>
         </Border>
@@ -44,7 +44,7 @@
           <StackPanel Spacing="8">
             <TextBlock Classes="h2" Margin="0" Text="Statistiques de base" />
             <ComboBox ItemsSource="{x:Static vm:RandomizerViewModel.BaseStatsModes}" SelectedIndex="{Binding BaseStats}" MinWidth="320" />
-            <CheckBox Content="Suivre les évolutions (même répartition dans une famille)" IsChecked="{Binding BaseStatsFollowEvolutions}" />
+            <CheckBox Content="Suivre les évolutions (même répartition dans une famille)" IsChecked="{Binding ShouldBaseStatsFollowEvolutions}" />
             <StackPanel Orientation="Horizontal" Spacing="8">
               <TextBlock VerticalAlignment="Center" Text="Mettre à jour"
                          ToolTip.Tip="Applique d’abord les changements de stats officiels des jeux plus récents (ex. Pikachu, Ectoplasma…), avant toute randomisation." />
@@ -57,7 +57,7 @@
           <StackPanel Spacing="8">
             <TextBlock Classes="h2" Margin="0" Text="Types" />
             <ComboBox ItemsSource="{x:Static vm:RandomizerViewModel.TypesModes}" SelectedIndex="{Binding Types}" MinWidth="320" />
-            <CheckBox Content="Suivre les évolutions" IsChecked="{Binding TypesFollowEvolutions}" />
+            <CheckBox Content="Suivre les évolutions" IsChecked="{Binding ShouldTypesFollowEvolutions}" />
             <StackPanel Orientation="Horizontal" Spacing="8">
               <TextBlock VerticalAlignment="Center" Text="Chance d’avoir deux types (%)" />
               <NumericUpDown Minimum="0" Maximum="100" FormatString="0" Width="130" Value="{Binding DualTypePercent}" />
@@ -69,10 +69,10 @@
           <StackPanel Spacing="8">
             <TextBlock Classes="h2" Margin="0" Text="Talents" />
             <ComboBox ItemsSource="{x:Static vm:RandomizerViewModel.AbilitiesModes}" SelectedIndex="{Binding Abilities}" MinWidth="320" />
-            <CheckBox Content="Suivre les évolutions" IsChecked="{Binding AbilitiesFollowEvolutions}" />
-            <CheckBox Content="Interdire Garde Mystik" IsChecked="{Binding BanWonderGuard}" />
-            <CheckBox Content="Interdire les talents de piège (Marque Ombre, Piège, Magnépiège)" IsChecked="{Binding BanTrappingAbilities}" />
-            <CheckBox Content="Interdire les talents pénalisants (Absentéisme, Défaitiste…)" IsChecked="{Binding BanNegativeAbilities}" />
+            <CheckBox Content="Suivre les évolutions" IsChecked="{Binding ShouldAbilitiesFollowEvolutions}" />
+            <CheckBox Content="Interdire Garde Mystik" IsChecked="{Binding ShouldBanWonderGuard}" />
+            <CheckBox Content="Interdire les talents de piège (Marque Ombre, Piège, Magnépiège)" IsChecked="{Binding ShouldBanTrappingAbilities}" />
+            <CheckBox Content="Interdire les talents pénalisants (Absentéisme, Défaitiste…)" IsChecked="{Binding ShouldBanNegativeAbilities}" />
           </StackPanel>
         </Border>
 
@@ -80,14 +80,14 @@
           <StackPanel Spacing="8">
             <TextBlock Classes="h2" Margin="0" Text="Starters" />
             <ComboBox ItemsSource="{x:Static vm:RandomizerViewModel.StartersModes}" SelectedIndex="{Binding Starters}" MinWidth="320"
-                      IsEnabled="{Binding StartersSupported}" />
+                      IsEnabled="{Binding AreStartersSupported}" />
             <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ShowCustomStarters}">
               <ComboBox ItemsSource="{Binding PokemonNames}" SelectedIndex="{Binding Starter1}" Width="160" />
               <ComboBox ItemsSource="{Binding PokemonNames}" SelectedIndex="{Binding Starter2}" Width="160" />
               <ComboBox ItemsSource="{Binding PokemonNames}" SelectedIndex="{Binding Starter3}" Width="160" />
             </StackPanel>
-            <CheckBox Content="Les rivaux reçoivent la lignée du starter correspondant" IsChecked="{Binding RivalCarriesStarter}" />
-            <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !StartersSupported}"
+            <CheckBox Content="Les rivaux reçoivent la lignée du starter correspondant" IsChecked="{Binding ShouldRivalCarryStarter}" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !AreStartersSupported}"
                        Text="Emplacement des starters introuvable dans cette ROM." />
           </StackPanel>
         </Border>
@@ -96,20 +96,20 @@
           <StackPanel Spacing="8">
             <TextBlock Classes="h2" Margin="0" Text="Évolutions" />
             <ComboBox ItemsSource="{x:Static vm:RandomizerViewModel.EvolutionsModes}" SelectedIndex="{Binding Evolutions}" MinWidth="320" />
-            <CheckBox Content="Une évolution n’est jamais plus faible que sa pré-évolution" IsChecked="{Binding EvolutionsNoWeaker}" />
-            <CheckBox Content="Même type que la pré-évolution" IsChecked="{Binding EvolutionsSameType}" IsEnabled="{Binding EvolutionsRandomized}"
+            <CheckBox Content="Une évolution n’est jamais plus faible que sa pré-évolution" IsChecked="{Binding ShouldAvoidWeakerEvolutions}" />
+            <CheckBox Content="Même type que la pré-évolution" IsChecked="{Binding ShouldKeepEvolutionType}" IsEnabled="{Binding AreEvolutionsRandomized}"
                       ToolTip.Tip="La nouvelle évolution partage au moins un type avec le Pokémon qui évolue." />
-            <CheckBox Content="Lignées de 3 stades au plus" IsChecked="{Binding EvolutionsLimitThreeStages}" IsEnabled="{Binding EvolutionsRandomized}"
+            <CheckBox Content="Lignées de 3 stades au plus" IsChecked="{Binding ShouldLimitEvolutionsToThreeStages}" IsEnabled="{Binding AreEvolutionsRandomized}"
                       ToolTip.Tip="Jamais de chaîne A → B → C → D. Si aucune place ne reste, l'évolution est retirée (signalé dans le journal)." />
-            <CheckBox Content="Rendre possibles les évolutions par échange (niveau 37, objet tenu…)" IsChecked="{Binding FixImpossibleEvolutions}" />
+            <CheckBox Content="Rendre possibles les évolutions par échange (niveau 37, objet tenu…)" IsChecked="{Binding ShouldFixImpossibleEvolutions}" />
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <CheckBox Content="Évolutions plus faciles : niveau maximum" IsChecked="{Binding EasierEvolutions}"
+              <CheckBox Content="Évolutions plus faciles : niveau maximum" IsChecked="{Binding ShouldEaseEvolutions}"
                         ToolTip.Tip="Évolutions par niveau ramenées à ce niveau ; aux 3/4 (30 pour 40) si l'espèce obtenue évolue encore. Indépendant de la randomisation." />
-              <NumericUpDown Minimum="2" Maximum="100" FormatString="0" Width="130" Value="{Binding EvolutionsMaxLevel}" IsEnabled="{Binding EasierEvolutions}" />
+              <NumericUpDown Minimum="2" Maximum="100" FormatString="0" Width="130" Value="{Binding EvolutionsMaxLevel}" IsEnabled="{Binding ShouldEaseEvolutions}" />
             </StackPanel>
-            <CheckBox Content="Tout le monde évolue" IsChecked="{Binding EveryoneEvolves}"
+            <CheckBox Content="Tout le monde évolue" IsChecked="{Binding ShouldEveryoneEvolve}"
                       ToolTip.Tip="Chaque Pokémon final (hors légendaires) reçoit une évolution par niveau vers une espèce plus forte, sans jamais créer de boucle. Compatible avec « Lignées de 3 stades au plus »." />
-            <CheckBox Content="Supprimer les évolutions liées au jour ou à la nuit" IsChecked="{Binding RemoveTimeBasedEvolutions}"
+            <CheckBox Content="Supprimer les évolutions liées au jour ou à la nuit" IsChecked="{Binding ShouldRemoveTimeBasedEvolutions}"
                       ToolTip.Tip="Bonheur jour/nuit → bonheur à toute heure (Évoli : Pierre Soleil pour Mentali, Pierre Lune pour Noctali) ; objet tenu de jour ou de nuit → à toute heure." />
             <TextBlock Classes="muted" TextWrapping="Wrap" Text="La méthode (niveau, pierre, échange…) est conservée ; jamais de boucle ni de légendaire. Les options « suivre les évolutions » utilisent les nouvelles familles." />
           </StackPanel>
@@ -119,15 +119,15 @@
           <StackPanel Spacing="8">
             <TextBlock Classes="h2" Margin="0" Text="Attaques apprises par niveau" />
             <ComboBox ItemsSource="{x:Static vm:RandomizerViewModel.MovesetsModes}" SelectedIndex="{Binding Movesets}" MinWidth="320" />
-            <CheckBox Content="Garantir une attaque offensive dès le départ" IsChecked="{Binding MovesetsGuaranteeDamagingStart}" />
-            <CheckBox Content="Interdire Sonicboom, Draco-Rage et les K.O. en un coup" IsChecked="{Binding MovesetsBanBrokenMoves}"
-                      IsEnabled="{Binding MovesetsRandomized}" ToolTip.Tip="Sonicboom, Draco-Rage, Guillotine, Empal'Korne, Abîme et Glaciation ne sont jamais tirées." />
-            <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding MovesetsRandomized}">
+            <CheckBox Content="Garantir une attaque offensive dès le départ" IsChecked="{Binding ShouldGuaranteeDamagingStart}" />
+            <CheckBox Content="Interdire Sonicboom, Draco-Rage et les K.O. en un coup" IsChecked="{Binding ShouldBanBrokenMoves}"
+                      IsEnabled="{Binding AreMovesetsRandomized}" ToolTip.Tip="Sonicboom, Draco-Rage, Guillotine, Empal'Korne, Abîme et Glaciation ne sont jamais tirées." />
+            <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding AreMovesetsRandomized}">
               <TextBlock VerticalAlignment="Center" Text="Part de bonnes attaques offensives (%)" />
               <NumericUpDown Minimum="0" Maximum="100" Increment="10" FormatString="0" Width="130" Value="{Binding MovesetsGoodDamagingPercent}"
                              ToolTip.Tip="0 = tirage libre. Bonne attaque : puissance ≥ 100, ou ≥ 50 avec une précision ≥ 90 %." />
             </StackPanel>
-            <CheckBox Content="Attaques offensives apprises par puissance croissante" IsChecked="{Binding MovesetsReorderDamaging}"
+            <CheckBox Content="Attaques offensives apprises par puissance croissante" IsChecked="{Binding ShouldReorderDamagingMoves}"
                       ToolTip.Tip="Aussi sur les attaques d'origine ; les capacités de statut gardent leur place." />
           </StackPanel>
         </Border>
@@ -141,13 +141,13 @@
               <ComboBox ItemsSource="{x:Static vm:RandomizerViewModel.UpdateGenerationLabels}" SelectedIndex="{Binding UpdateMovesIndex}" MinWidth="320" />
             </StackPanel>
             <WrapPanel ItemSpacing="12">
-              <CheckBox Content="Puissance aléatoire" IsChecked="{Binding RandomizeMovePower}"
+              <CheckBox Content="Puissance aléatoire" IsChecked="{Binding ShouldRandomizeMovePower}"
                         ToolTip.Tip="20 à 150 (valeurs moyennes plus fréquentes) ; les attaques multi-coups restent proportionnées, les dégâts fixes ne changent pas." />
-              <CheckBox Content="Précision aléatoire" IsChecked="{Binding RandomizeMoveAccuracy}"
+              <CheckBox Content="Précision aléatoire" IsChecked="{Binding ShouldRandomizeMoveAccuracy}"
                         ToolTip.Tip="50 à 100 % ; les capacités qui ne ratent jamais et les K.O. en un coup ne changent pas." />
-              <CheckBox Content="PP aléatoires" IsChecked="{Binding RandomizeMovePP}" ToolTip.Tip="5 à 40." />
-              <CheckBox Content="Type aléatoire" IsChecked="{Binding RandomizeMoveTypes}" />
-              <CheckBox Content="Physique / spéciale aléatoire" IsChecked="{Binding RandomizeMoveCategories}" />
+              <CheckBox Content="PP aléatoires" IsChecked="{Binding ShouldRandomizeMovePP}" ToolTip.Tip="5 à 40." />
+              <CheckBox Content="Type aléatoire" IsChecked="{Binding ShouldRandomizeMoveTypes}" />
+              <CheckBox Content="Physique / spéciale aléatoire" IsChecked="{Binding ShouldRandomizeMoveCategories}" />
             </WrapPanel>
             <TextBlock Classes="muted" TextWrapping="Wrap" Text="Appliqué avant les autres options : les attaques apprises « du même type » et les CT tiennent compte des nouvelles valeurs. Lutte ne change jamais." />
           </StackPanel>
@@ -176,8 +176,8 @@
           <StackPanel Spacing="8">
             <TextBlock Classes="h2" Margin="0" Text="Dresseurs" />
             <ComboBox ItemsSource="{x:Static vm:RandomizerViewModel.TrainerModes}" SelectedIndex="{Binding TrainerPokemon}" MinWidth="320" />
-            <CheckBox Content="Puissance comparable à l’équipe d’origine" IsChecked="{Binding TrainerSimilarStrength}" />
-            <CheckBox Content="Pas de Pokémon légendaires" IsChecked="{Binding TrainerNoLegendaries}" />
+            <CheckBox Content="Puissance comparable à l’équipe d’origine" IsChecked="{Binding ShouldTrainersKeepSimilarStrength}" />
+            <CheckBox Content="Pas de Pokémon légendaires" IsChecked="{Binding ShouldExcludeTrainerLegendaries}" />
             <StackPanel Orientation="Horizontal" Spacing="8">
               <TextBlock VerticalAlignment="Center" Text="Niveaux des dresseurs (%)" />
               <NumericUpDown Minimum="50" Maximum="300" Increment="10" FormatString="0" Width="130" Value="{Binding TrainerLevelPercent}" />
@@ -189,7 +189,7 @@
               <TextBlock VerticalAlignment="Center" Text="Ligue (%)" />
               <NumericUpDown Minimum="50" Maximum="300" Increment="5" FormatString="0" Width="130" Value="{Binding DifficultyEndPercent}" />
             </StackPanel>
-            <CheckBox Content="IA experte pour tous les dresseurs" IsChecked="{Binding TrainersSmartAi}"
+            <CheckBox Content="IA experte pour tous les dresseurs" IsChecked="{Binding HasSmartTrainerAi}"
                       ToolTip.Tip="Ajoute les indicateurs d’IA de base, d’évaluation des attaques et experte (ceux des Champions de HGSS et N/B). En Diamant/Perle, tous les dresseurs n’ont d’origine que l’IA de base." />
             <!-- Extra trainer options (RandomizerViewModel.Trainers.cs)-->
             <StackPanel Orientation="Horizontal" Spacing="8"
@@ -208,26 +208,26 @@
                         ToolTip.Tip="Chance que chaque Pokémon de dresseur SANS objet en reçoive un, utile en combat : objet général (Restes, Bandeau Choix, Baies…), de son type ou propre à son espèce. Jamais deux fois le même dans une équipe. 0 = aucun.">
               <TextBlock VerticalAlignment="Center" Text="Donner un objet tenu aux Pokémon sans objet (%)" />
               <NumericUpDown Minimum="0" Maximum="100" Increment="10" FormatString="0" Width="130" Value="{Binding TrainerHeldItemsAddPercent}" />
-              <CheckBox Content="dresseurs importants seulement" IsChecked="{Binding TrainerHeldItemsImportantOnly}"
+              <CheckBox Content="dresseurs importants seulement" IsChecked="{Binding ShouldLimitHeldItemsToImportantTrainers}"
                         IsEnabled="{Binding TrainerHeldItemsAddPercent}" />
             </StackPanel>
-            <CheckBox Content="Combats en duo (dresseurs d’au moins 2 Pokémon)" IsChecked="{Binding TrainerDoubleBattles}"
+            <CheckBox Content="Combats en duo (dresseurs d’au moins 2 Pokémon)" IsChecked="{Binding HasTrainerDoubleBattles}"
                       ToolTip.Tip="Retouche le jeu pour qu’un dresseur seul puisse combattre en duo. Les partenaires et les combats à plusieurs dresseurs scriptés ne changent pas." />
-            <CheckBox Content="Noms des dresseurs mélangés" IsChecked="{Binding TrainerRandomNames}"
+            <CheckBox Content="Noms des dresseurs mélangés" IsChecked="{Binding ShouldRandomizeTrainerNames}"
                       ToolTip.Tip="Les noms du jeu sont échangés entre dresseurs (un même nom devient partout le même autre nom)." />
-            <CheckBox Content="Noms des classes de dresseurs mélangés" IsChecked="{Binding TrainerRandomClassNames}" />
+            <CheckBox Content="Noms des classes de dresseurs mélangés" IsChecked="{Binding ShouldRandomizeTrainerClassNames}" />
             <CheckBox Content="Y compris les personnages importants (rivaux, champions…)" Margin="24,0,0,0"
-                      IsChecked="{Binding TrainerNamesIncludeImportant}" IsVisible="{Binding ShowTrainerNamesOptions}" />
+                      IsChecked="{Binding ShouldIncludeImportantTrainerNames}" IsVisible="{Binding ShowTrainerNamesOptions}" />
           </StackPanel>
         </Border>
 
         <Border Classes="card" IsVisible="{Binding HasFacility}">
           <StackPanel Spacing="8">
             <TextBlock Classes="h2" Margin="0" Text="Installations de combat" />
-            <CheckBox Content="{Binding FacilityLabel}" IsChecked="{Binding RandomizeFacilityPokemon}"
+            <CheckBox Content="{Binding FacilityLabel}" IsChecked="{Binding ShouldRandomizeFacilityPokemon}"
                       ToolTip.Tip="Chaque jeu de Pokémon reçoit une espèce tirée au sort, des capacités qu’elle peut apprendre (par niveau ou CT/CS) et un objet pris parmi ceux d’origine. Nature et EV sont conservés." />
-            <CheckBox Content="Puissance comparable au Pokémon d’origine" IsChecked="{Binding FacilitySimilarStrength}"
-                      IsEnabled="{Binding RandomizeFacilityPokemon}" />
+            <CheckBox Content="Puissance comparable au Pokémon d’origine" IsChecked="{Binding ShouldFacilitiesKeepSimilarStrength}"
+                      IsEnabled="{Binding ShouldRandomizeFacilityPokemon}" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="Les légendaires ne sont proposés que si les jeux d’origine en contiennent ; les restrictions d’espèces (générations, monotype) s’appliquent." />
           </StackPanel>
@@ -237,22 +237,22 @@
           <StackPanel Spacing="8">
             <TextBlock Classes="h2" Margin="0" Text="Pokémon sauvages" />
             <ComboBox ItemsSource="{x:Static vm:RandomizerViewModel.WildModes}" SelectedIndex="{Binding WildPokemon}" MinWidth="320" />
-            <CheckBox Content="Puissance comparable au Pokémon remplacé" IsChecked="{Binding WildSimilarStrength}" />
-            <CheckBox Content="Pas de Pokémon légendaires" IsChecked="{Binding WildNoLegendaries}" />
+            <CheckBox Content="Puissance comparable au Pokémon remplacé" IsChecked="{Binding ShouldWildPokemonKeepSimilarStrength}" />
+            <CheckBox Content="Pas de Pokémon légendaires" IsChecked="{Binding ShouldExcludeWildLegendaries}" />
             <StackPanel Orientation="Horizontal" Spacing="8">
               <TextBlock VerticalAlignment="Center" Text="Niveaux des Pokémon sauvages (%)" />
               <NumericUpDown Minimum="50" Maximum="300" Increment="10" FormatString="0" Width="130" Value="{Binding WildLevelPercent}" />
             </StackPanel>
-            <CheckBox Content="« Attrapez-les tous » : chaque espèce apparaît avant qu’une autre se répète" IsChecked="{Binding WildCatchEmAll}" />
-            <CheckBox Content="Zones à thème : un type par zone (route, grotte…)" IsChecked="{Binding WildTypeThemedAreas}"
+            <CheckBox Content="« Attrapez-les tous » : chaque espèce apparaît avant qu’une autre se répète" IsChecked="{Binding ShouldMakeAllSpeciesCatchable}" />
+            <CheckBox Content="Zones à thème : un type par zone (route, grotte…)" IsChecked="{Binding HasWildTypeThemedAreas}"
                       ToolTip.Tip="Chaque zone reçoit un type tiré au sort et tous ses Pokémon sauvages en sont. Modes « Aléatoires » et « 1 pour 1 par zone »." />
-            <CheckBox Content="Pokémon des Trouées Cachées aléatoires" IsChecked="{Binding RandomizeHiddenGrottoes}" IsVisible="{Binding HasHiddenGrottoes}"
+            <CheckBox Content="Pokémon des Trouées Cachées aléatoires" IsChecked="{Binding ShouldRandomizeHiddenGrottoes}" IsVisible="{Binding HasHiddenGrottoes}"
                       ToolTip.Tip="Les 20 Trouées Cachées de N2/B2, pour les deux versions. Mêmes règles que les Pokémon sauvages (légendaires, force similaire, niveaux)." />
-            <CheckBox Content="{Binding SpecialPlacesLabel}" IsChecked="{Binding RandomizeSpecialPlaces}" IsVisible="{Binding HasSpecialPlaces}"
+            <CheckBox Content="{Binding SpecialPlacesLabel}" IsChecked="{Binding ShouldRandomizeSpecialPlaces}" IsVisible="{Binding HasSpecialPlaces}"
                       ToolTip.Tip="Mêmes règles que les Pokémon sauvages (légendaires, force similaire, niveaux). Dans un même lieu, une espèce a toujours le même remplaçant." />
-            <CheckBox Content="{Binding SpecialPrizesLabel}" IsChecked="{Binding RandomizeSpecialPrizes}" IsVisible="{Binding HasSpecialPlaces}"
+            <CheckBox Content="{Binding SpecialPrizesLabel}" IsChecked="{Binding ShouldRandomizeSpecialPrizes}" IsVisible="{Binding HasSpecialPlaces}"
                       ToolTip.Tip="Une CT est remplacée par une autre CT, les autres objets par des objets ordinaires. Les prix ne changent pas." />
-            <CheckBox Content="{Binding TreesLabel}" IsChecked="{Binding RandomizeTrees}" IsVisible="{Binding HasSpecialPlaces}" />
+            <CheckBox Content="{Binding TreesLabel}" IsChecked="{Binding ShouldRandomizeTrees}" IsVisible="{Binding HasSpecialPlaces}" />
           </StackPanel>
         </Border>
 
@@ -271,10 +271,10 @@
           <StackPanel Spacing="8">
             <TextBlock Classes="h2" Margin="0" Text="Échanges en jeu" />
             <ComboBox ItemsSource="{x:Static vm:RandomizerViewModel.TradeModes}" SelectedIndex="{Binding InGameTrades}" MinWidth="320" />
-            <CheckBox Content="Surnoms aléatoires" IsChecked="{Binding TradesRandomNicknames}" />
-            <CheckBox Content="Noms des dresseurs d’origine aléatoires" IsChecked="{Binding TradesRandomOtNames}" />
-            <CheckBox Content="IV aléatoires" IsChecked="{Binding TradesRandomIvs}" />
-            <CheckBox Content="Objets tenus aléatoires" IsChecked="{Binding TradesRandomItems}" />
+            <CheckBox Content="Surnoms aléatoires" IsChecked="{Binding ShouldRandomizeTradeNicknames}" />
+            <CheckBox Content="Noms des dresseurs d’origine aléatoires" IsChecked="{Binding ShouldRandomizeTradeOtNames}" />
+            <CheckBox Content="IV aléatoires" IsChecked="{Binding ShouldRandomizeTradeIvs}" />
+            <CheckBox Content="Objets tenus aléatoires" IsChecked="{Binding ShouldRandomizeTradeItems}" />
             <TextBlock Classes="muted" TextWrapping="Wrap" Text="Les échanges scénarisés (Pokémon prêtés, Kenya et sa Lettre…) ne changent pas." />
           </StackPanel>
         </Border>
@@ -283,7 +283,7 @@
           <StackPanel Spacing="8">
             <TextBlock Classes="h2" Margin="0" Text="Donneurs de capacités (Platine, HGSS, N2/B2)" />
             <ComboBox ItemsSource="{x:Static vm:RandomizerViewModel.TutorMovesModes}" SelectedIndex="{Binding TutorMoves}" MinWidth="320" />
-            <CheckBox Content="Garder les capacités utiles hors combat" IsChecked="{Binding TutorKeepFieldMoves}" />
+            <CheckBox Content="Garder les capacités utiles hors combat" IsChecked="{Binding ShouldKeepTutorFieldMoves}" />
             <TextBlock Text="Compatibilité" />
             <ComboBox ItemsSource="{x:Static vm:RandomizerViewModel.TmModes}" SelectedIndex="{Binding TutorCompatibility}" MinWidth="320" />
             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -298,18 +298,18 @@
             <TextBlock Classes="h2" Margin="0" Text="Objets" />
             <TextBlock Text="Objets au sol et cachés" />
             <ComboBox ItemsSource="{x:Static vm:RandomizerViewModel.FieldItemsModes}" SelectedIndex="{Binding FieldItems}" MinWidth="320" />
-            <CheckBox Content="Une CT reste une CT" IsChecked="{Binding FieldItemsKeepTms}" />
+            <CheckBox Content="Une CT reste une CT" IsChecked="{Binding ShouldKeepFieldItemTms}" />
             <TextBlock Text="Boutiques" />
             <ComboBox ItemsSource="{x:Static vm:RandomizerViewModel.ShopItemsModes}" SelectedIndex="{Binding ShopItems}" MinWidth="320" />
-            <CheckBox Content="Objets tenus aléatoires (Pokémon sauvages)" IsChecked="{Binding RandomizeWildHeldItems}"
+            <CheckBox Content="Objets tenus aléatoires (Pokémon sauvages)" IsChecked="{Binding ShouldRandomizeWildHeldItems}"
                       ToolTip.Tip="Change l'objet des espèces sauvages qui en ont déjà un." />
             <StackPanel Orientation="Horizontal" Spacing="8"
                         ToolTip.Tip="Parmi les espèces sauvages SANS objet, ce pourcentage en reçoit un au hasard (porté par la moitié des Pokémon rencontrés). 0 = aucune.">
               <TextBlock VerticalAlignment="Center" Text="Ajouter un objet tenu aux espèces sans objet (%)" />
               <NumericUpDown Minimum="0" Maximum="100" Increment="10" FormatString="0" Width="130" Value="{Binding WildHeldItemsAddPercent}" />
             </StackPanel>
-            <CheckBox Content="Objets tenus aléatoires (dresseurs qui en ont déjà)" IsChecked="{Binding RandomizeTrainerHeldItems}" />
-            <CheckBox Content="Objets du Ramassage aléatoires" IsChecked="{Binding RandomizePickupItems}"
+            <CheckBox Content="Objets tenus aléatoires (dresseurs qui en ont déjà)" IsChecked="{Binding ShouldRandomizeTrainerHeldItems}" />
+            <CheckBox Content="Objets du Ramassage aléatoires" IsChecked="{Binding ShouldRandomizePickupItems}"
                       ToolTip.Tip="Les 18 objets courants et les 11 objets rares que le talent Ramassage peut trouver après un combat." />
             <TextBlock Classes="muted" TextWrapping="Wrap" Text="Les objets rares (clés), les CS et les objets spéciaux ne bougent jamais." />
           </StackPanel>
@@ -341,7 +341,7 @@
             <ComboBox ItemsSource="{x:Static vm:RandomizerViewModel.MusicModes}" SelectedIndex="{Binding MapMusic}" MinWidth="320" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="Musique de fond des villes, routes, grottes et bâtiments, tirée parmi les musiques de zone du jeu (variantes jour/nuit ou saisons gardées ensemble). Les fanfares, musiques des événements et zones silencieuses ne changent pas." />
-            <CheckBox Content="Échanger les musiques de combat (arène, rival, légendaires…)" IsChecked="{Binding BattleMusic}" />
+            <CheckBox Content="Échanger les musiques de combat (arène, rival, légendaires…)" IsChecked="{Binding ShouldRandomizeBattleMusic}" />
           </StackPanel>
         </Border>
 
@@ -361,16 +361,16 @@
               <ComboBox ItemsSource="{x:Static vm:RandomizerViewModel.ExperienceLabels}" SelectedIndex="{Binding ExperienceIndex}" MinWidth="320" />
             </StackPanel>
             <WrapPanel ItemSpacing="12">
-              <CheckBox Content="Texte instantané" IsChecked="{Binding InstantText}" />
-              <CheckBox Content="CT réutilisables" IsChecked="{Binding ReusableTms}" IsVisible="{Binding IsGen4Game}"
+              <CheckBox Content="Texte instantané" IsChecked="{Binding HasInstantText}" />
+              <CheckBox Content="CT réutilisables" IsChecked="{Binding HasReusableTms}" IsVisible="{Binding IsGen4Game}"
                         ToolTip.Tip="Gen 4 uniquement (les CT sont déjà réutilisables en Gen 5)." />
-              <CheckBox Content="Pokédex National dès le départ" IsChecked="{Binding NationalDexAtStart}" />
-              <CheckBox Content="Plafonds de niveau (badges)" IsChecked="{Binding LevelCaps}"
+              <CheckBox Content="Pokédex National dès le départ" IsChecked="{Binding HasNationalDexAtStart}" />
+              <CheckBox Content="Plafonds de niveau (badges)" IsChecked="{Binding HasLevelCaps}"
                         ToolTip.Tip="Diamant, Perle, HeartGold, SoulSilver, Noir, Blanc, Noir 2, Blanc 2. Un Pokémon au plafond du nombre de badges actuel ne gagne plus d'expérience (Super Bonbon sans effet en Gen 4 ; non limité en Gen 5). Plafonds : niveau du plus fort Pokémon du prochain champion, après randomisation des dresseurs. Modifiables ensuite dans l'onglet Retouches." />
-              <CheckBox Content="Pokérus fréquent" IsChecked="{Binding FrequentPokerus}" IsVisible="{Binding FrequentPokerusSupported}"
+              <CheckBox Content="Pokérus fréquent" IsChecked="{Binding HasFrequentPokerus}" IsVisible="{Binding IsFrequentPokerusSupported}"
                         ToolTip.Tip="Un Pokémon de l'équipe attrape le Pokérus dès la fin du premier combat (points d'effort doublés)." />
             </WrapPanel>
-            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding DifficultyModeSupported}">
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsDifficultyModeSupported}">
               <TextBlock VerticalAlignment="Center" Text="Modes Facile et Défi" />
               <ComboBox Width="380" ItemsSource="{Binding DifficultyModes}" SelectedIndex="{Binding DifficultyModeIndex, Mode=TwoWay}" />
             </StackPanel>
@@ -386,21 +386,21 @@
     <DockPanel Grid.Column="1">
       <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
         <WrapPanel ItemSpacing="12" LineSpacing="8">
-          <Button Classes="accent" Content="Randomiser le projet" Click="OnRandomizeProject" IsEnabled="{Binding !IsBusy}"
+          <Button Classes="accent" Content="Randomiser le projet" Click="OnRandomizeProjectAsync" IsEnabled="{Binding !IsBusy}"
                   ToolTip.Tip="Applique la randomisation au projet ouvert, en gardant vos modifications. Ctrl+Z pour annuler." />
-          <Button Content="Randomiser et enregistrer…" Click="OnRandomize" IsEnabled="{Binding !IsBusy}"
+          <Button Content="Randomiser et enregistrer…" Click="OnRandomizeAsync" IsEnabled="{Binding !IsBusy}"
                   ToolTip.Tip="Part de la ROM d’origine et enregistre directement une nouvelle ROM (+ journal)." />
           <ProgressBar IsIndeterminate="True" Width="80" IsVisible="{Binding IsBusy}" />
         </WrapPanel>
         <WrapPanel ItemSpacing="8" LineSpacing="8">
-          <Button Content="Randomiser par lots…" Click="OnRandomizeBatch" IsEnabled="{Binding !IsBusy}"
+          <Button Content="Randomiser par lots…" Click="OnRandomizeBatchAsync" IsEnabled="{Binding !IsBusy}"
                   ToolTip.Tip="Crée plusieurs ROM d’un coup (mêmes réglages, graines différentes dérivées de la graine affichée), dans le dossier de votre choix." />
           <NumericUpDown Minimum="1" Maximum="100" FormatString="0" Width="120" Value="{Binding BatchCount}" />
           <TextBlock VerticalAlignment="Center" Classes="muted" Text="ROM" />
         </WrapPanel>
         <WrapPanel ItemSpacing="12">
-          <CheckBox Content="Créer aussi un patch BPS" IsChecked="{Binding CreatePatch}" />
-          <CheckBox Content="Créer un rapport HTML illustré" IsChecked="{Binding CreateReport}" />
+          <CheckBox Content="Créer aussi un patch BPS" IsChecked="{Binding ShouldCreatePatch}" />
+          <CheckBox Content="Créer un rapport HTML illustré" IsChecked="{Binding ShouldCreateReport}" />
         </WrapPanel>
         <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
       </StackPanel>

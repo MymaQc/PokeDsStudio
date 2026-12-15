@@ -14,99 +14,129 @@ namespace PokeDsStudio.Core.Randomizer;
 public sealed class FacilityPokemonStep : IRandomizerStep
 {
     /// <summary>Struggle (165) is never handed out.</summary>
-    private static readonly HashSet<int> Banned = [0, 165];
+    private static readonly HashSet<int> s_banned = [0, 165];
 
+    /// <inheritdoc />
     public string Name => "Installations de combat";
-    public bool IsEnabled(RandomizerSettings s) => s.RandomizeFacilityPokemon;
 
+    /// <inheritdoc />
+    public bool IsEnabled(RandomizerSettings s) => s.ShouldRandomizeFacilityPokemon;
+
+    /// <inheritdoc />
     public void Apply(RandomizerContext ctx)
     {
-        var all = BattleFacility.LoadAll(ctx.Project);
+        List<BattleFacility> all = BattleFacility.LoadAll(ctx.Project);
         if (all.Count == 0)
+        {
             ctx.Log.Line("Pas d'installation de combat reconnue dans ce jeu : étape ignorée.");
-        foreach (var data in all)
+        }
+
+        foreach (BattleFacility data in all)
+        {
             Apply(ctx, data);
+        }
     }
 
     private static void Apply(RandomizerContext ctx, BattleFacility data)
     {
-        var project = ctx.Project;
-        var s = ctx.Settings;
+        RomProject project = ctx.Project;
+        RandomizerSettings s = ctx.Settings;
         string facility = data.Source.Name;
         if (BattleFacility.IsUnverified(ctx.Game))
+        {
             ctx.Log.Warn($"{facility} : fichiers non vérifiés pour {ctx.Game.DisplayName}.");
+        }
 
         var originals = data.Pokemon.Where(m => m.Species >= 1 && m.Species <= ctx.SpeciesCount).ToList();
         // Legendaries are only offered if the original sets contain some.
         bool hadLegendaries = originals.Any(m => RandomizerContext.IsLegendary(m.Species));
-        var pool = ctx.Restrict(ctx.AllSpecies.Where(x => hadLegendaries || !RandomizerContext.IsLegendary(x)).ToList(),
+        List<int> pool = ctx.Restrict(ctx.AllSpecies.Where(x => hadLegendaries || !RandomizerContext.IsLegendary(x)).ToList(),
             "Pokémon des installations de combat");
         var items = originals.Select(m => m.Item).Where(i => i > 0).Distinct().Order().ToList();
 
-        var learnsets = project.Has(GameFile.Learnsets)
+        Dictionary<int, Learnset> learnsets = project.Has(GameFile.Learnsets)
             ? project.LoadLearnsets().GroupBy(l => l.Index).ToDictionary(g => g.Key, g => g.First())
             : [];
-        var machines = ctx.MachineMoves;
-        var types = ctx.MoveTypes;
-        var powers = ctx.MovePowers;
+        IReadOnlyList<int>? machines = ctx.MachineMoves;
+        IReadOnlyList<int>? types = ctx.MoveTypes;
+        IReadOnlyList<int>? powers = ctx.MovePowers;
 
         // Trainers that can draw each set, and what is already assigned in their list.
-        var owners = data.Pokemon.Select(_ => new List<int>()).ToArray();
-        foreach (var t in data.Trainers)
+        List<int>[] owners = data.Pokemon.Select(_ => new List<int>()).ToArray();
+        foreach (BattleFacility.FacilityTrainer t in data.Trainers)
+        {
             foreach (int idx in t.PokemonIndices.Distinct())
+            {
                 owners[idx].Add(t.Index);
-        var usedSpecies = data.Trainers.Select(_ => new HashSet<int>()).ToArray();
-        var usedItems = data.Trainers.Select(_ => new HashSet<int>()).ToArray();
+            }
+        }
+
+        HashSet<int>[] usedSpecies = data.Trainers.Select(_ => new HashSet<int>()).ToArray();
+        HashSet<int>[] usedItems = data.Trainers.Select(_ => new HashSet<int>()).ToArray();
 
         ctx.Log.Line($"{facility} : {originals.Count} jeux de Pokémon, {data.Trainers.Count} dresseurs"
             + (hadLegendaries ? "." : " (pas de légendaires, comme à l'origine)."));
-        foreach (var mon in originals)
+        foreach (BattleFacility.FacilityPokemon mon in originals)
         {
-            var mine = owners[mon.Index];
+            List<int> mine = owners[mon.Index];
             int old = mon.Species;
-            mon.Species = ctx.PickSimilar(old, pool, s.FacilitySimilarStrength,
+            mon.Species = ctx.PickSimilar(old, pool, s.ShouldFacilitiesKeepSimilarStrength,
                 sp => mine.All(t => !usedSpecies[t].Contains(sp)));
             mon.Form = 0;
 
-            var candidates = LegalMoves(ctx, mon.Species, learnsets, machines);
+            List<int> candidates = LegalMoves(ctx, mon.Species, learnsets, machines);
             var chosen = new List<int>();
-            var damaging = powers is null ? [] : candidates.Where(m => m < powers.Count && powers[m] > 0).ToList();
+            List<int> damaging = powers is null ? [] : candidates.Where(m => m < powers.Count && powers[m] > 0).ToList();
             if (damaging.Count > 0)
             {
-                var p = ctx.Personal.ElementAtOrDefault(mon.Species);
-                var stab = types is null || p is null
+                PokemonPersonal? p = ctx.Personal.ElementAtOrDefault(mon.Species);
+                List<int> stab = types is null || p is null
                     ? []
                     : damaging.Where(m => m < types.Count && (types[m] == p.Type1 || types[m] == p.Type2)).ToList();
                 chosen.Add(ctx.Pick(stab.Count > 0 ? stab : damaging));
             }
+
             while (chosen.Count < BattleFacility.MoveCount)
             {
                 var rest = candidates.Where(m => !chosen.Contains(m)).ToList();
                 if (rest.Count == 0)
+                {
                     break;
+                }
+
                 chosen.Add(ctx.Pick(rest));
             }
+
             if (chosen.Count == 0)
+            {
                 chosen.Add(33); // Tackle
+            }
+
             for (int i = 0; i < BattleFacility.MoveCount; i++)
+            {
                 mon.Moves[i] = i < chosen.Count ? chosen[i] : 0;
+            }
 
             if (mon.Item > 0 && items.Count > 0)
             {
                 var free = items.Where(it => mine.All(t => !usedItems[t].Contains(it))).ToList();
                 mon.Item = ctx.Pick(free.Count > 0 ? free : items);
             }
+
             foreach (int t in mine)
             {
                 usedSpecies[t].Add(mon.Species);
                 if (mon.Item > 0)
+                {
                     usedItems[t].Add(mon.Item);
+                }
             }
 
             string item = mon.Item > 0 ? $" @ {project.ItemNames.ElementAtOrDefault(mon.Item)}" : "";
             ctx.Log.Line($"#{mon.Index,-4} {ctx.SpeciesName(old)} → {ctx.SpeciesName(mon.Species)}{item} : "
                 + string.Join(" / ", mon.Moves.Where(m => m > 0).Select(m => project.MoveNames.ElementAtOrDefault(m))));
         }
+
         data.Save(project);
     }
 
@@ -115,15 +145,23 @@ public sealed class FacilityPokemonStep : IRandomizerStep
         IReadOnlyList<int>? machines)
     {
         var result = new List<int>();
-        if (learnsets.TryGetValue(species, out var ls))
+        if (learnsets.TryGetValue(species, out Learnset? ls))
+        {
             result.AddRange(ls.Entries.Select(e => e.Move));
+        }
+
         if (machines is not null && species < ctx.Personal.Count)
         {
-            var compat = ctx.Personal[species].TmCompatibility;
+            bool[] compat = ctx.Personal[species].TmCompatibility;
             for (int m = 0; m < machines.Count && m < compat.Length; m++)
+            {
                 if (compat[m])
+                {
                     result.Add(machines[m]);
+                }
+            }
         }
-        return result.Where(m => m >= 1 && m <= ctx.MoveCount && !Banned.Contains(m)).Distinct().ToList();
+
+        return result.Where(m => m >= 1 && m <= ctx.MoveCount && !s_banned.Contains(m)).Distinct().ToList();
     }
 }

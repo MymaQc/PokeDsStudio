@@ -13,6 +13,7 @@ public sealed class FileNodeViewModel
 {
     public required string Name { get; init; }
     public required string Path { get; init; }
+
     /// <summary>File identifier, or -1 for a folder.</summary>
     public int Id { get; init; } = -1;
     public long Size { get; init; }
@@ -67,7 +68,7 @@ public partial class FileExplorerViewModel : ObservableObject
     public FileExplorerViewModel(RomProject project)
     {
         _project = project;
-        var fs = project.Rom.FileSystem;
+        NitroFileSystem fs = project.Rom.FileSystem;
         int count = 0;
         Roots.Add(BuildNode(fs.Root, ref count));
         Summary = $"{count} fichiers dans le système de fichiers de la ROM (hors ARM9 et overlays).";
@@ -76,13 +77,17 @@ public partial class FileExplorerViewModel : ObservableObject
     private FileNodeViewModel BuildNode(NitroDirectory dir, ref int count)
     {
         var node = new FileNodeViewModel { Name = dir.Parent is null ? "(racine)" : dir.Name, Path = dir.Path };
-        foreach (var sub in dir.Directories.OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase))
+        foreach (NitroDirectory sub in dir.Directories.OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase))
+        {
             node.Children.Add(BuildNode(sub, ref count));
-        foreach (var f in dir.Files.OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase))
+        }
+
+        foreach (NitroFile f in dir.Files.OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase))
         {
             node.Children.Add(new FileNodeViewModel { Name = f.Name, Path = f.Path, Id = f.Id, Size = _project.Rom.GetFile(f.Id).Length });
             count++;
         }
+
         return node;
     }
 
@@ -133,13 +138,17 @@ public partial class FileExplorerViewModel : ObservableObject
                     for (int i = 0; i < _narc.Count; i++)
                         Members.Add(new NarcMemberViewModel(i, _narc[i].Length, FileInspector.Describe(_narc[i])));
                 }
-                catch (Exception) { _narc = null; }
+                catch (Exception)
+                {
+                    _narc = null;
+                }
             }
             else
             {
                 Preview = Imaging.ToBitmap(FileInspector.RenderImage(data, null));
             }
         }
+
         OnPropertyChanged(nameof(HasFile));
         OnPropertyChanged(nameof(IsNarc));
     }
@@ -159,9 +168,15 @@ public partial class FileExplorerViewModel : ObservableObject
     public (byte[] Data, string SuggestedName)? CurrentData()
     {
         if (SelectedNode is not { IsDirectory: false } node)
+        {
             return null;
+        }
+
         if (SelectedMember is { } m && _narc is not null)
+        {
             return (_narc[m.Index], $"{Path.GetFileNameWithoutExtension(node.Name)}_{m.Index:D4}.bin");
+        }
+
         return (_project.Rom.GetFile(node.Id), node.Name);
     }
 
@@ -170,7 +185,10 @@ public partial class FileExplorerViewModel : ObservableObject
     public async Task ReplaceCurrentAsync(byte[] data)
     {
         if (SelectedNode is not { IsDirectory: false } node || ReplaceFile is null)
+        {
             return;
+        }
+
         if (SelectedMember is { } m && _narc is not null)
         {
             var copy = new Narc([.. _narc.Files], _narc.FileNameTable);

@@ -60,11 +60,14 @@ public partial class MapEditorViewModel
     public void DuplicateSelected()
     {
         if (!CanDuplicate || SelectedMarker is not { } m || CurrentFile is not { } file)
+        {
             return;
-        var (x, y) = FindFreeTile(m.X + 1, m.Y) ?? (m.X + 1, m.Y);
+        }
+
+        (int x, int y) = FindFreeTile(m.X + 1, m.Y) ?? (m.X + 1, m.Y);
         try
         {
-            var copy = World.DuplicateEvent(file, m.Event, x, y);
+            MapEvent copy = World.DuplicateEvent(file, m.Event, x, y);
             ReloadMarkers(copy);
             EditMessage = $"Copie ajoutée en ({x}, {y}).";
         }
@@ -78,7 +81,10 @@ public partial class MapEditorViewModel
     public void DeleteSelected()
     {
         if (SelectedMarker is not { } m || CurrentFile is not { } file)
+        {
             return;
+        }
+
         try
         {
             string title = m.Title;
@@ -105,7 +111,7 @@ public partial class MapEditorViewModel
             {
                 _fieldItemChoices = [];
                 var names = World.Headers.GroupBy(h => h.EventFile).ToDictionary(g => g.Key, g => World.LocationName(g.First()));
-                foreach (var (file, e) in World.FieldItemEvents())
+                foreach ((int file, MapEvent e) in World.FieldItemEvents())
                 {
                     string kind = e.Kind == MapEventKind.Npc ? $"Poké Ball n°{e.Script - 7000}" : $"Objet caché n°{e.Script - 8000}";
                     string item = ItemLabel(e.Script) is { } it ? $" : {it}" : "";
@@ -113,6 +119,7 @@ public partial class MapEditorViewModel
                     _fieldItemChoices.Add(new FieldItemChoice(file, e, $"{kind}{item} — {where}"));
                 }
             }
+
             return CurrentFile is { } f ? _fieldItemChoices.Where(c => c.File != f).ToList() : _fieldItemChoices;
         }
     }
@@ -129,23 +136,29 @@ public partial class MapEditorViewModel
     public void PlaceFieldItem()
     {
         if (SelectedFieldItem is not { } choice || CurrentFile is not { } file || Layout is not { } l)
+        {
             return;
+        }
+
         if (!World.CanAdd(file, choice.Event.Kind))
         {
             EditMessage = $"Carte pleine : au plus {World.MaxPerMap(choice.Event.Kind)} événements de ce type.";
             return;
         }
+
         var own = Enumerable.Range(0, l.BlocksWide * l.BlocksHigh).Where(i => l.Own[i]).ToList();
-        int cx = l.OriginX + l.TilesWide / 2, cy = l.OriginY + l.TilesHigh / 2;
+        int cx = l.OriginX + l.TilesWide / 2;
+        int cy = l.OriginY + l.TilesHigh / 2;
         if (own.Count > 0)
         {
             cx = l.OriginX + (int)own.Average(i => i % l.BlocksWide * MapLayout.BlockSize + MapLayout.BlockSize / 2);
             cy = l.OriginY + (int)own.Average(i => i / l.BlocksWide * MapLayout.BlockSize + MapLayout.BlockSize / 2);
         }
-        var (x, y) = FindFreeTile(cx, cy) ?? (cx, cy);
+
+        (int x, int y) = FindFreeTile(cx, cy) ?? (cx, cy);
         try
         {
-            var placed = World.MoveEventToMap(choice.File, choice.Event, file, x, y);
+            MapEvent placed = World.MoveEventToMap(choice.File, choice.Event, file, x, y);
             _fieldItemChoices = null;
             SelectedFieldItem = null;
             OnPropertyChanged(nameof(FieldItemChoices));
@@ -181,17 +194,21 @@ public partial class MapEditorViewModel
     public void CreatePassage()
     {
         if (PassageTarget is not { } target || Selected is not { } here || Layout is not { } layout)
+        {
             return;
+        }
+
         try
         {
-            var (x1, y1) = FreeTileNear(here.Header, layout, SelectedMarker is { IsVisible: true } m ? (m.X, m.Y + 1) : null, null);
+            (int x1, int y1) = FreeTileNear(here.Header, layout, SelectedMarker is { IsVisible: true } m ? (m.X, m.Y + 1) : null, null);
             if (World.GetLayout(target.Header) is not { } other)
             {
                 EditMessage = $"{target.Name} n'a pas de terrain affichable.";
                 return;
             }
-            var (x2, y2) = FreeTileNear(target.Header, other, null, here.Header.EventFile == target.Header.EventFile ? (x1, y1) : null);
-            var (from, _) = World.CreatePassage(here.Header, x1, y1, target.Header, x2, y2);
+
+            (int x2, int y2) = FreeTileNear(target.Header, other, null, here.Header.EventFile == target.Header.EventFile ? (x1, y1) : null);
+            (MapEvent from, MapEvent _) = World.CreatePassage(here.Header, x1, y1, target.Header, x2, y2);
             ReloadMarkers(from);
             target.RefreshModified();
             EditMessage = $"Passage créé : ({x1}, {y1}) ici ↔ ({x2}, {y2}) à {target.Name}. Faites glisser ce téléporteur, puis « Aller à la destination » pour placer l'autre.";
@@ -206,13 +223,16 @@ public partial class MapEditorViewModel
     private (int X, int Y) FreeTileNear(MapHeader header, MapLayout l, (int X, int Y)? near, (int X, int Y)? avoid)
     {
         var own = Enumerable.Range(0, l.BlocksWide * l.BlocksHigh).Where(i => l.Own[i]).ToList();
-        var (cx, cy) = near ?? (own.Count == 0 ? (l.OriginX + l.TilesWide / 2, l.OriginY + l.TilesHigh / 2)
+        (int cx, int cy) = near ?? (own.Count == 0 ? (l.OriginX + l.TilesWide / 2, l.OriginY + l.TilesHigh / 2)
             : (l.OriginX + (int)own.Average(i => i % l.BlocksWide * MapLayout.BlockSize + MapLayout.BlockSize / 2),
                l.OriginY + (int)own.Average(i => i / l.BlocksWide * MapLayout.BlockSize + MapLayout.BlockSize / 2)));
         var taken = (World.GetEvents(header.EventFile)?.Events ?? []).Where(e => e.CanMove && e.Kind != MapEventKind.Trigger)
             .Select(e => (e.X, e.Y)).ToHashSet();
         if (avoid is { } a)
+        {
             taken.Add(a);
+        }
+
         var best = Enumerable.Range(0, l.TilesWide * l.TilesHigh)
             .Select(i => (X: l.OriginX + i % l.TilesWide, Y: l.OriginY + i / l.TilesWide))
             .Where(t => !taken.Contains(t) && IsWalkable(l, t.X, t.Y))
@@ -227,7 +247,10 @@ public partial class MapEditorViewModel
     public void ActivateWarp()
     {
         if (!IsInactiveWarp || SelectedMarker is not { } m || CurrentFile is not { } file)
+        {
             return;
+        }
+
         World.SetPanel(file, m.Event);
         RefreshEditState();
         EditMessage = "La case de ce téléporteur devient une dalle de téléportation : marcher dessus l'emprunte.";
@@ -241,8 +264,13 @@ public partial class MapEditorViewModel
         Markers.Clear();
         SelectedMarker = null;
         if (CurrentEvents is { } events)
-            foreach (var e in events.Events)
+        {
+            foreach (MapEvent e in events.Events)
+            {
                 Markers.Add(new MapMarkerViewModel(this, e));
+            }
+        }
+
         SelectedMarker = select is null ? null : Markers.FirstOrDefault(m => ReferenceEquals(m.Event, select));
         OnPropertyChanged(nameof(EventCounts));
         OnPropertyChanged(nameof(OffMapCount));
@@ -254,31 +282,53 @@ public partial class MapEditorViewModel
     internal (int X, int Y)? FindFreeTile(int x, int y)
     {
         if (Layout is not { } l)
+        {
             return null;
+        }
+
         var taken = Markers.Where(m => m.CanMove && m.Event.Kind != MapEventKind.Trigger)
             .Select(m => (m.X, m.Y)).ToHashSet();
         for (int r = 0; r <= 48; r++)
+        {
             for (int dy = -r; dy <= r; dy++)
+            {
                 for (int dx = -r; dx <= r; dx++)
                 {
                     if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != r)
+                    {
                         continue;
-                    int ax = x + dx, ay = y + dy;
+                    }
+
+                    int ax = x + dx;
+                    int ay = y + dy;
                     if (!taken.Contains((ax, ay)) && IsWalkable(l, ax, ay))
+                    {
                         return (ax, ay);
+                    }
                 }
+            }
+        }
+
         return null;
     }
 
     private bool IsWalkable(MapLayout l, int ax, int ay)
     {
-        int tx = ax - l.OriginX, ty = ay - l.OriginY;
+        int tx = ax - l.OriginX;
+        int ty = ay - l.OriginY;
         if (tx < 0 || ty < 0 || tx >= l.TilesWide || ty >= l.TilesHigh)
+        {
             return false;
-        int bx = tx / MapLayout.BlockSize, by = ty / MapLayout.BlockSize;
+        }
+
+        int bx = tx / MapLayout.BlockSize;
+        int by = ty / MapLayout.BlockSize;
         int map = l.MapAt(bx, by);
         if (!l.IsOwn(bx, by) || map < 0 || World.GetTerrain(map) is not { } t)
+        {
             return false;
+        }
+
         return t.KindAt(tx % MapLayout.BlockSize, ty % MapLayout.BlockSize) is TileKind.Floor or TileKind.Grass or TileKind.Special;
     }
 }
@@ -311,7 +361,10 @@ public sealed partial class EventField : ObservableObject
         {
             value = Math.Clamp(value, 0, Max);
             if (value == _get())
+            {
                 return;
+            }
+
             _set(value);
             OnPropertyChanged();
             _changed();
@@ -327,7 +380,7 @@ public partial class MapMarkerViewModel
 
     private IReadOnlyList<EventField> BuildFields()
     {
-        var e = Event;
+        MapEvent e = Event;
         var list = new List<EventField>();
         void Add(string name, string hint, Func<int> get, Action<int> set, int max = 0xFFFF) =>
             list.Add(new EventField(name, hint, max, get, set, FieldChanged));
@@ -355,6 +408,7 @@ public partial class MapMarkerViewModel
                 Add("Valeur", "Valeur attendue pour lancer le script", () => e.ExpectedValue, v => e.ExpectedValue = v);
                 break;
         }
+
         return list;
     }
 

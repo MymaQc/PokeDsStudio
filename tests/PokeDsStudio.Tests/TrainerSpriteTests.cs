@@ -1,5 +1,6 @@
 using PokeDsStudio.Core;
 using PokeDsStudio.Core.Graphics;
+using PokeDsStudio.Core.Projects;
 using PokeDsStudio.Core.Trainers;
 using PokeDsStudio.Nds.Archives;
 using PokeDsStudio.Nds.Graphics;
@@ -19,27 +20,34 @@ public class TrainerSpriteTests
             ? RomProject.Open(path)
             : null;
 
-    private static List<byte[]> Files(RomProject p, bool back)
+    private static List<byte[]> Files(RomProject p, bool isBack)
     {
-        var narc = Narc.Parse(p.Rom.GetFile(TrainerSpriteEditor.PathsOf(p, back)[0]));
+        var narc = Narc.Parse(p.Rom.GetFile(TrainerSpriteEditor.PathsOf(p, isBack)[0]));
         return Enumerable.Range(0, narc.Count).Select(i => GraphicsFile.Unpack(narc[i])).ToList();
     }
 
     /// <summary>A test character: a two-color disc, placed at the bottom of the image.</summary>
     private static RgbaImage Drawing(int size)
     {
-        var px = new byte[size * size * 4];
+        byte[] px = new byte[size * size * 4];
         for (int y = 0; y < size; y++)
+        {
             for (int x = 0; x < size; x++)
             {
-                int dx = x - size / 2, dy = y - (size - 21);
+                int dx = x - size / 2;
+                int dy = y - (size - 21);
                 if (dx * dx + dy * dy > 400)
+                {
                     continue;
+                }
+
                 int i = (y * size + x) * 4;
                 px[i] = (byte)(dx < 0 ? 248 : 0);
                 px[i + 2] = (byte)(dx < 0 ? 0 : 248);
                 px[i + 3] = 255;
             }
+        }
+
         return new RgbaImage(size, size, px);
     }
 
@@ -51,23 +59,34 @@ public class TrainerSpriteTests
     public void ExportThenImport_ChangesNothing(string rom)
     {
         if (Open(rom) is not { } p)
-            return;
-        var editor = new TrainerSpriteEditor(p);
-        foreach (bool back in new[] { false, true })
         {
-            Assert.InRange(editor.Count(back), back ? 6 : 90, 250);
-            var before = Files(p, back);
-            foreach (int index in new[] { 0, 1, editor.Count(back) - 1 })
+            return;
+        }
+
+        var editor = new TrainerSpriteEditor(p);
+        foreach (bool isBack in new[] { false, true })
+        {
+            Assert.InRange(editor.Count(isBack), isBack ? 6 : 90, 250);
+            List<byte[]> before = Files(p, isBack);
+            foreach (int index in new[] { 0, 1, editor.Count(isBack) - 1 })
             {
-                if (editor.GetPicture(back, index) is null)
+                if (editor.GetPicture(isBack, index) is null)
+                {
                     continue;
-                editor.ImportPng(back, index, editor.ExportPng(back, index));
+                }
+
+                editor.ImportPng(isBack, index, editor.ExportPng(isBack, index));
                 if (editor.HasAnimatedSheet)
-                    editor.ImportPng(back, index, editor.ExportPng(back, index, animatedSheet: true));
+                {
+                    editor.ImportPng(isBack, index, editor.ExportPng(isBack, index, isAnimatedSheet: true));
+                }
             }
-            var after = Files(p, back);
+
+            List<byte[]> after = Files(p, isBack);
             for (int i = 0; i < before.Count; i++)
-                Assert.True(before[i].AsSpan().SequenceEqual(after[i]), $"back {back}, file {i} changed");
+            {
+                Assert.True(before[i].AsSpan().SequenceEqual(after[i]), $"back {isBack}, file {i} changed");
+            }
         }
     }
 
@@ -76,18 +95,21 @@ public class TrainerSpriteTests
     public void ImportedPicture_IsReadBack(string rom)
     {
         if (Open(rom) is not { } p)
+        {
             return;
+        }
+
         var sprites = new TrainerSprites(p);
         var editor = new TrainerSpriteEditor(p, sprites);
-        var drawing = Drawing(80);
-        var png = PngCodec.EncodeRgba(drawing);
+        RgbaImage drawing = Drawing(80);
+        byte[] png = PngCodec.EncodeRgba(drawing);
 
-        var old = sprites.GetFront(0);
+        RgbaImage? old = sprites.GetFront(0);
         Assert.NotNull(old);
-        var result = editor.ImportPng(false, 0, png);
-        Assert.True(result.PaletteChanged);
-        Assert.Equal(editor.HasAnimatedSheet, result.AnimationReplaced);
-        var front = sprites.GetFront(0);
+        TrainerSpriteImport result = editor.ImportPng(false, 0, png);
+        Assert.True(result.IsPaletteChanged);
+        Assert.Equal(editor.HasAnimatedSheet, result.IsAnimationReplaced);
+        RgbaImage? front = sprites.GetFront(0);
         Assert.NotNull(front);
         Assert.Equal(drawing.Pixels, Cleaned(front).Pixels);
         Assert.Equal(drawing.Pixels, Cleaned(editor.GetPicture(false, 0)!).Pixels);
@@ -95,8 +117,8 @@ public class TrainerSpriteTests
         // The Comparison tab reports it, and only it.
         if (Open(rom) is { } original)
         {
-            var groups = Core.Projects.RomDiff.Compare(original, p);
-            var group = Assert.Single(groups);
+            List<DiffGroup> groups = Core.Projects.RomDiff.Compare(original, p);
+            DiffGroup group = Assert.Single(groups);
             Assert.Equal("Sprites", group.Name);
             Assert.StartsWith("Dresseur n° 0", Assert.Single(group.Entries).Title);
         }
@@ -114,15 +136,22 @@ public class TrainerSpriteTests
     /// <summary>Transparent pixels set to zero (their color is meaningless).</summary>
     private static RgbaImage Cleaned(RgbaImage image)
     {
-        var px = (byte[])image.Pixels.Clone();
+        byte[] px = (byte[])image.Pixels.Clone();
         for (int i = 0; i < px.Length; i += 4)
         {
             if (px[i + 3] == 0)
+            {
                 px[i] = px[i + 1] = px[i + 2] = 0;
+            }
             else
+            {
                 for (int c = 0; c < 3; c++)
+                {
                     px[i + c] &= 0xF8; // 5 bits per color on the DS
+                }
+            }
         }
+
         return new RgbaImage(image.Width, image.Height, px);
     }
 
@@ -131,7 +160,9 @@ public class TrainerSpriteTests
     public void StillPicture_ReplacesTheBattleAnimation(string rom)
     {
         if (Open(rom) is not { } p)
+        {
             return;
+        }
         // Trainer: the new image is drawn in full, feet at the same place.
         // Some (no. 101 in B2W2) jump in from the edge of the screen: the final pose is what matters.
         var trainers = new TrainerSpriteEditor(p);
@@ -144,18 +175,19 @@ public class TrainerSpriteTests
 
         // Pokémon: same thing, front and back; 521 (Unfezant) has two sprites, male and female.
         var pokemon = new PokemonSpriteEditor(p);
-        foreach (var (species, back) in new[] { (25, true), (6, false), (521, false) })
+        foreach ((int species, bool isBack) in new[] { (25, true), (6, false), (521, false) })
         {
-            int feet = Feet(pokemon.GetAnimation(species, back)!);
-            var result = pokemon.ImportPng(species, back, PngCodec.EncodeRgba(Drawing(96)));
+            int feet = Feet(pokemon.GetAnimation(species, isBack)!);
+            SpriteImportResult result = pokemon.ImportPng(species, isBack, PngCodec.EncodeRgba(Drawing(96)));
             Assert.Contains("remplace l'animation", result.Message);
-            Check(pokemon.GetAnimation(species, back)!, 96, feet);
+            Check(pokemon.GetAnimation(species, isBack)!, 96, feet);
         }
-        var female = pokemon.GetAnimation(521, false, female: true)!.Render(0, 192, 192, 96, 160);
+
+        RgbaImage female = pokemon.GetAnimation(521, false, isFemale: true)!.Render(0, 192, 192, 96, 160);
         Assert.True(Opaque(female) > 1300); // not the disc (1,257 pixels)
 
         // On request, the original animation is kept.
-        var kept = pokemon.GetAnimation(9, false)!.Render(30, 192, 192, 96, 160);
+        RgbaImage kept = pokemon.GetAnimation(9, false)!.Render(30, 192, 192, 96, 160);
         pokemon.ImportPng(9, false, pokemon.ExportPng(6, false), keepAnimation: true);
         Assert.Equal(Opaque(kept), Opaque(pokemon.GetAnimation(9, false)!.Render(30, 192, 192, 96, 160)));
 
@@ -167,7 +199,7 @@ public class TrainerSpriteTests
 
         static int Feet(AnimatedSprite sprite)
         {
-            var image = sprite.RenderAtRest(256, 256, 128, 200);
+            RgbaImage image = sprite.RenderAtRest(256, 256, 128, 200);
             return Enumerable.Range(0, 256 * 256).Last(i => image.Pixels[i * 4 + 3] != 0) / 256;
         }
     }
@@ -177,19 +209,29 @@ public class TrainerSpriteTests
     public void EveryAnimation_IsDrawn(string rom)
     {
         if (Open(rom) is not { } p)
+        {
             return;
+        }
+
         var pokemon = new PokemonSpriteEditor(p);
         var trainers = new TrainerSpriteEditor(p);
         for (int species = 1; species <= 649; species += 9)
-            foreach (bool back in new[] { false, true })
+        {
+            foreach (bool isBack in new[] { false, true })
             {
-                var sprite = pokemon.GetAnimation(species, back);
-                Assert.True(sprite is not null, $"{species} dos {back}");
+                AnimatedSprite? sprite = pokemon.GetAnimation(species, isBack);
+                Assert.True(sprite is not null, $"{species} dos {isBack}");
                 Assert.InRange(sprite.Duration(), 1, 600);
                 Assert.InRange(Opaque(sprite.Render(20, 192, 192, 96, 160)), 100, 192 * 100);
             }
+        }
+
         for (int i = 0; i < trainers.Count(false); i += 5)
+        {
             if (trainers.GetPicture(false, i) is { } picture && Opaque(picture) > 0)
+            {
                 Assert.InRange(Opaque(trainers.GetAnimation(false, i)!.RenderAtRest(192, 192, 96, 160)), 100, 192 * 100);
+            }
+        }
     }
 }

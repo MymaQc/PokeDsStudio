@@ -24,6 +24,7 @@ public partial class MusicEditorViewModel : ObservableObject
     [ObservableProperty] private string _replaceMessage = "";
 
     public ObservableCollection<MusicZoneViewModel> Zones { get; } = [];
+
     /// <summary>Second pane: battle music.</summary>
     public BattleMusicViewModel Battles { get; }
     public IReadOnlyList<MusicTrack> Tracks { get; }
@@ -44,10 +45,14 @@ public partial class MusicEditorViewModel : ObservableObject
         // Offered tracks: those of the sound archive (excluding fanfares), plus any value already used by a zone.
         var ids = new SortedSet<int>(sdat?.BgmTracks() ?? []);
         if (_table is not null)
-            foreach (var e in _table.Entries)
+        {
+            foreach (MapMusicEntry e in _table.Entries)
+            {
                 ids.UnionWith(e.Music);
+            }
+        }
         // Readable hint: the location that uses each track the most.
-        var hints = _table?.Entries
+        Dictionary<int, string> hints = _table?.Entries
             .Where(e => e.Location.Length > 0)
             .SelectMany(e => e.Music.Distinct().Select(m => (Music: m, e.Location)))
             .GroupBy(x => x.Music)
@@ -56,18 +61,26 @@ public partial class MusicEditorViewModel : ObservableObject
         Tracks = ids.Select(id =>
         {
             string name = sdat?.Name(id) ?? $"Séquence {id}";
-            return new MusicTrack(id, name, hints.TryGetValue(id, out var h) ? $"{name} · {h}" : name);
+            return new MusicTrack(id, name, hints.TryGetValue(id, out string? h) ? $"{name} · {h}" : name);
         }).ToList();
         TrackLabels = Tracks.Select(t => t.Label).ToList();
         for (int i = 0; i < Tracks.Count; i++)
+        {
             _trackIndex[Tracks[i].Id] = i;
+        }
 
         if (_table is not null)
         {
-            foreach (var e in _table.Entries)
+            foreach (MapMusicEntry e in _table.Entries)
+            {
                 _all.Add(new MusicZoneViewModel(this, e));
-            foreach (var z in _all)
+            }
+
+            foreach (MusicZoneViewModel z in _all)
+            {
                 Zones.Add(z);
+            }
+
             int used = _table.Entries.SelectMany(e => e.Music).Distinct().Count();
             Summary = $"{_table.Entries.Count} zones · {used} musiques utilisées · {Tracks.Count} musiques au choix"
                       + (sdat is null ? " · archive son introuvable (numéros seulement)" : $" · {sdat.Path}");
@@ -76,6 +89,7 @@ public partial class MusicEditorViewModel : ObservableObject
         {
             Summary = "En-têtes de cartes introuvables dans cette ROM : musique non modifiable.";
         }
+
         PeriodHelp = project.Game.Generation == 5
             ? "Noir/Blanc et Noir 2/Blanc 2 : une musique par saison (presque toujours la même pour les quatre)."
             : project.Game.Family == Core.Games.GameFamily.HeartGoldSoulSilver
@@ -113,16 +127,24 @@ public partial class MusicEditorViewModel : ObservableObject
             ReplaceMessage = "Choisissez la musique à remplacer et la nouvelle musique.";
             return;
         }
-        int from = Tracks[ReplaceFrom].Id, to = Tracks[ReplaceTo].Id;
+
+        int from = Tracks[ReplaceFrom].Id;
+        int to = Tracks[ReplaceTo].Id;
         if (from == to)
         {
             ReplaceMessage = "Les deux musiques sont identiques.";
             return;
         }
+
         int zones = 0;
-        foreach (var z in _all)
+        foreach (MusicZoneViewModel z in _all)
+        {
             if (z.Replace(from, to))
+            {
                 zones++;
+            }
+        }
+
         ReplaceMessage = zones == 0
             ? $"Aucune zone n'utilise {Tracks[ReplaceFrom].Name}."
             : $"{Tracks[ReplaceFrom].Name} remplacée par {Tracks[ReplaceTo].Name} dans {zones} zone(s).";
@@ -134,10 +156,16 @@ public partial class MusicEditorViewModel : ObservableObject
     {
         Battles.ApplyChanges();
         if (_table is null || !_table.IsModified)
+        {
             return;
+        }
+
         _project.SaveMapMusic(_table);
-        foreach (var z in _all)
+        foreach (MusicZoneViewModel z in _all)
+        {
             z.Refresh();
+        }
+
         NotifyModified();
     }
 }
@@ -159,6 +187,7 @@ public partial class MusicZoneViewModel : ObservableObject
     public string Number => $"#{Data.Zone:D3}";
     public string Title => MapMusicTable.ZoneTitle(Data);
     public string Location => Data.Location.Length > 0 ? Data.Location : "(lieu inconnu)";
+
     /// <summary>Distinct music tracks of the zone ("SEQ_CITY01_D / SEQ_CITY01_N").</summary>
     public string MusicSummary => string.Join(" / ", Data.Music.Distinct().Select(Owner.TrackName));
     public bool IsModified => Data.IsModified;
@@ -167,7 +196,10 @@ public partial class MusicZoneViewModel : ObservableObject
     public bool Matches(string filter)
     {
         if (string.IsNullOrWhiteSpace(filter))
+        {
             return true;
+        }
+
         filter = filter.Trim();
         return Data.Location.Contains(filter, StringComparison.CurrentCultureIgnoreCase)
             || MusicSummary.Contains(filter, StringComparison.CurrentCultureIgnoreCase)
@@ -180,24 +212,31 @@ public partial class MusicZoneViewModel : ObservableObject
     private void SameForAll()
     {
         for (int k = 1; k < Data.Music.Length; k++)
+        {
             Data.Music[k] = Data.Music[0];
+        }
+
         Changed();
     }
 
     internal bool Replace(int from, int to)
     {
-        bool any = false;
+        bool hasAny = false;
         for (int k = 0; k < Data.Music.Length; k++)
         {
             if (Data.Music[k] == from)
             {
                 Data.Music[k] = to;
-                any = true;
+                hasAny = true;
             }
         }
-        if (any)
+
+        if (hasAny)
+        {
             Changed();
-        return any;
+        }
+
+        return hasAny;
     }
 
     internal void Changed()
@@ -208,8 +247,11 @@ public partial class MusicZoneViewModel : ObservableObject
 
     internal void Refresh()
     {
-        foreach (var s in Slots)
+        foreach (MusicSlotViewModel s in Slots)
+        {
             s.Refresh();
+        }
+
         OnPropertyChanged(nameof(MusicSummary));
         OnPropertyChanged(nameof(IsModified));
     }
@@ -237,7 +279,10 @@ public partial class MusicSlotViewModel : ObservableObject
         set
         {
             if (value < 0 || value >= Editor.Tracks.Count || Editor.Tracks[value].Id == Zone.Data.Music[_slot])
+            {
                 return;
+            }
+
             Zone.Data.Music[_slot] = Editor.Tracks[value].Id;
             Zone.Changed();
         }
@@ -249,7 +294,7 @@ public partial class MusicSlotViewModel : ObservableObject
         {
             int id = Zone.Data.Music[_slot];
             int original = Zone.Data.Original[_slot];
-            var text = $"Séquence {id} · utilisée par {Editor.UsageCount(id)} zone(s)";
+            string text = $"Séquence {id} · utilisée par {Editor.UsageCount(id)} zone(s)";
             return original != id ? $"{text} · avant modification : {Editor.TrackName(original)}" : text;
         }
     }

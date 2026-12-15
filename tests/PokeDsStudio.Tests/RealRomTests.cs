@@ -1,6 +1,7 @@
 using PokeDsStudio.Core;
-using PokeDsStudio.Core.Games;
 using PokeDsStudio.Core.Graphics;
+using PokeDsStudio.Core.Pokemon;
+using PokeDsStudio.Nds.Graphics;
 using PokeDsStudio.Nds.Rom;
 
 namespace PokeDsStudio.Tests;
@@ -14,12 +15,18 @@ public class RealRomTests
 {
     private static string? RomPath(string name)
     {
-        var dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
+        string? dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
         if (string.IsNullOrEmpty(dir))
+        {
             return null;
-        var path = Path.Combine(dir, name + ".nds");
+        }
+
+        string path = Path.Combine(dir, name + ".nds");
         return TestRoms.Accept(path);
     }
+
+    /// <summary>File names of the games only (first column of <see cref="Games"/>).</summary>
+    public static TheoryData<string> GameNames => [.. Games.Select(g => (string)g[0])];
 
     public static TheoryData<string, string, string, string> Games => new()
     {
@@ -40,7 +47,10 @@ public class RealRomTests
     public void DetectsGameAndReadsNames(string rom, string first, string pikachu, string normal)
     {
         if (RomPath(rom) is not { } path)
+        {
             return;
+        }
+
         var project = RomProject.Open(path);
         Assert.Empty(project.MissingFiles());
         Assert.Equal(first, project.PokemonNames[1]);
@@ -52,13 +62,16 @@ public class RealRomTests
     }
 
     [Theory]
-    [MemberData(nameof(Games))]
-    public void SpritesDecode(string rom, string _, string __, string ___)
+    [MemberData(nameof(GameNames))]
+    public void SpritesDecode(string rom)
     {
         if (RomPath(rom) is not { } path)
+        {
             return;
+        }
+
         var sprites = new PokemonSprites(RomProject.Open(path));
-        var pikachu = sprites.GetFront(25);
+        RgbaImage? pikachu = sprites.GetFront(25);
         Assert.NotNull(pikachu);
         // A properly decoded sprite: enough opaque pixels, transparent top-left corner.
         int opaque = Enumerable.Range(0, pikachu.Width * pikachu.Height).Count(i => pikachu.Pixels[i * 4 + 3] != 0);
@@ -67,19 +80,22 @@ public class RealRomTests
     }
 
     [Theory]
-    [MemberData(nameof(Games))]
-    public void ModifiedRomReloadsWithChanges(string rom, string _, string __, string ___)
+    [MemberData(nameof(GameNames))]
+    public void ModifiedRomReloadsWithChanges(string rom)
     {
         if (RomPath(rom) is not { } path)
+        {
             return;
+        }
+
         var project = RomProject.Open(path);
-        var personal = project.LoadPersonal();
+        List<PokemonPersonal> personal = project.LoadPersonal();
         personal[25].BaseStats[0] = 123;
         project.SavePersonal([personal[25]]);
         project.GetText(project.TextBanks.PokemonNames)[25] = project.Game.Generation == 4 ? "PIKATEST" : "Pikatest";
         project.MarkTextDirty(project.TextBanks.PokemonNames);
 
-        var output = Path.Combine(Path.GetTempPath(), $"pokeds_test_{rom}.nds");
+        string output = Path.Combine(Path.GetTempPath(), $"pokeds_test_{rom}.nds");
         try
         {
             project.Save(output);

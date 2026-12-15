@@ -7,11 +7,14 @@ namespace PokeDsStudio.Core.Sound;
 /// <summary>A sequence of the sound archive (music, fanfare, cry or sound effect).</summary>
 /// <param name="Id">Sequence number (the one stored by the map headers).</param>
 /// <param name="Name">Name from the SYMB block ("SEQ_TOWN01_D"), null if absent.</param>
+/// <param name="FileId">File number in the sound archive.</param>
 /// <param name="Bank">Instrument bank.</param>
+/// <param name="Volume">Playback volume.</param>
 /// <param name="Player">Player: in Gen 4, 1 = field music, 7 = other music, 2 = fanfares; in Gen 5, 0
 /// everywhere.</param>
 public sealed record SoundSequence(int Id, string? Name, int FileId, int Bank, int Volume, int Player)
 {
+    /// <summary>Name of the sequence, or a generic label built from its number if the archive has no name.</summary>
     public string DisplayName => Name ?? $"Séquence {Id}";
 }
 
@@ -33,7 +36,7 @@ public sealed class SdatInfo
 {
     /// <summary>Known archives, in order of preference (HGSS also contains a copy of the DP one,
     /// "pbr/sound_data.sdat").</summary>
-    private static readonly string[] KnownPaths =
+    private static readonly string[] s_knownPaths =
     [
         "data/sound/gs_sound_data.sdat",
         "data/sound/pl_sound_data.sdat",
@@ -45,9 +48,13 @@ public sealed class SdatInfo
     /// <summary>First music number (Gen 4 and 5: sequences 1000 and up).</summary>
     public const int FirstBgm = 1000;
 
+    /// <summary>Path of the SDAT file in the ROM.</summary>
     public string Path { get; }
+
     /// <summary>Sequences by number (null for a number without an entry).</summary>
     public IReadOnlyList<SoundSequence?> Sequences { get; }
+
+    /// <summary>True if the archive contains a name block for its sequences.</summary>
     public bool HasNames { get; }
 
     private SdatInfo(string path, List<SoundSequence?> sequences, bool hasNames)
@@ -60,7 +67,7 @@ public sealed class SdatInfo
     /// <summary>Locates the ROM's sound archive (null if none or unreadable).</summary>
     public static SdatInfo? Load(NdsRom rom)
     {
-        string? path = KnownPaths.FirstOrDefault(rom.FileExists);
+        string? path = s_knownPaths.FirstOrDefault(rom.FileExists);
         if (path is null)
         {
             // Other version: the largest .sdat archive in the ROM.
@@ -70,28 +77,50 @@ public sealed class SdatInfo
                 .Select(f => f.Path)
                 .FirstOrDefault();
         }
+
         if (path is null)
+        {
             return null;
-        try { return Parse(rom.GetFile(path), path); }
-        catch (Exception) { return null; }
+        }
+
+        try
+        {
+            return Parse(rom.GetFile(path), path);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
+    /// <summary>Loads the sound archive of the ROM of a project, or returns null if none is found.</summary>
     public static SdatInfo? Load(RomProject project) => Load(project.Rom);
 
+    /// <summary>
+    /// Parses SDAT archive bytes into a sequence list, and throws InvalidDataException if the data is not a valid SDAT.
+    /// </summary>
     public static SdatInfo Parse(byte[] data, string path = "")
     {
         if (data.Length < 0x40 || Encoding.ASCII.GetString(data, 0, 4) != "SDAT")
+        {
             throw new InvalidDataException("Archive SDAT invalide.");
+        }
+
         int symb = (int)U32(data, 0x10);
         int info = (int)U32(data, 0x18);
         if (info <= 0 || info + 0x28 > data.Length || Encoding.ASCII.GetString(data, info, 4) != "INFO")
+        {
             throw new InvalidDataException("Bloc INFO introuvable dans l'archive SDAT.");
+        }
+
         bool hasSymb = symb > 0 && symb + 0x28 <= data.Length && Encoding.ASCII.GetString(data, symb, 4) == "SYMB";
 
         int infoList = info + (int)U32(data, info + 8);
         int count = (int)U32(data, infoList);
         if (count < 0 || infoList + 4 + count * 4 > data.Length)
+        {
             throw new InvalidDataException("Liste des séquences invalide.");
+        }
 
         string?[] names = new string?[count];
         if (hasSymb)
@@ -101,13 +130,23 @@ public sealed class SdatInfo
             for (int i = 0; i < Math.Min(count, nameCount); i++)
             {
                 if (symbList + 8 + i * 4 > data.Length)
+                {
                     break;
+                }
+
                 int o = (int)U32(data, symbList + 4 + i * 4);
                 if (o == 0 || symb + o >= data.Length)
+                {
                     continue;
-                int start = symb + o, end = start;
+                }
+
+                int start = symb + o;
+                int end = start;
                 while (end < data.Length && data[end] != 0 && end - start < 128)
+                {
                     end++;
+                }
+
                 names[i] = Encoding.ASCII.GetString(data, start, end - start);
             }
         }
@@ -121,12 +160,15 @@ public sealed class SdatInfo
                 list.Add(null);
                 continue;
             }
+
             int p = info + o;
             list.Add(new SoundSequence(i, names[i], U16(data, p), U16(data, p + 4), data[p + 6], data[p + 9]));
         }
+
         return new SdatInfo(path, list, hasSymb && names.Any(n => n is not null));
     }
 
+    /// <summary>Returns the sequence with the given number, or null if the number is out of range.</summary>
     public SoundSequence? Get(int id) => id >= 0 && id < Sequences.Count ? Sequences[id] : null;
 
     /// <summary>Readable name of a sequence ("SEQ_TOWN01_D" or "Séquence 1004").</summary>
@@ -139,8 +181,13 @@ public sealed class SdatInfo
         get
         {
             for (int i = FirstBgm; i < Sequences.Count; i++)
+            {
                 if (Sequences[i]?.Name is { } n && (n == "SEQ_BGM_END" || n.StartsWith("SEQ_SE_", StringComparison.Ordinal)))
+                {
                     return i;
+                }
+            }
+
             return Math.Min(Sequences.Count, 2000);
         }
     }
@@ -155,8 +202,13 @@ public sealed class SdatInfo
         int end = BgmEnd;
         var result = new List<int>();
         for (int i = FirstBgm; i < end && i < Sequences.Count; i++)
+        {
             if (Sequences[i] is { } s && !IsFanfare(i) && s.Name is not ("SEQ_BGM_END" or "SEQ_ME_END"))
+            {
                 result.Add(i);
+            }
+        }
+
         return result;
     }
 

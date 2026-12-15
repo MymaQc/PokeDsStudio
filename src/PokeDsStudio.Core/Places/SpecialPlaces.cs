@@ -1,5 +1,4 @@
 using PokeDsStudio.Core.Games;
-using PokeDsStudio.Core.Items;
 using PokeDsStudio.Core.Projects;
 using PokeDsStudio.Nds.Archives;
 
@@ -20,11 +19,16 @@ public sealed partial class SpecialPlaces
 {
     private SpecialPlaces(List<PlaceTable> tables) => Tables = tables;
 
+    /// <summary>Tables of special places available in the open game.</summary>
     public IReadOnlyList<PlaceTable> Tables { get; }
+
+    /// <summary>True if at least one table has a modified place.</summary>
     public bool IsModified => Tables.Any(t => t.ModifiedCount > 0);
 
+    /// <summary>True if the game is Diamond, Pearl, HeartGold or SoulSilver (Platinum is not supported).</summary>
     public static bool IsSupported(RomProject p) => p.Game.Family is GameFamily.DiamondPearl or GameFamily.HeartGoldSoulSilver;
 
+    /// <summary>Reads the special places of the project, or returns null if the game is not supported.</summary>
     public static SpecialPlaces? Load(RomProject p)
     {
         IEnumerable<PlaceTable?> tables = p.Game.Family switch
@@ -41,49 +45,64 @@ public sealed partial class SpecialPlaces
     public void Save(RomProject p)
     {
         var modified = Tables.SelectMany(t => t.Rows).SelectMany(r => r.Fields).Where(f => f.IsModified).ToList();
-        foreach (var weights in Tables.SelectMany(t => t.Rows).SelectMany(r => r.Fields).Where(f => f.ShareGroup is not null).GroupBy(f => f.ShareGroup))
+        foreach (IGrouping<string?, PlaceField> weights in Tables.SelectMany(t => t.Rows).SelectMany(r => r.Fields).Where(f => f.ShareGroup is not null).GroupBy(f => f.ShareGroup))
+        {
             if (weights.All(f => f.Value == 0))
+            {
                 throw new InvalidOperationException($"{weights.First().Label} : au moins un objet doit garder une chance d'être trouvé.");
-        foreach (var section in Tables.SelectMany(t => t.Groups).SelectMany(g => g.Sections).Where(s => s.DistinctSpecies && s.Rows.Any(r => r.IsModified)))
+            }
+        }
+
+        foreach (PlaceSection section in Tables.SelectMany(t => t.Groups).SelectMany(g => g.Sections).Where(s => s.HasDistinctSpecies && s.Rows.Any(r => r.IsModified)))
+        {
             if (section.Rows.Select(r => r.Species!.Value).Distinct().Count() != section.Rows.Count)
+            {
                 throw new InvalidOperationException("Casino : deux lots d'un même comptoir ne peuvent pas être le même Pokémon (le jeu ne saurait pas quel prix appliquer).");
+            }
+        }
+
         UpdateCaptions(p, Tables.SelectMany(t => t.Rows));
-        foreach (var bySource in modified.GroupBy(f => f.Source with { Index = f.Source.Path is null ? f.Source.Index : 0 }))
+        foreach (IGrouping<PlaceSource, PlaceField> bySource in modified.GroupBy(f => f.Source with { Index = f.Source.Path is null ? f.Source.Index : 0 }))
         {
             var fields = bySource.ToList();
             if (bySource.Key.Shared is { } shared)
             {
-                var narc = p.GetNarc(shared);
-                var file = narc[bySource.Key.Index].ToArray();
+                Narc narc = p.GetNarc(shared);
+                byte[] file = narc[bySource.Key.Index].ToArray();
                 fields.ForEach(f => f.Write(file));
                 narc[bySource.Key.Index] = file;
                 p.MarkDirty(shared);
                 continue;
             }
+
             if (bySource.Key.Path is { } path)
             {
                 if (fields[0].Source.Index < 0)
                 {
-                    var file = p.Rom.GetFile(path).ToArray();
+                    byte[] file = p.Rom.GetFile(path).ToArray();
                     fields.ForEach(f => f.Write(file));
                     p.Rom.SetFile(path, file);
                 }
                 else
                 {
                     var narc = Narc.Parse(p.Rom.GetFile(path));
-                    foreach (var byFile in fields.GroupBy(f => f.Source.Index))
+                    foreach (IGrouping<int, PlaceField> byFile in fields.GroupBy(f => f.Source.Index))
                     {
-                        var file = narc.Files[byFile.Key].ToArray();
-                        foreach (var f in byFile)
+                        byte[] file = narc.Files[byFile.Key].ToArray();
+                        foreach (PlaceField f in byFile)
+                        {
                             f.Write(file);
+                        }
+
                         narc.Files[byFile.Key] = file;
                     }
+
                     p.Rom.SetFile(path, narc.ToBytes());
                 }
             }
             else if (bySource.Key.Index >= 0)
             {
-                var overlay = p.Rom.GetOverlay(bySource.Key.Index).ToArray();
+                byte[] overlay = p.Rom.GetOverlay(bySource.Key.Index).ToArray();
                 fields.ForEach(f => f.Write(overlay));
                 p.Rom.SetOverlay(bySource.Key.Index, overlay);
             }
@@ -93,38 +112,61 @@ public sealed partial class SpecialPlaces
                 fields.ForEach(f => f.Write(p.Rom.Arm9));
             }
         }
+
         modified.ForEach(f => f.MarkSaved());
     }
 
+    /// <summary>Returns the differences between the special places of the original and the current project.</summary>
     public static IEnumerable<DiffEntry> Diff(RomProject original, RomProject current)
     {
         if (Load(original) is not { } before || Load(current) is not { } after)
+        {
             yield break;
+        }
+
         var names = new ValueNames(current);
-        foreach (var (ta, tb) in before.Tables.Zip(after.Tables))
-            foreach (var (ga, gb) in ta.Groups.Zip(tb.Groups))
+        foreach ((PlaceTable ta, PlaceTable tb) in before.Tables.Zip(after.Tables))
+        {
+            foreach ((PlaceGroup ga, PlaceGroup gb) in ta.Groups.Zip(tb.Groups))
             {
                 var changes = new List<string>();
                 int species = 0;
-                foreach (var (sa, sb) in ga.Sections.Zip(gb.Sections))
-                    foreach (var (ra, rb) in sa.Rows.Zip(sb.Rows))
-                        foreach (var (fa, fb) in ra.Fields.Zip(rb.Fields))
+                foreach ((PlaceSection sa, PlaceSection sb) in ga.Sections.Zip(gb.Sections))
+                {
+                    foreach ((PlaceRow ra, PlaceRow rb) in sa.Rows.Zip(sb.Rows))
+                    {
+                        foreach ((PlaceField fa, PlaceField fb) in ra.Fields.Zip(rb.Fields))
+                        {
                             if (fa.Value != fb.Value)
                             {
                                 changes.Add($"{sb.Title}, {rb.Label}, {fb.Label} : {names.Text(fa)} → {names.Text(fb)}");
                                 if (species == 0 && fb.Kind == PlaceFieldKind.Species)
+                                {
                                     species = fb.Value;
+                                }
                             }
+                        }
+                    }
+                }
+
                 if (changes.Count > 0)
+                {
                     yield return new DiffEntry($"{tb.Name} · {gb.Name}", changes, species);
+                }
             }
+        }
     }
 
     /// <summary>Text of a value, with the names from the ROM.</summary>
     public sealed class ValueNames(RomProject p)
     {
-        private readonly IReadOnlyList<string> _species = p.PokemonNames, _items = p.ItemNames, _moves = p.MoveNames;
+        private readonly IReadOnlyList<string> _species = p.PokemonNames;
+        private readonly IReadOnlyList<string> _items = p.ItemNames;
+        private readonly IReadOnlyList<string> _moves = p.MoveNames;
 
+        /// <summary>
+        /// Returns the text shown for a value: species, item, move or option name, or the number itself.
+        /// </summary>
         public string Text(PlaceField f) => f.Kind switch
         {
             PlaceFieldKind.Species => Of(_species, f.Value),

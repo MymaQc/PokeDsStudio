@@ -11,7 +11,7 @@
         <NumericUpDown Minimum="0" Maximum="{Binding BankCount}" FormatString="0" Width="140"
                        Value="{Binding BankIndex}" />
         <TextBlock VerticalAlignment="Center" Classes="muted" Text="{Binding BankCount, StringFormat='sur {0}'}" />
-        <CheckBox Content="Dialogues (Gen 5)" IsChecked="{Binding StoryTexts}" IsVisible="{Binding HasStoryTexts}" />
+        <CheckBox Content="Dialogues (Gen 5)" IsChecked="{Binding IsStoryText}" IsVisible="{Binding HasStoryTexts}" />
       </StackPanel>
       <TextBlock DockPanel.Dock="Top" Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"
                  Text="\n = retour à la ligne · \r = défilement · \f = nouvelle boîte · {XXXX:…} = commande (variable, couleur…). Ne supprimez pas les commandes sans savoir ce qu'elles font." />
@@ -28,7 +28,7 @@
                    Width="{Binding PreviewWidth}" Height="{Binding PreviewHeight}"
                    RenderOptions.BitmapInterpolationMode="None" />
           </ScrollViewer>
-          <TextBlock TextWrapping="Wrap" Text="{Binding PreviewStatus}" Classes.muted="{Binding !PreviewOverflows}" />
+          <TextBlock TextWrapping="Wrap" Text="{Binding PreviewStatus}" Classes.muted="{Binding !IsPreviewOverflowing}" />
         </StackPanel>
       </Border>
       <ListBox ItemsSource="{Binding Lines}" SelectedItem="{Binding HighlightedLine}">
@@ -57,11 +57,11 @@
             <TextBox Watermark="Remplacer par…" Text="{Binding Replacement}" />
             <Button Grid.Column="1" Margin="6,0,0,0" Content="Tout remplacer" Click="OnReplaceAll" />
           </Grid>
-          <CheckBox Content="Respecter la casse" IsChecked="{Binding CaseSensitive}" />
+          <CheckBox Content="Respecter la casse" IsChecked="{Binding IsCaseSensitive}" />
           <TextBlock Classes="muted" Text="{Binding SearchStatus}" />
           <StackPanel Orientation="Horizontal" Spacing="6">
-            <Button Content="Exporter (CSV)…" Click="OnExportCsv" />
-            <Button Content="Importer (CSV)…" Click="OnImportCsv" />
+            <Button Content="Exporter (CSV)…" Click="OnExportCsvAsync" />
+            <Button Content="Importer (CSV)…" Click="OnImportCsvAsync" />
           </StackPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap" FontSize="12"
                      Text="Le CSV s'ouvre dans un tableur : idéal pour traduire ou réécrire tout le jeu, puis réimporter." />

@@ -7,10 +7,13 @@ public enum TileKind : byte
 {
     /// <summary>No data (empty block).</summary>
     None,
+    /// <summary>Walkable ground.</summary>
     Floor,
+    /// <summary>Tile that blocks movement.</summary>
     Obstacle,
     /// <summary>Tall grass (wild encounters).</summary>
     Grass,
+    /// <summary>Water tile.</summary>
     Water,
     /// <summary>Ledge to jump down (one way).</summary>
     Ledge,
@@ -36,12 +39,19 @@ public enum TileKind : byte
 /// modified. </summary>
 public sealed class MapTerrain
 {
+    /// <summary>Width of the block in tiles, 32.</summary>
     public int Width { get; private init; }
+
+    /// <summary>Height of the block in tiles, 32.</summary>
     public int Height { get; private init; }
+
+    /// <summary>Category of each tile, row by row.</summary>
     public TileKind[] Kinds { get; private init; } = [];
+
     /// <summary>Raw value of each tile (Gen 4: u16; Gen 5: u16 type | u16 attributes &lt;&lt; 16).</summary>
     public uint[] Raw { get; private init; } = [];
 
+    /// <summary>Returns the category of the tile at a position, or <c>TileKind.None</c> if out of range.</summary>
     public TileKind KindAt(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height ? Kinds[y * Width + x] : TileKind.None;
 
     /// <summary>Permissions of a terrain file, or null if the format is not recognized.</summary>
@@ -60,19 +70,26 @@ public sealed class MapTerrain
     private static MapTerrain? ParseGen4(byte[] d)
     {
         if (d.Length < 0x14 || U32(d, 0) != 0x800)
+        {
             return null;
+        }
+
         int o = Gen4Tiles(d);
-        bool hgss = U16(d, 0x10) == 0x1234;
+        bool isHgss = U16(d, 0x10) == 0x1234;
         if (o + 0x800 > d.Length)
+        {
             return null;
+        }
+
         var kinds = new TileKind[1024];
-        var raw = new uint[1024];
+        uint[] raw = new uint[1024];
         for (int i = 0; i < 1024; i++)
         {
             int v = U16(d, o + i * 2);
             raw[i] = (uint)v;
-            kinds[i] = hgss && (v & 0xFF) is >= 0x3C and <= 0x3F ? TileKind.Door : ClassifyGen4(v & 0xFF, (v & 0x8000) != 0);
+            kinds[i] = isHgss && (v & 0xFF) is >= 0x3C and <= 0x3F ? TileKind.Door : ClassifyGen4(v & 0xFF, (v & 0x8000) != 0);
         }
+
         return new MapTerrain { Width = 32, Height = 32, Kinds = kinds, Raw = raw };
     }
 
@@ -86,13 +103,13 @@ public sealed class MapTerrain
         BinaryPrimitives.WriteUInt16LittleEndian(d.AsSpan(o), (ushort)(U16(d, o) & 0x7F00 | behavior));
     }
 
-    internal static TileKind ClassifyGen4(int behavior, bool blocked) => behavior switch
+    internal static TileKind ClassifyGen4(int behavior, bool isBlocked) => behavior switch
     {
         0x02 or 0x03 => TileKind.Grass,
         >= 0x10 and <= 0x15 or 0x19 => TileKind.Water,
         >= 0x38 and <= 0x3F => TileKind.Ledge,
         >= 0x5E and <= 0x6F => TileKind.Door,
-        _ when blocked => TileKind.Obstacle,
+        _ when isBlocked => TileKind.Obstacle,
         0 => TileKind.Floor,
         _ => TileKind.Special,
     };
@@ -100,24 +117,39 @@ public sealed class MapTerrain
     private static MapTerrain? ParseGen5(byte[] d)
     {
         if (d.Length < 12)
+        {
             return null;
+        }
+
         int sections = U16(d, 2);
         if (sections < 2 || 4 + (sections + 1) * 4 > d.Length || d[0] == (byte)'N' && d[1] == (byte)'G')
+        {
             return null;
+        }
+
         int p = (int)U32(d, 8);
         if (p + 4 > d.Length)
+        {
             return null;
-        int w = U16(d, p), h = U16(d, p + 2);
+        }
+
+        int w = U16(d, p);
+        int h = U16(d, p + 2);
         if (w == 0 || h == 0 || w > 256 || h > 256 || p + 4 + w * h * 8 > d.Length)
+        {
             return null;
+        }
+
         var kinds = new TileKind[w * h];
-        var raw = new uint[w * h];
+        uint[] raw = new uint[w * h];
         for (int i = 0; i < w * h; i++)
         {
-            int type = U16(d, p + 4 + i * 8 + 4), flags = U16(d, p + 4 + i * 8 + 6);
+            int type = U16(d, p + 4 + i * 8 + 4);
+            int flags = U16(d, p + 4 + i * 8 + 6);
             raw[i] = (uint)(type | flags << 16);
             kinds[i] = ClassifyGen5(flags);
         }
+
         return new MapTerrain { Width = w, Height = h, Kinds = kinds, Raw = raw };
     }
 

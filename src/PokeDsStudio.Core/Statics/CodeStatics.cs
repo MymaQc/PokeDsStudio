@@ -19,20 +19,24 @@ namespace PokeDsStudio.Core.Statics;
 /// </summary>
 internal static class CodeStatics
 {
-    private const int EggOverlay = 1, RoamerOverlayBw = 10;
+    private const int EggOverlay = 1;
+    private const int RoamerOverlayBw = 10;
 
     // --- DP: choice of species and level based on the roamer no. Rewritten form: Cresselia is read from the Darkrai
     // constant (3rd roamer, never used) instead of being computed (0x7A × 4).
     private const string DpOriginal = "00 2D 04 D0 01 2D 05 D0 02 2D 07 D0 09 E0 32 4F ?? 26 0A E0 7A 27 BF 00 ?? 26 06 E0 30 4F 28 26 03 E0";
     private const string DpPatched = "00 2D 04 D0 01 2D 05 D0 02 2D 07 D0 09 E0 32 4F ?? 26 0A E0 32 4F 00 00 ?? 26 06 E0 30 4F 28 26 03 E0";
-    private const int DpMespritSpecies = 0xDA, DpCresseliaSpecies = 0xDE;
+    private const int DpMespritSpecies = 0xDA;
+    private const int DpCresseliaSpecies = 0xDE;
 
     // --- HGSS: same choice (4 roamers, jump table), then the inverse function species → no.
     private const string HgChoice = "03 28 16 D8 00 18 78 44 C0 88 00 04 00 14 87 44 06 00 0C 00 12 00 1A 00 F3 26 ?? 25 0D E0 F4 26 ?? 25 0A E0 5F 26 B6 00 ?? 25 06 E0 2F 4E ?? 25 03 E0";
     private const string HgIndex = "08 B5 5F 21 89 00 88 42 08 DC 11 DA F4 28 11 DC F3 28 0F DB 06 D0 F4 28 06 D0 0B E0 49 1C 88 42 04 D0 07 E0 00 20 08 BD 01 20 08 BD 03 20 08 BD 02 20 08 BD ?? ?? ?? ?? 04 20 08 BD";
     private const string HgChoicePatched = "03 28 16 D8 40 00 ?? A1 09 18 0E 88 0D 89 14 E0";
     private const string HgIndexPatched = "04 A1 00 22 8B 5A 83 42 02 D0 02 32 08 2A F9 D1 50 08 70 47";
-    private const int HgChoiceSize = 0x32, HgIndexSize = 60, HgTable = 20;
+    private const int HgChoiceSize = 0x32;
+    private const int HgIndexSize = 60;
+    private const int HgTable = 20;
 
     // --- BW: two constants and a shared level, then the inverse function (Thundurus = Tornadus + 1 originally).
     private const string BwChoice = "40 4F 00 E0 40 4F ?? 20 05 90 01 26";
@@ -42,7 +46,7 @@ internal static class CodeStatics
     private const string EggCode = "03 21 00 91 01 90 28 1C ?? 21 01 22 23 1C ?? F? ?? F?";
 
     /// <summary>Current species and level of a set of roamers.</summary>
-    private sealed record Roamers(int[] Species, int[] Levels, bool SharedLevel);
+    private sealed record Roamers(int[] Species, int[] Levels, bool HasSharedLevel);
 
     private static int Only(byte[] d, params string[] patterns)
     {
@@ -73,32 +77,46 @@ internal static class CodeStatics
         {
             case GameFamily.DiamondPearl:
             {
-                var a = p.GetArm9View();
+                byte[] a = p.GetArm9View();
                 int f = Only(a, DpOriginal, DpPatched);
                 if (f < 0 || f + DpCresseliaSpecies + 4 > a.Length)
+                {
                     return null;
+                }
+
                 int second = Thumb.Matches(a, f, DpOriginal) ? 488 : Thumb.U16(a, f + DpCresseliaSpecies);
                 return new Roamers([Thumb.U16(a, f + DpMespritSpecies), second], [a[f + 16], a[f + 24]], false);
             }
             case GameFamily.HeartGoldSoulSilver:
             {
-                var a = p.GetArm9View();
-                int f = Only(a, HgChoice), g = Only(a, HgIndex);
+                byte[] a = p.GetArm9View();
+                int f = Only(a, HgChoice);
+                int g = Only(a, HgIndex);
                 if (f >= 0 && g > f)
+                {
                     return new Roamers([243, 244, 380, 381], [a[f + 26], a[f + 32], a[f + 40], a[f + 46]], false);
+                }
+
                 f = Only(a, HgChoicePatched);
                 g = Only(a, HgIndexPatched);
                 if (f < 0 || g < f)
+                {
                     return null;
+                }
+
                 return new Roamers([.. Enumerable.Range(0, 4).Select(i => Thumb.U16(a, g + HgTable + i * 2))],
                     [.. Enumerable.Range(0, 4).Select(i => Thumb.U16(a, g + HgTable + 8 + i * 2))], false);
             }
             case GameFamily.BlackWhite when p.Rom.Arm9Overlays.Any(o => o.Id == RoamerOverlayBw):
             {
-                var d = p.Rom.GetOverlay(RoamerOverlayBw);
-                int f = Only(d, BwChoice), g = Only(d, BwIndex, BwIndexPatched);
+                byte[] d = p.Rom.GetOverlay(RoamerOverlayBw);
+                int f = Only(d, BwChoice);
+                int g = Only(d, BwIndex, BwIndexPatched);
                 if (f < 0 || g < 0 || f + 0x10C > d.Length)
+                {
                     return null;
+                }
+
                 return new Roamers([Thumb.U16(d, f + 0x104), Thumb.U16(d, f + 0x108)], [d[f + 6], d[f + 6]], true);
             }
             default:
@@ -111,7 +129,10 @@ internal static class CodeStatics
     {
         overlay = [];
         if (p.Game.Family != GameFamily.HeartGoldSoulSilver || p.Rom.Arm9Overlays.All(o => o.Id != EggOverlay))
+        {
             return -1;
+        }
+
         overlay = p.Rom.GetOverlay(EggOverlay);
         int at = Only(overlay, "03 21 00 91 01 90 28 1C ?? 21 01 22 23 1C");
         return at < 0 ? -1 : at + 8;
@@ -120,18 +141,36 @@ internal static class CodeStatics
     public static IEnumerable<StaticEncounter> Load(RomProject p)
     {
         if (ReadRoamers(p) is { } r && r.Species.All(s => s is >= 1 and <= 649) && r.Levels.All(l => l is >= 1 and <= 100))
+        {
             for (int i = 0; i < r.Species.Length; i++)
+            {
                 yield return new StaticEncounter
                 {
-                    Kind = StaticKind.Roaming, ScriptFile = -1, CodeSlot = i, Location = $"{Region(p.Game.Family, i)} (errant)",
-                    OriginalSpecies = r.Species[i], Species = r.Species[i], OriginalLevel = r.Levels[i], Level = r.Levels[i],
+                    Kind = StaticKind.Roaming,
+                    ScriptFile = -1,
+                    CodeSlot = i,
+                    Location = $"{Region(p.Game.Family, i)} (errant)",
+                    OriginalSpecies = r.Species[i],
+                    Species = r.Species[i],
+                    OriginalLevel = r.Levels[i],
+                    Level = r.Levels[i],
                 };
-        if (FindEgg(p, out var d) is >= 0 and var at && d[at] > 0)
+            }
+        }
+
+        if (FindEgg(p, out byte[]? d) is >= 0 and var at && d[at] > 0)
+        {
             yield return new StaticEncounter
             {
-                Kind = StaticKind.Egg, ScriptFile = -1, CodeSlot = EggSlot, Location = "Œuf Mystère", MaxSpecies = 255,
-                OriginalSpecies = d[at], Species = d[at],
+                Kind = StaticKind.Egg,
+                ScriptFile = -1,
+                CodeSlot = EggSlot,
+                Location = "Œuf Mystère",
+                MaxSpecies = 255,
+                OriginalSpecies = d[at],
+                Species = d[at],
             };
+        }
     }
 
     private const int EggSlot = 100;
@@ -142,9 +181,13 @@ internal static class CodeStatics
     /// </summary>
     public static void LinkScripts(StaticEncounter e, IEnumerable<(int File, ScriptFile Script)> scripts, IReadOnlySet<int> ownFiles, GameFamily family)
     {
-        foreach (var (file, script) in scripts)
+        foreach ((int file, ScriptFile script) in scripts)
+        {
             if (!ownFiles.Contains(file))
+            {
                 StaticEncounterData.LinkCries(e, file, script, family);
+            }
+        }
     }
 
     // ------------------------------------------------------------------ Writing
@@ -152,48 +195,68 @@ internal static class CodeStatics
     /// <summary>Checks the values before any write; clear message if they are impossible.</summary>
     public static void Check(RomProject p, IReadOnlyCollection<StaticEncounter> changed)
     {
-        foreach (var e in changed.Where(e => e.Species > e.MaxSpecies))
+        foreach (StaticEncounter e in changed.Where(e => e.Species > e.MaxSpecies))
+        {
             throw new InvalidOperationException($"{e.Location} : seuls les Pokémon n° 1 à {e.MaxSpecies} sont possibles ici.");
+        }
+
         if (changed.Any(e => e.Kind == StaticKind.Roaming) && ReadRoamers(p) is { } r)
         {
-            var species = r.Species.ToArray();
-            foreach (var e in changed.Where(e => e.Kind == StaticKind.Roaming))
+            int[] species = r.Species.ToArray();
+            foreach (StaticEncounter e in changed.Where(e => e.Kind == StaticKind.Roaming))
+            {
                 species[e.CodeSlot] = e.Species;
+            }
+
             if (species.Distinct().Count() != species.Length)
+            {
                 throw new InvalidOperationException("Pokémon errants : deux errants ne peuvent pas être de la même espèce (le jeu les reconnaît à leur espèce).");
+            }
         }
     }
 
     public static void Save(RomProject p, IReadOnlyCollection<StaticEncounter> changed)
     {
         Check(p, changed);
-        if (changed.FirstOrDefault(e => e.CodeSlot == EggSlot) is { } egg && FindEgg(p, out var d) is >= 0 and var at && d[at] != egg.Species)
+        if (changed.FirstOrDefault(e => e.CodeSlot == EggSlot) is { } egg && FindEgg(p, out byte[]? d) is >= 0 and var at && d[at] != egg.Species)
         {
             d = d.ToArray();
             d[at] = (byte)egg.Species;
             p.Rom.SetOverlay(EggOverlay, d);
         }
+
         var roamers = changed.Where(e => e.Kind == StaticKind.Roaming).ToList();
         if (roamers.Count == 0 || ReadRoamers(p) is not { } r)
+        {
             return;
-        var species = r.Species.ToArray();
-        var levels = r.Levels.ToArray();
-        foreach (var e in roamers)
+        }
+
+        int[] species = r.Species.ToArray();
+        int[] levels = r.Levels.ToArray();
+        foreach (StaticEncounter e in roamers)
         {
             species[e.CodeSlot] = e.Species;
-            if (r.SharedLevel && e.Level != e.OriginalLevel)
+            if (r.HasSharedLevel && e.Level != e.OriginalLevel)
+            {
                 Array.Fill(levels, e.Level);
-            else if (!r.SharedLevel)
+            }
+            else if (!r.HasSharedLevel)
+            {
                 levels[e.CodeSlot] = e.Level;
+            }
         }
+
         if (species.SequenceEqual(r.Species) && levels.SequenceEqual(r.Levels))
+        {
             return;
+        }
+
         switch (p.Game.Family)
         {
             case GameFamily.DiamondPearl:
             {
                 p.Rom.DecompressArm9();
-                var a = p.Rom.Arm9;
+                byte[] a = p.Rom.Arm9;
                 int f = Only(a, DpOriginal, DpPatched);
                 Thumb.W16(a, f + 20, 0x4F32);  // ldr r7, [Darkrai constant]
                 Thumb.W16(a, f + 22, 0);
@@ -206,10 +269,14 @@ internal static class CodeStatics
             case GameFamily.HeartGoldSoulSilver:
             {
                 p.Rom.DecompressArm9();
-                var a = p.Rom.Arm9;
-                int f = Only(a, HgChoice, HgChoicePatched), g = Only(a, HgIndex, HgIndexPatched);
+                byte[] a = p.Rom.Arm9;
+                int f = Only(a, HgChoice, HgChoicePatched);
+                int g = Only(a, HgIndex, HgIndexPatched);
                 if ((g & 3) != 0 || g + HgTable - (f + 10 & ~3) is < 0 or > 1020)
+                {
                     throw new InvalidOperationException("Pokémon errants : code inattendu, aucune modification faite.");
+                }
+
                 a.AsSpan(f + 4, HgChoiceSize - 4).Clear();
                 int[] choice =
                 [
@@ -219,23 +286,31 @@ internal static class CodeStatics
                     0xE014,                                          // b continue
                 ];
                 for (int i = 0; i < choice.Length; i++)
+                {
                     Thumb.W16(a, f + 4 + i * 2, choice[i]);
+                }
+
                 a.AsSpan(g, HgIndexSize).Clear();
                 // Looks up species r0 in the table; returns its no., or 4 if it is not there (like the original).
                 int[] index = [0xA104, 0x2200, 0x5A8B, 0x4283, 0xD002, 0x3202, 0x2A08, 0xD1F9, 0x0850, 0x4770];
                 for (int i = 0; i < index.Length; i++)
+                {
                     Thumb.W16(a, g + i * 2, index[i]);
+                }
+
                 for (int i = 0; i < 4; i++)
                 {
                     Thumb.W16(a, g + HgTable + i * 2, species[i]);
                     Thumb.W16(a, g + HgTable + 8 + i * 2, levels[i]);
                 }
+
                 break;
             }
             case GameFamily.BlackWhite:
             {
-                var o = p.Rom.GetOverlay(RoamerOverlayBw).ToArray();
-                int f = Only(o, BwChoice), g = Only(o, BwIndex, BwIndexPatched);
+                byte[] o = p.Rom.GetOverlay(RoamerOverlayBw).ToArray();
+                int f = Only(o, BwChoice);
+                int g = Only(o, BwIndex, BwIndexPatched);
                 BinaryPrimitives.WriteInt32LittleEndian(o.AsSpan(f + 0x104), species[0]);
                 BinaryPrimitives.WriteInt32LittleEndian(o.AsSpan(f + 0x108), species[1]);
                 o[f + 6] = (byte)levels[0];

@@ -12,8 +12,8 @@ public class StartersRegressionTests
 {
     private static string? Rom(string name)
     {
-        var dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
-        var path = dir is null ? null : Path.Combine(dir, name + ".nds");
+        string? dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
+        string? path = dir is null ? null : Path.Combine(dir, name + ".nds");
         return TestRoms.Accept(path);
     }
 
@@ -23,7 +23,10 @@ public class StartersRegressionTests
     public void RandomThreeStageStarters_DoNotCrash(string rom)
     {
         if (Rom(rom) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
         new Randomizer().Run(p, new RandomizerSettings
         {
@@ -31,7 +34,7 @@ public class StartersRegressionTests
             Types = TypesMode.Random,
             BaseStats = BaseStatsMode.Shuffle,
             Evolutions = EvolutionsMode.RandomSimilarStrength,
-            FixImpossibleEvolutions = true,
+            ShouldFixImpossibleEvolutions = true,
             Movesets = MovesetsMode.PreferSameType,
             Starters = StartersMode.RandomThreeStage,
         });

@@ -1,6 +1,5 @@
 using PokeDsStudio.Core;
 using PokeDsStudio.Core.Tweaks;
-using PokeDsStudio.Nds.Rom;
 
 namespace PokeDsStudio.Tests;
 
@@ -9,8 +8,8 @@ public class ExperienceRateTests
 {
     private static string? Rom(string name)
     {
-        var dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
-        var path = dir is null ? null : Path.Combine(dir, name + ".nds");
+        string? dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
+        string? path = dir is null ? null : Path.Combine(dir, name + ".nds");
         return TestRoms.Accept(path);
     }
 
@@ -32,7 +31,10 @@ public class ExperienceRateTests
     public void Original_IsRecognizedAsX1(string rom)
     {
         if (Rom(rom) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
         Assert.True(ExperienceRate.IsSupported(p));
         // The formulas exactly reproduce the game's tables.
@@ -44,10 +46,13 @@ public class ExperienceRateTests
     public void SetPercent_RoundTrips(string rom)
     {
         if (Rom(rom) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
-        var file = ExperienceRate.FindPath(p)!;
-        var original = (byte[])p.Rom.GetFile(file).Clone();
+        string file = ExperienceRate.FindPath(p)!;
+        byte[] original = (byte[])p.Rom.GetFile(file).Clone();
 
         Assert.False(ExperienceRate.SetPercent(p, 100));
         Assert.True(ExperienceRate.SetPercent(p, 200));
@@ -63,13 +68,17 @@ public class ExperienceRateTests
     [Fact]
     public void Tables_StayStrictlyIncreasing()
     {
-        foreach (var rate in Enum.GetValues<ExperienceRate.GrowthRate>())
+        foreach (ExperienceRate.GrowthRate rate in Enum.GetValues<ExperienceRate.GrowthRate>())
+        {
             foreach (int percent in ExperienceRate.SupportedPercents)
             {
-                var t = ExperienceRate.Table(rate, percent);
+                uint[] t = ExperienceRate.Table(rate, percent);
                 Assert.Equal(0u, t[1]);
                 for (int l = 2; l <= 100; l++)
+                {
                     Assert.True(t[l] > t[l - 1], $"{rate} {percent} % niveau {l}");
+                }
             }
+        }
     }
 }

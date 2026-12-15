@@ -14,12 +14,15 @@ using PokeDsStudio.Nds.Archives;
 namespace PokeDsStudio.Core.Projects;
 
 /// <summary>A modified item (a Pokémon, a trainer, a zone…) and the readable list of its changes.</summary>
+/// <param name="Title">Name of the modified item.</param>
+/// <param name="Changes">One line per change, ready to be displayed.</param>
 /// <param name="Species">Species to illustrate (sprite), 0 if none.</param>
 public sealed record DiffEntry(string Title, IReadOnlyList<string> Changes, int Species = 0);
 
 /// <summary>A comparison category (Pokémon, Trainers, Text…).</summary>
 public sealed record DiffGroup(string Name, IReadOnlyList<DiffEntry> Entries)
 {
+    /// <summary>Total number of individual changes in all entries of the category.</summary>
     public int ChangeCount => Entries.Sum(e => e.Changes.Count);
 }
 
@@ -33,6 +36,7 @@ public static class RomDiff
     /// <summary>Beyond this, an item's changes are summarized ("… and 12 more").</summary>
     public const int MaxChangesPerEntry = 40;
 
+    /// <summary>Compares the two projects and returns the changes grouped by data category.</summary>
     public static List<DiffGroup> Compare(RomProject original, RomProject current)
     {
         current.Flush();
@@ -46,7 +50,9 @@ public static class RomDiff
             {
                 var entries = build().Where(e => e.Changes.Count > 0).Select(Trim).ToList();
                 if (entries.Count > 0)
+                {
                     groups.Add(new DiffGroup(name, entries));
+                }
             }
             catch (Exception ex)
             {
@@ -55,20 +61,41 @@ public static class RomDiff
         }
 
         if (current.Has(GameFile.PokemonPersonal))
+        {
             Add("Pokémon", () => Personal(original, current, n));
+        }
+
         if (current.Has(GameFile.Learnsets))
+        {
             Add("Attaques apprises", () => Learnsets(original, current, n));
+        }
+
         if (current.Has(GameFile.Evolutions))
+        {
             Add("Évolutions", () => Evolutions(original, current, n));
+        }
+
         if (current.Has(GameFile.Moves))
+        {
             Add("Capacités", () => Moves(original, current, n));
+        }
+
         Add("CT / CS", () => Machines(original, current, n));
         if (current.Has(GameFile.Items))
+        {
             Add("Objets", () => Items(original, current, n));
+        }
+
         if (current.Has(GameFile.TrainerData))
+        {
             Add("Dresseurs", () => Trainers(original, current, n));
+        }
+
         if (current.Has(GameFile.WildEncounters))
+        {
             Add("Rencontres sauvages", () => Encounters(original, current, n));
+        }
+
         Add("Starters", () => StarterDiff(original, current, n));
         Add("Pokémon fixes", () => Statics(original, current, n));
         Add("Échanges", () => Trades(original, current, n));
@@ -76,9 +103,15 @@ public static class RomDiff
         Add("Boutiques", () => Shops(original, current, n));
         Add("Ramassage", () => Pickup(original, current, n));
         if (current.Has(GameFile.HiddenGrottoes))
+        {
             Add("Trouées Cachées", () => Grottoes(original, current, n));
+        }
+
         if (current.Has(GameFile.FacilityPokemon))
+        {
             Add("Installations de combat", () => Facilities(original, current, n));
+        }
+
         Add("Tuteurs", () => Tutors(original, current, n));
         Add("Pokédex", () => PokedexDiff(original, current, n));
         Add("Table des types", () => TypeChartDiff(original, current, n));
@@ -91,9 +124,15 @@ public static class RomDiff
         Add("Lieux spéciaux", () => Places.SpecialPlaces.Diff(original, current));
         Add("Sprites", () => SpriteDiff.Compare(original, current, n.Species));
         if (current.Has(GameFile.TextSystem))
+        {
             Add("Textes", () => Texts(original, current));
+        }
+
         if (errors.Count > 0)
+        {
             groups.Add(new DiffGroup("⚠ Comparaisons impossibles", [new DiffEntry("Erreurs", errors)]));
+        }
+
         return groups;
     }
 
@@ -103,18 +142,25 @@ public static class RomDiff
         var sb = new System.Text.StringBuilder();
         sb.AppendLine($"# {title}").AppendLine();
         if (groups.Count == 0)
+        {
             sb.AppendLine("Aucune différence avec la ROM d'origine.");
-        foreach (var g in groups)
+        }
+
+        foreach (DiffGroup g in groups)
         {
             sb.AppendLine($"## {g.Name} ({g.Entries.Count})").AppendLine();
-            foreach (var e in g.Entries)
+            foreach (DiffEntry e in g.Entries)
             {
                 sb.AppendLine($"### {e.Title}");
-                foreach (var c in e.Changes)
+                foreach (string c in e.Changes)
+                {
                     sb.AppendLine($"- {c}");
+                }
+
                 sb.AppendLine();
             }
         }
+
         return sb.ToString();
     }
 
@@ -154,7 +200,10 @@ public static class RomDiff
     private static void Field<T>(List<string> changes, string label, T before, T after, Func<T, string>? format = null)
     {
         if (EqualityComparer<T>.Default.Equals(before, after))
+        {
             return;
+        }
+
         format ??= v => v?.ToString() ?? "";
         changes.Add($"{label} : {format(before)} → {format(after)}");
     }
@@ -164,9 +213,14 @@ public static class RomDiff
     {
         var removed = before.ToList();
         var added = new List<string>();
-        foreach (var a in after)
+        foreach (string a in after)
+        {
             if (!removed.Remove(a))
+            {
                 added.Add(a);
+            }
+        }
+
         string p = prefix is null ? "" : prefix + " ";
         changes.AddRange(removed.Select(r => $"{p}− {r}"));
         changes.AddRange(added.Select(a => $"{p}+ {a}"));
@@ -174,21 +228,29 @@ public static class RomDiff
 
     // ------------------------------------------------------------------ Pokémon
 
-    private static readonly string[] StatNames = ["PV", "Attaque", "Défense", "Vitesse", "Atq. Spé.", "Déf. Spé."];
+    private static readonly string[] s_statNames = ["PV", "Attaque", "Défense", "Vitesse", "Atq. Spé.", "Déf. Spé."];
 
     private static IEnumerable<DiffEntry> Personal(RomProject o, RomProject c, Names n)
     {
-        var before = o.LoadPersonal();
-        var after = c.LoadPersonal();
+        List<PokemonPersonal> before = o.LoadPersonal();
+        List<PokemonPersonal> after = c.LoadPersonal();
         IReadOnlyList<ushort>? machines = null;
-        try { machines = c.LoadMachines()?.Moves; } catch (Exception) { }
+        try
+        {
+            machines = c.LoadMachines()?.Moves;
+        }
+        catch (Exception) { }
+
         int species = GameFiles.SpeciesCount(c.Game);
         for (int i = 1; i < Math.Min(before.Count, after.Count); i++)
         {
-            var (a, b) = (before[i], after[i]);
+            (PokemonPersonal a, PokemonPersonal b) = (before[i], after[i]);
             var ch = new List<string>();
             for (int s = 0; s < 6; s++)
-                Field(ch, StatNames[s], a.BaseStats[s], b.BaseStats[s]);
+            {
+                Field(ch, s_statNames[s], a.BaseStats[s], b.BaseStats[s]);
+            }
+
             string Types(PokemonPersonal p) => p.Type1 == p.Type2 ? n.Type(p.Type1) : $"{n.Type(p.Type1)}/{n.Type(p.Type2)}";
             Field(ch, "Types", Types(a), Types(b));
             Field(ch, "Talents", string.Join(", ", a.Abilities.Where(x => x != 0).Select(x => n.Ability(x))),
@@ -208,13 +270,19 @@ public static class RomDiff
             Field(ch, "Poids", a.Weight, b.Weight);
             var tm = new List<string>();
             for (int k = 0; k < a.TmCompatibility.Length; k++)
+            {
                 if (a.TmCompatibility[k] != b.TmCompatibility[k])
                 {
                     string label = machines is not null && k < machines.Count ? $"{MachineLabel(c.Game.Generation, k)} {n.Move(machines[k])}" : $"bit {k}";
                     tm.Add((b.TmCompatibility[k] ? "+ " : "− ") + label);
                 }
+            }
+
             if (tm.Count > 0)
+            {
                 ch.Add($"Compatibilité CT/CS/tuteurs ({tm.Count}) : {string.Join(", ", tm.Take(12))}{(tm.Count > 12 ? "…" : "")}");
+            }
+
             string title = i <= species ? $"#{i:D3} {n.Species(i)}" : $"Forme alternative (fiche {i})";
             yield return new DiffEntry(title, ch, i <= species ? i : 0);
         }
@@ -225,10 +293,13 @@ public static class RomDiff
     private static IEnumerable<DiffEntry> Learnsets(RomProject o, RomProject c, Names n)
     {
         var before = o.LoadLearnsets().ToDictionary(l => l.Index);
-        foreach (var l in c.LoadLearnsets())
+        foreach (Learnset l in c.LoadLearnsets())
         {
-            if (!before.TryGetValue(l.Index, out var old))
+            if (!before.TryGetValue(l.Index, out Learnset? old))
+            {
                 continue;
+            }
+
             var ch = new List<string>();
             ListDiff(ch, old.Entries.Select(e => $"N{e.Level} {n.Move(e.Move)}"), l.Entries.Select(e => $"N{e.Level} {n.Move(e.Move)}"));
             yield return new DiffEntry(SpeciesTitle(c, n, l.Index), ch, SpeciesOrZero(c, l.Index));
@@ -240,7 +311,7 @@ public static class RomDiff
         var before = o.LoadEvolutions().ToDictionary(e => e.Index);
         string Describe(Evolution e)
         {
-            var method = EvolutionMethods.FromCode(n.Generation, e.MethodCode);
+            EvolutionMethod method = EvolutionMethods.FromCode(n.Generation, e.MethodCode);
             string param = method.ParameterKind() switch
             {
                 EvolutionParameterKind.Level => $" N{e.Parameter}",
@@ -252,10 +323,14 @@ public static class RomDiff
             };
             return $"→ {n.Species(e.Target)} ({method.Label()}{param})";
         }
-        foreach (var set in c.LoadEvolutions())
+
+        foreach (EvolutionSet set in c.LoadEvolutions())
         {
-            if (!before.TryGetValue(set.Index, out var old))
+            if (!before.TryGetValue(set.Index, out EvolutionSet? old))
+            {
                 continue;
+            }
+
             var ch = new List<string>();
             ListDiff(ch, old.Evolutions.Select(Describe), set.Evolutions.Select(Describe));
             yield return new DiffEntry(SpeciesTitle(c, n, set.Index), ch, SpeciesOrZero(c, set.Index));
@@ -271,20 +346,33 @@ public static class RomDiff
 
     private static IEnumerable<DiffEntry> Moves(RomProject o, RomProject c, Names n)
     {
-        var before = o.LoadMoves();
-        var after = c.LoadMoves();
-        var oldNames = o.MoveNames;
-        MoveTexts? oldTexts = null, newTexts = null;
-        try { oldTexts = MoveTexts.Load(o); newTexts = MoveTexts.Load(c); } catch (Exception) { }
-        var oldTypes = o.TypeNames;
+        List<MoveData> before = o.LoadMoves();
+        List<MoveData> after = c.LoadMoves();
+        IReadOnlyList<string> oldNames = o.MoveNames;
+        MoveTexts? oldTexts = null;
+        MoveTexts? newTexts = null;
+        try
+        {
+            oldTexts = MoveTexts.Load(o);
+            newTexts = MoveTexts.Load(c);
+        }
+        catch (Exception) { }
+
+        IReadOnlyList<string> oldTypes = o.TypeNames;
         for (int i = 1; i < Math.Min(before.Count, after.Count); i++)
         {
-            var (a, b) = (before[i], after[i]);
+            (MoveData a, MoveData b) = (before[i], after[i]);
             var ch = new List<string>();
             if (i < oldNames.Count)
+            {
                 Field(ch, "Nom", oldNames[i], n.Move(i));
+            }
+
             if (oldTexts is not null && newTexts is not null)
+            {
                 Field(ch, "Description", oldTexts.Description(i), newTexts.Description(i), v => $"« {v.Replace(@"\n", " ")} »");
+            }
+
             Field(ch, "Type", a.Type, b.Type, t => n.Type(t));
             Field(ch, "Catégorie", a.Category, b.Category, v => v switch
             {
@@ -314,23 +402,29 @@ public static class RomDiff
 
     private static IEnumerable<DiffEntry> Machines(RomProject o, RomProject c, Names n)
     {
-        var a = o.LoadMachines();
-        var b = c.LoadMachines();
+        MachineTable? a = o.LoadMachines();
+        MachineTable? b = c.LoadMachines();
         if (a is null || b is null)
+        {
             yield break;
+        }
+
         var ch = new List<string>();
         for (int i = 0; i < Math.Min(a.Count, b.Count); i++)
+        {
             Field(ch, MachineLabel(c.Game.Generation, i), a.Moves[i], b.Moves[i], m => n.Move(m));
+        }
+
         yield return new DiffEntry("Capacités enseignées", ch);
     }
 
     private static IEnumerable<DiffEntry> Items(RomProject o, RomProject c, Names n)
     {
-        var before = o.LoadItemData();
-        var after = c.LoadItemData();
+        List<ItemData> before = o.LoadItemData();
+        List<ItemData> after = c.LoadItemData();
         for (int i = 0; i < Math.Min(before.Count, after.Count); i++)
         {
-            var (a, b) = (before[i], after[i]);
+            (ItemData a, ItemData b) = (before[i], after[i]);
             var ch = new List<string>();
             Field(ch, "Prix", a.Price, b.Price);
             Field(ch, "Effet tenu", a.HoldEffect, b.HoldEffect);
@@ -340,7 +434,7 @@ public static class RomDiff
             Field(ch, "Puissance de Dégommage", a.FlingPower, b.FlingPower);
             Field(ch, "Puissance de Don Naturel", a.NaturalGiftPower, b.NaturalGiftPower);
             Field(ch, "Type de Don Naturel", a.NaturalGiftType, b.NaturalGiftType, t => n.Type(t));
-            Field(ch, "Jetable", !a.PreventToss, !b.PreventToss, v => v ? "oui" : "non");
+            Field(ch, "Jetable", !a.IsTossPrevented, !b.IsTossPrevented, v => v ? "oui" : "non");
             Field(ch, "Enregistrable", a.CanRegister, b.CanRegister, v => v ? "oui" : "non");
             Field(ch, "Poche", a.Pocket, b.Pocket);
             Field(ch, "Poche en combat", a.BattlePocket, b.BattlePocket);
@@ -355,16 +449,19 @@ public static class RomDiff
     private static IEnumerable<DiffEntry> Trainers(RomProject o, RomProject c, Names n)
     {
         var before = o.LoadTrainers().ToDictionary(t => t.Index);
-        var names = c.TrainerNames().Lines;
-        var oldNames = o.TrainerNames().Lines;
-        var classes = c.TrainerClassNames();
+        List<string> names = c.TrainerNames().Lines;
+        List<string> oldNames = o.TrainerNames().Lines;
+        IReadOnlyList<string> classes = c.TrainerClassNames();
         string Mon(TrainerPokemon m) => $"{n.Species(m.Species)} N{m.Level}"
             + (m.HeldItem != 0 ? $" @{n.Item(m.HeldItem)}" : "")
             + (m.Moves.Any(x => x != 0) ? $" [{string.Join(", ", m.Moves.Where(x => x != 0).Select(x => n.Move(x)))}]" : "");
-        foreach (var t in c.LoadTrainers())
+        foreach (Trainer t in c.LoadTrainers())
         {
-            if (!before.TryGetValue(t.Index, out var old))
+            if (!before.TryGetValue(t.Index, out Trainer? old))
+            {
                 continue;
+            }
+
             var ch = new List<string>();
             Field(ch, "Nom", oldNames.ElementAtOrDefault(t.Index) ?? "", names.ElementAtOrDefault(t.Index) ?? "");
             Field(ch, "Classe", old.Class, t.Class, v => classes.ElementAtOrDefault(v) ?? $"#{v}");
@@ -378,6 +475,7 @@ public static class RomDiff
                 string b = k < t.Team.Count ? Mon(t.Team[k]) : "(vide)";
                 Field(ch, $"Pokémon {k + 1}", a, b);
             }
+
             string cls = classes.ElementAtOrDefault(t.Class) ?? "";
             string title = $"#{t.Index} {cls} {names.ElementAtOrDefault(t.Index)}".Trim();
             yield return new DiffEntry(title, ch, t.Team.FirstOrDefault()?.Species ?? 0);
@@ -386,16 +484,20 @@ public static class RomDiff
 
     private static IEnumerable<DiffEntry> Encounters(RomProject o, RomProject c, Names n)
     {
-        var before = o.LoadEncounters(withLocationNames: false).ToDictionary(z => z.Index);
-        foreach (var zone in c.LoadEncounters())
+        var before = o.LoadEncounters(shouldIncludeLocationNames: false).ToDictionary(z => z.Index);
+        foreach (EncounterZone zone in c.LoadEncounters())
         {
-            if (!before.TryGetValue(zone.Index, out var old))
+            if (!before.TryGetValue(zone.Index, out EncounterZone? old))
+            {
                 continue;
+            }
+
             var ch = new List<string>();
             for (int t = 0; t < Math.Min(old.Tables.Count, zone.Tables.Count); t++)
+            {
                 for (int s = 0; s < Math.Min(old.Tables[t].Sections.Count, zone.Tables[t].Sections.Count); s++)
                 {
-                    var (a, b) = (old.Tables[t].Sections[s], zone.Tables[t].Sections[s]);
+                    (EncounterSection a, EncounterSection b) = (old.Tables[t].Sections[s], zone.Tables[t].Sections[s]);
                     string where = (zone.Tables.Count > 1 ? zone.Tables[t].Name + " · " : "") + b.Name;
                     Field(ch, $"{where} · taux", a.Rate, b.Rate);
                     for (int k = 0; k < Math.Min(a.Slots.Count, b.Slots.Count); k++)
@@ -405,6 +507,8 @@ public static class RomDiff
                         Field(ch, $"{where} · emplacement {k + 1}", Slot(a.Slots[k]), Slot(b.Slots[k]));
                     }
                 }
+            }
+
             int first = zone.Tables.SelectMany(t => t.Sections).SelectMany(s => s.Slots).FirstOrDefault(x => x.Species > 0)?.Species ?? 0;
             yield return new DiffEntry($"Zone {zone.Index} — {zone.DisplayName}", ch, first);
         }
@@ -415,21 +519,30 @@ public static class RomDiff
     private static IEnumerable<DiffEntry> StarterDiff(RomProject o, RomProject c, Names n)
     {
         if (Starters.Load(o) is not { } a || Starters.Load(c) is not { } b)
+        {
             yield break;
+        }
+
         var ch = new List<string>();
         for (int i = 0; i < Math.Min(a.Length, b.Length); i++)
+        {
             Field(ch, $"Starter {i + 1}", a[i], b[i], s => n.Species(s));
+        }
+
         yield return new DiffEntry("Pokémon de départ", ch, b.FirstOrDefault());
     }
 
     private static IEnumerable<DiffEntry> Statics(RomProject o, RomProject c, Names n)
     {
-        var before = o.LoadStaticEncounters();
-        var after = c.LoadStaticEncounters();
-        foreach (var a in before)
+        List<StaticEncounter> before = o.LoadStaticEncounters();
+        List<StaticEncounter> after = c.LoadStaticEncounters();
+        foreach (StaticEncounter a in before)
         {
             if (after.FirstOrDefault(a.SamePlaceAs) is not { } b)
+            {
                 continue;
+            }
+
             var ch = new List<string>();
             Field(ch, "Espèce", a.Species, b.Species, s => n.Species(s));
             Field(ch, "Niveau", a.Level, b.Level);
@@ -442,12 +555,15 @@ public static class RomDiff
     private static IEnumerable<DiffEntry> Trades(RomProject o, RomProject c, Names n)
     {
         if (!c.HasTrades())
+        {
             yield break;
-        var before = o.LoadTrades();
-        var after = c.LoadTrades();
+        }
+
+        List<InGameTrade> before = o.LoadTrades();
+        List<InGameTrade> after = c.LoadTrades();
         for (int i = 0; i < Math.Min(before.Count, after.Count); i++)
         {
-            var (a, b) = (before[i], after[i]);
+            (InGameTrade a, InGameTrade b) = (before[i], after[i]);
             var ch = new List<string>();
             Field(ch, "Pokémon reçu", a.GivenSpecies, b.GivenSpecies, s => n.Species(s));
             Field(ch, "Pokémon demandé", a.RequestedSpecies, b.RequestedSpecies, s => n.Species(s));
@@ -461,26 +577,33 @@ public static class RomDiff
 
     private static IEnumerable<DiffEntry> FieldItemDiff(RomProject o, RomProject c, Names n)
     {
-        var before = o.LoadFieldItems(withLocations: false);
-        var after = c.LoadFieldItems();
+        List<FieldItem> before = o.LoadFieldItems(shouldIncludeLocations: false);
+        List<FieldItem> after = c.LoadFieldItems();
         var ch = new List<string>();
         for (int i = 0; i < Math.Min(before.Count, after.Count); i++)
         {
-            var (a, b) = (before[i], after[i]);
+            (FieldItem a, FieldItem b) = (before[i], after[i]);
             if (a.Item == b.Item && a.Quantity == b.Quantity)
+            {
                 continue;
+            }
+
             string Q(FieldItem f) => n.Item(f.Item) + (f.Quantity > 1 ? $" ×{f.Quantity}" : "");
-            ch.Add($"{b.Location}{(b.Hidden ? " (caché)" : "")} : {Q(a)} → {Q(b)}");
+            ch.Add($"{b.Location}{(b.IsHidden ? " (caché)" : "")} : {Q(a)} → {Q(b)}");
         }
+
         yield return new DiffEntry("Objets ramassables", ch);
     }
 
     private static IEnumerable<DiffEntry> Shops(RomProject o, RomProject c, Names n)
     {
-        var a = o.LoadShops();
-        var b = c.LoadShops();
+        ShopSet? a = o.LoadShops();
+        ShopSet? b = c.LoadShops();
         if (a is null || b is null)
+        {
             yield break;
+        }
+
         for (int i = 0; i < Math.Min(a.Shops.Count, b.Shops.Count); i++)
         {
             var ch = new List<string>();
@@ -492,8 +615,11 @@ public static class RomDiff
     private static IEnumerable<DiffEntry> Pickup(RomProject o, RomProject c, Names n)
     {
         if (PickupItems.Load(o) is not { } a)
+        {
             yield break;
-        var b = a.ReadFrom(c);
+        }
+
+        PickupItems b = a.ReadFrom(c);
         var common = new List<string>();
         ListDiff(common, a.Common.Select(n.Item), b.Common.Select(n.Item));
         yield return new DiffEntry("Objets courants", common);
@@ -505,74 +631,123 @@ public static class RomDiff
     private static IEnumerable<DiffEntry> Grottoes(RomProject o, RomProject c, Names n)
     {
         if (HiddenGrottoes.Load(o) is not { } a || HiddenGrottoes.Load(c) is not { } b)
+        {
             yield break;
+        }
+
         for (int g = 0; g < Math.Min(a.Grottoes.Count, b.Grottoes.Count); g++)
         {
             var ch = new List<string>();
             for (int v = 0; v < HiddenGrottoes.Versions; v++)
+            {
                 for (int k = 0; k < HiddenGrottoes.Groups; k++)
                 {
-                    var (x, y) = (a.Grottoes[g].Groups[v, k], b.Grottoes[g].Groups[v, k]);
+                    (HiddenGrottoes.Group x, HiddenGrottoes.Group y) = (a.Grottoes[g].Groups[v, k], b.Grottoes[g].Groups[v, k]);
                     string label = $"{HiddenGrottoes.VersionName(o.Game, v)} · groupe {k + 1}";
                     for (int i = 0; i < HiddenGrottoes.Slots; i++)
+                    {
                         Field(ch, $"{label} · Pokémon {i + 1}", x.Slots[i].Species, y.Slots[i].Species, n.Species);
+                    }
+
                     for (int i = 0; i < HiddenGrottoes.Slots; i++)
                     {
                         Field(ch, $"{label} · niv. min {i + 1}", x.Slots[i].MinLevel, y.Slots[i].MinLevel);
                         Field(ch, $"{label} · niv. max {i + 1}", x.Slots[i].MaxLevel, y.Slots[i].MaxLevel);
                     }
                 }
+            }
+
             yield return new DiffEntry($"Trouée {g + 1}", ch);
         }
     }
 
     private static IEnumerable<DiffEntry> Facilities(RomProject o, RomProject c, Names n)
     {
-        foreach (var (a, b) in BattleFacility.LoadAll(o).Zip(BattleFacility.LoadAll(c)))
-        for (int i = 0; i < Math.Min(a.Pokemon.Count, b.Pokemon.Count); i++)
+        foreach ((BattleFacility a, BattleFacility b) in BattleFacility.LoadAll(o).Zip(BattleFacility.LoadAll(c)))
         {
-            var (x, y) = (a.Pokemon[i], b.Pokemon[i]);
-            if (x.Write().AsSpan().SequenceEqual(y.Write()))
-                continue;
-            var ch = new List<string>();
-            Field(ch, "Espèce", x.Species, y.Species, n.Species);
-            Field(ch, "Forme", x.Form, y.Form);
-            ListDiff(ch, x.Moves.Where(m => m > 0).Select(n.Move), y.Moves.Where(m => m > 0).Select(n.Move), "Capacité");
-            Field(ch, "Objet", x.Item, y.Item, n.Item);
-            Field(ch, "Nature", x.Nature, y.Nature, v => InGameTrade.NatureNames.ElementAtOrDefault(v) ?? $"#{v}");
-            Field(ch, "EV", x.EvFlags, y.EvFlags, BattleFacility.EvText);
-            if (ch.Count == 0)
-                ch.Add("Ordre des capacités modifié");
-            yield return new DiffEntry($"{b.Source.Name} · Jeu #{i} · {n.Species(y.Species)}", ch, y.Species);
+            for (int i = 0; i < Math.Min(a.Pokemon.Count, b.Pokemon.Count); i++)
+            {
+                (BattleFacility.FacilityPokemon x, BattleFacility.FacilityPokemon y) = (a.Pokemon[i], b.Pokemon[i]);
+                if (x.Write().AsSpan().SequenceEqual(y.Write()))
+                {
+                    continue;
+                }
+
+                var ch = new List<string>();
+                Field(ch, "Espèce", x.Species, y.Species, n.Species);
+                Field(ch, "Forme", x.Form, y.Form);
+                ListDiff(ch, x.Moves.Where(m => m > 0).Select(n.Move), y.Moves.Where(m => m > 0).Select(n.Move), "Capacité");
+                Field(ch, "Objet", x.Item, y.Item, n.Item);
+                Field(ch, "Nature", x.Nature, y.Nature, v => InGameTrade.NatureNames.ElementAtOrDefault(v) ?? $"#{v}");
+                Field(ch, "EV", x.EvFlags, y.EvFlags, BattleFacility.EvText);
+                if (ch.Count == 0)
+                {
+                    ch.Add("Ordre des capacités modifié");
+                }
+
+                yield return new DiffEntry($"{b.Source.Name} · Jeu #{i} · {n.Species(y.Species)}", ch, y.Species);
+            }
         }
     }
 
     private static IEnumerable<DiffEntry> Tutors(RomProject o, RomProject c, Names n)
     {
-        var a = o.LoadTutors();
-        var b = c.LoadTutors();
+        TutorTable? a = o.LoadTutors();
+        TutorTable? b = c.LoadTutors();
         if (a is null || b is null)
+        {
             yield break;
+        }
+
         var ch = new List<string>();
         for (int i = 0; i < Math.Min(a.Count, b.Count); i++)
         {
             Field(ch, $"Capacité {i + 1}", a.Moves[i].Move, b.Moves[i].Move, m => n.Move(m));
             Field(ch, $"Capacité {i + 1} · prix", a.Moves[i].Cost, b.Moves[i].Cost);
         }
+
         int compat = 0;
         for (int i = 0; i < Math.Min(a.Compatibility.Length, b.Compatibility.Length); i++)
+        {
             compat += a.Compatibility[i].Zip(b.Compatibility[i]).Count(x => x.First != x.Second);
+        }
+
         if (compat > 0)
+        {
             ch.Add($"Compatibilités modifiées : {compat}");
+        }
+
         yield return new DiffEntry("Donneurs de capacités", ch);
     }
 
     private static IEnumerable<DiffEntry> Tweaks(RomProject o, RomProject c)
     {
         var ch = new List<string>();
-        int? Shiny(RomProject p) { try { return ShinyRate.GetOdds(p); } catch (Exception) { return null; } }
+        int? Shiny(RomProject p)
+        {
+            try
+            {
+                return ShinyRate.GetOdds(p);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
         Field(ch, "Pokémon chromatiques", Shiny(o), Shiny(c), v => v is { } x ? ShinyRate.Describe(x) : "inconnu");
-        int? Xp(RomProject p) { try { return ExperienceRate.GetPercent(p); } catch (Exception) { return null; } }
+        int? Xp(RomProject p)
+        {
+            try
+            {
+                return ExperienceRate.GetPercent(p);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
         Field(ch, "Vitesse d'expérience", Xp(o), Xp(c), v => v is { } x ? ExperienceRate.Describe(x) : "modifiée par un autre outil");
         string OnOff(bool v) => v ? "activé" : "désactivé";
         void Bool(string label, Func<RomProject, bool> supported, Func<RomProject, bool> enabled)
@@ -580,40 +755,56 @@ public static class RomDiff
             try
             {
                 if (supported(c))
+                {
                     Field(ch, label, enabled(o), enabled(c), OnOff);
+                }
             }
             catch (Exception) { }
         }
+
         Bool("Texte instantané", InstantText.IsSupported, InstantText.IsEnabled);
         Bool("CT réutilisables", ReusableTms.IsSupported, ReusableTms.IsEnabled);
         Bool("Pokédex National dès le départ", NationalDexAtStart.IsSupported, NationalDexAtStart.IsEnabled);
         Bool("Pokérus dès le premier combat", FrequentPokerus.IsSupported, FrequentPokerus.IsEnabled);
         if (DifficultyMode.IsSupported(c))
+        {
             Field(ch, "Mode de difficulté", DifficultyMode.Get(o), DifficultyMode.Get(c), v => DifficultyMode.Labels[(int)v]);
+        }
+
         try
         {
             static string Caps(RomProject p) => LevelCaps.GetCaps(p) is { } caps
                 ? string.Join(", ", caps.Select((v, i) => $"{i} badge{(i > 1 ? "s" : "")} : niv. {v}"))
                 : "désactivés";
             if (LevelCaps.IsSupported(c))
+            {
                 Field(ch, "Plafonds de niveau", Caps(o), Caps(c));
+            }
         }
         catch (Exception) { }
-        foreach (var extra in ExtraTweaks)
+
+        foreach ((string Name, Func<RomProject, string> Describe) extra in ExtraTweaks)
         {
-            try { Field(ch, extra.Name, extra.Describe(o), extra.Describe(c)); }
+            try
+            {
+                Field(ch, extra.Name, extra.Describe(o), extra.Describe(c));
+            }
             catch (Exception) { }
         }
+
         yield return new DiffEntry("Code du jeu", ch);
     }
 
     private static IEnumerable<DiffEntry> PokedexDiff(RomProject o, RomProject c, Names n)
     {
         if (Pokedex.Load(o) is not { } a || Pokedex.Load(c) is not { } b)
+        {
             yield break;
+        }
+
         for (int i = 1; i <= Math.Min(a.SpeciesCount, b.SpeciesCount) && i < Math.Min(a.Entries.Count, b.Entries.Count); i++)
         {
-            var (x, y) = (a.Entries[i], b.Entries[i]);
+            (PokedexEntry x, PokedexEntry y) = (a.Entries[i], b.Entries[i]);
             var ch = new List<string>();
             Field(ch, "Taille", x.HeightText, y.HeightText);
             Field(ch, "Poids", x.WeightText, y.WeightText);
@@ -626,12 +817,20 @@ public static class RomDiff
     private static IEnumerable<DiffEntry> TypeChartDiff(RomProject o, RomProject c, Names n)
     {
         if (Battle.TypeChart.Load(o) is not { } a || Battle.TypeChart.Load(c) is not { } b)
+        {
             yield break;
+        }
+
         static string M(Battle.Effectiveness e) => $"×{Battle.TypeChart.Multiplier(e):0.#}";
         var ch = new List<string>();
         foreach (int atk in b.Types)
+        {
             foreach (int def in b.Types)
+            {
                 Field(ch, $"{n.Type(atk)} contre {n.Type(def)}", a.Get(atk, def), b.Get(atk, def), M);
+            }
+        }
+
         yield return new DiffEntry("Efficacités", ch);
     }
 
@@ -642,23 +841,34 @@ public static class RomDiff
 
     private static IEnumerable<DiffEntry> Texts(RomProject o, RomProject c)
     {
-        foreach (var file in new[] { GameFile.TextSystem, GameFile.TextStory })
+        foreach (GameFile file in new[] { GameFile.TextSystem, GameFile.TextStory })
         {
             if (!c.Has(file))
+            {
                 continue;
-            Narc a = o.GetNarc(file), b = c.GetNarc(file);
+            }
+
+            Narc a = o.GetNarc(file);
+            Narc b = c.GetNarc(file);
             for (int bank = 0; bank < Math.Min(a.Count, b.Count); bank++)
             {
                 if (a[bank].AsSpan().SequenceEqual(b[bank]))
+                {
                     continue;
+                }
+
                 var ch = new List<string>();
-                var (ta, tb) = (o.GetText(bank, file), c.GetText(bank, file));
+                (Text.TextBank ta, Text.TextBank tb) = (o.GetText(bank, file), c.GetText(bank, file));
                 for (int i = 0; i < Math.Max(ta.Count, tb.Count); i++)
                 {
-                    string x = i < ta.Count ? ta.Lines[i] : "", y = i < tb.Count ? tb.Lines[i] : "";
+                    string x = i < ta.Count ? ta.Lines[i] : "";
+                    string y = i < tb.Count ? tb.Lines[i] : "";
                     if (x != y)
+                    {
                         ch.Add($"Ligne {i} : « {Short(x)} » → « {Short(y)} »");
+                    }
                 }
+
                 string where = file == GameFile.TextStory ? "Dialogues" : "Textes";
                 yield return new DiffEntry($"{where}, banque {bank}", ch);
             }

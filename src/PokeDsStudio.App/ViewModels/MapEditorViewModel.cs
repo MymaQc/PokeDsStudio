@@ -2,8 +2,8 @@ using System.Collections.ObjectModel;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
 using Avalonia.Media.Imaging;
+using Avalonia.Media.Immutable;
 using Avalonia.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PokeDsStudio.Core;
@@ -21,14 +21,16 @@ public partial class MapEditorViewModel : ObservableObject
 {
     /// <summary>Maximum size of the map image, in pixels (width or height).</summary>
     private const int MaxImageSize = 4096;
+
     /// <summary>Target size (in pixels) for the initial display of a map.</summary>
     private const int FitSize = 480;
 
     private readonly RomProject _project;
     private readonly List<MapEntryViewModel> _all;
     private List<EncounterZone>? _zones;
-    private Dictionary<int, FieldItem>? _visibleItems, _hiddenItems;
-    private bool _fitting;
+    private Dictionary<int, FieldItem>? _visibleItems;
+    private Dictionary<int, FieldItem>? _hiddenItems;
+    private bool _isFitting;
 
     [ObservableProperty] private string _filter = "";
     [ObservableProperty] private MapEntryViewModel? _selected;
@@ -39,6 +41,7 @@ public partial class MapEditorViewModel : ObservableObject
 
     public MapWorld World { get; }
     public ObservableCollection<MapEntryViewModel> Maps { get; }
+
     /// <summary>Events of the selected map (markers of the view and list).</summary>
     public ObservableCollection<MapMarkerViewModel> Markers { get; } = [];
     public IReadOnlyList<LegendEntry> TerrainLegend { get; }
@@ -49,6 +52,7 @@ public partial class MapEditorViewModel : ObservableObject
     public Action<int>? OpenEncounters { get; set; }
 
     public MapLayout? Layout { get; private set; }
+
     /// <summary>Size of a tile on screen (zoom limited for large zones).</summary>
     public int TileSize => Layout is null ? Zoom : Math.Max(2, Math.Min(Zoom, MaxImageSize / Math.Max(Layout.TilesWide, Layout.TilesHigh)));
     public double CanvasWidth => (Layout?.TilesWide ?? 0) * TileSize;
@@ -102,10 +106,11 @@ public partial class MapEditorViewModel : ObservableObject
         // Zoom adapted to the size of the zone (without redrawing twice).
         if (Layout is { } l)
         {
-            _fitting = true;
+            _isFitting = true;
             Zoom = Math.Clamp(FitSize / Math.Max(l.TilesWide, l.TilesHigh), 3, 16);
-            _fitting = false;
+            _isFitting = false;
         }
+
         if (value is not null && World.GetEvents(value.Header.EventFile) is { } events)
             foreach (var e in events.Events)
                 Markers.Add(new MapMarkerViewModel(this, e));
@@ -136,7 +141,7 @@ public partial class MapEditorViewModel : ObservableObject
 
     partial void OnZoomChanged(int value)
     {
-        if (_fitting)
+        if (_isFitting)
             return;
         RenderTerrain();
         foreach (var m in Markers)
@@ -150,15 +155,24 @@ public partial class MapEditorViewModel : ObservableObject
         get
         {
             if (Selected?.Header is not { } h)
+            {
                 return "";
+            }
+
             var parts = new List<string> { $"En-tête n°{h.Index}" };
             if (h.InternalName is { Length: > 0 } n)
+            {
                 parts.Add(n);
+            }
+
             parts.Add($"matrice n°{h.Matrix}");
             parts.Add($"événements n°{h.EventFile}");
             parts.Add($"scripts n°{h.ScriptFile}");
             if (Layout is { } l)
+            {
                 parts.Add($"{l.BlocksWide}×{l.BlocksHigh} bloc(s) de 32×32 cases");
+            }
+
             return string.Join(" · ", parts);
         }
     }
@@ -185,24 +199,34 @@ public partial class MapEditorViewModel : ObservableObject
         get
         {
             if (Selected?.Header is not { } h)
+            {
                 return "";
+            }
+
             if (h.WildEncounters < 0)
+            {
                 return "Aucune rencontre sauvage sur cette carte.";
+            }
+
             try
             {
-                _zones ??= _project.LoadEncounters(withLocationNames: false);
+                _zones ??= _project.LoadEncounters(shouldIncludeLocationNames: false);
             }
             catch (Exception)
             {
                 _zones = [];
             }
-            var zone = _zones.FirstOrDefault(z => z.Index == h.WildEncounters);
+
+            EncounterZone? zone = _zones.FirstOrDefault(z => z.Index == h.WildEncounters);
             if (zone is null || !zone.HasEncounters)
+            {
                 return $"Fichier de rencontres n°{h.WildEncounters} (vide).";
-            var names = _project.PokemonNames;
+            }
+
+            IReadOnlyList<string> names = _project.PokemonNames;
             var species = zone.AllSlots.Select(s => s.Species).Where(s => s > 0 && s < names.Count).Distinct()
                 .Select(s => names[s]).ToList();
-            var shown = string.Join(", ", species.Take(8)) + (species.Count > 8 ? $"… (+{species.Count - 8})" : "");
+            string shown = string.Join(", ", species.Take(8)) + (species.Count > 8 ? $"… (+{species.Count - 8})" : "");
             return $"Fichier de rencontres n°{h.WildEncounters} : {shown}";
         }
     }
@@ -212,7 +236,9 @@ public partial class MapEditorViewModel : ObservableObject
     public void ShowEncounters()
     {
         if (Selected?.Header is { WildEncounters: >= 0 } h)
+        {
             OpenEncounters?.Invoke(h.WildEncounters);
+        }
     }
 
     // ------------------------------------------------------------------ Found items
@@ -227,20 +253,28 @@ public partial class MapEditorViewModel : ObservableObject
             try
             {
                 if (FieldItemData.IsSupported(_project))
-                    foreach (var it in _project.LoadFieldItems(withLocations: false))
-                        (it.Hidden ? _hiddenItems : _visibleItems)[it.Index] = it;
+                {
+                    foreach (FieldItem it in _project.LoadFieldItems(shouldIncludeLocations: false))
+                    {
+                        (it.IsHidden ? _hiddenItems : _visibleItems)[it.Index] = it;
+                    }
+                }
             }
             catch (Exception) { /* item names are optional*/ }
         }
-        var item = script switch
+
+        FieldItem? item = script switch
         {
             >= 7000 and < 8000 => _visibleItems.GetValueOrDefault(script - 7000),
             >= 8000 and < 9000 => _hiddenItems!.GetValueOrDefault(script - 8000),
             _ => null,
         };
         if (item is null)
+        {
             return null;
-        var name = item.Item < _project.ItemNames.Count ? _project.ItemNames[item.Item] : $"objet n°{item.Item}";
+        }
+
+        string name = item.Item < _project.ItemNames.Count ? _project.ItemNames[item.Item] : $"objet n°{item.Item}";
         return item.Quantity > 1 ? $"{name} ×{item.Quantity}" : name;
     }
 
@@ -252,12 +286,19 @@ public partial class MapEditorViewModel : ObservableObject
     /// <summary>Opens the destination map of a warp and selects the arrival warp.</summary>
     public void GoToDestination(MapMarkerViewModel warp)
     {
-        int target = warp.Event.DestinationHeader, arrival = warp.Event.DestinationWarp;
-        var entry = _all.FirstOrDefault(m => m.Header.Index == target);
+        int target = warp.Event.DestinationHeader;
+        int arrival = warp.Event.DestinationWarp;
+        MapEntryViewModel? entry = _all.FirstOrDefault(m => m.Header.Index == target);
         if (entry is null)
+        {
             return;
+        }
+
         if (!Maps.Contains(entry))
+        {
             Filter = "";
+        }
+
         Selected = entry;
         SelectedMarker = Markers.Where(m => m.Event.Kind == MapEventKind.Warp).ElementAtOrDefault(arrival);
     }
@@ -291,10 +332,13 @@ public partial class MapEditorViewModel : ObservableObject
             HoverInfo = "";
             return;
         }
-        int bx = tx / MapLayout.BlockSize, by = ty / MapLayout.BlockSize;
+
+        int bx = tx / MapLayout.BlockSize;
+        int by = ty / MapLayout.BlockSize;
         int map = l.MapAt(bx, by);
-        var terrain = map >= 0 ? World.GetTerrain(map) : null;
-        int lx = tx % MapLayout.BlockSize, ly = ty % MapLayout.BlockSize;
+        MapTerrain? terrain = map >= 0 ? World.GetTerrain(map) : null;
+        int lx = tx % MapLayout.BlockSize;
+        int ly = ty % MapLayout.BlockSize;
         string kind = terrain is null ? "aucune donnée" : KindName(terrain.KindAt(lx, ly));
         string raw = terrain is null || lx >= terrain.Width || ly >= terrain.Height ? ""
             : World.Generation == 5
@@ -326,12 +370,12 @@ public partial class MapEditorViewModel : ObservableObject
         TileKind.Ledge => Color.Parse("#E2B33C"),
         TileKind.Door => Color.Parse("#A0522D"),
         TileKind.Special => Color.Parse("#C9B98A"),
-        _ => Empty,
+        _ => s_empty,
     };
 
     private void RenderTerrain()
     {
-        var old = TerrainImage;
+        Bitmap? old = TerrainImage;
         TerrainImage = Layout is { } l ? Render(l, TileSize) : null;
         old?.Dispose();
         OnPropertyChanged(nameof(TileSize));
@@ -339,70 +383,90 @@ public partial class MapEditorViewModel : ObservableObject
         OnPropertyChanged(nameof(CanvasHeight));
     }
 
-    private static readonly Color Empty = Color.FromArgb(0, 0, 0, 0);
-    private static readonly Color Unknown = Color.Parse("#9AA0A6");
-    private static readonly Color Neighbour = Color.Parse("#8A8A8A");
-    private static readonly uint BlockLine = Bgra(Color.FromArgb(255, 40, 40, 48));
+    private static readonly Color s_empty = Color.FromArgb(0, 0, 0, 0);
+    private static readonly Color s_unknown = Color.Parse("#9AA0A6");
+    private static readonly Color s_neighbour = Color.Parse("#8A8A8A");
+    private static readonly uint s_blockLine = Bgra(Color.FromArgb(255, 40, 40, 48));
 
     private Bitmap Render(MapLayout l, int ts)
     {
-        int w = l.TilesWide * ts, h = l.TilesHigh * ts;
-        var pixels = new int[w * h];
+        int w = l.TilesWide * ts;
+        int h = l.TilesHigh * ts;
+        int[] pixels = new int[w * h];
         var palette = new Dictionary<(TileKind, bool), (uint Fill, uint Grid)>();
-        (uint, uint) Paint(TileKind kind, bool own, bool known)
+        (uint, uint) Paint(TileKind kind, bool isOwn, bool isKnown)
         {
-            if (palette.TryGetValue((known ? kind : (TileKind)255, own), out var p))
+            if (palette.TryGetValue((isKnown ? kind : (TileKind)255, isOwn), out (uint Fill, uint Grid) p))
+            {
                 return p;
-            var c = known ? TerrainColor(kind) : Unknown;
-            if (!own && c.A > 0)
-                c = Mix(c, Neighbour, 0.55);
+            }
+
+            Color c = isKnown ? TerrainColor(kind) : s_unknown;
+            if (!isOwn && c.A > 0)
+            {
+                c = Mix(c, s_neighbour, 0.55);
+            }
+
             p = (Bgra(c), c.A == 0 ? 0u : Bgra(Mix(c, Colors.Black, 0.12)));
-            palette[(known ? kind : (TileKind)255, own)] = p;
+            palette[(isKnown ? kind : (TileKind)255, isOwn)] = p;
             return p;
         }
+
         for (int by = 0; by < l.BlocksHigh; by++)
         {
             for (int bx = 0; bx < l.BlocksWide; bx++)
             {
                 int map = l.MapAt(bx, by);
                 if (map < 0)
+                {
                     continue; // empty block: transparent
-                var terrain = World.GetTerrain(map);
-                bool own = l.IsOwn(bx, by);
+                }
+
+                MapTerrain? terrain = World.GetTerrain(map);
+                bool isOwn = l.IsOwn(bx, by);
                 for (int ty = 0; ty < MapLayout.BlockSize; ty++)
                 {
                     for (int tx = 0; tx < MapLayout.BlockSize; tx++)
                     {
-                        var (fill, grid) = Paint(terrain?.KindAt(tx, ty) ?? TileKind.None, own, terrain is not null);
+                        (uint fill, uint grid) = Paint(terrain?.KindAt(tx, ty) ?? TileKind.None, isOwn, terrain is not null);
                         FillTile(pixels, w, (bx * MapLayout.BlockSize + tx) * ts, (by * MapLayout.BlockSize + ty) * ts, ts,
                             fill, grid, tx == MapLayout.BlockSize - 1, ty == MapLayout.BlockSize - 1);
                     }
                 }
             }
         }
+
         var bitmap = new WriteableBitmap(new PixelSize(w, h), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Unpremul);
-        using (var fb = bitmap.Lock())
+        using (ILockedFramebuffer fb = bitmap.Lock())
         {
             for (int y = 0; y < h; y++)
+            {
                 Marshal.Copy(pixels, y * w, fb.Address + y * fb.RowBytes, w);
+            }
         }
+
         return bitmap;
     }
 
     /// <summary>Fills a tile, with a grid line (stronger on block borders).</summary>
-    private static void FillTile(int[] px, int stride, int x0, int y0, int ts, uint fill, uint grid, bool blockRight, bool blockBottom)
+    private static void FillTile(int[] px, int stride, int x0, int y0, int ts, uint fill, uint grid, bool isRightBlocked, bool isBottomBlocked)
     {
-        bool lines = ts >= 6;
+        bool hasLines = ts >= 6;
         for (int y = 0; y < ts; y++)
         {
             int row = (y0 + y) * stride + x0;
             for (int x = 0; x < ts; x++)
             {
                 uint v = fill;
-                if ((blockRight && x == ts - 1) || (blockBottom && y == ts - 1))
-                    v = BlockLine;
-                else if (lines && (x == ts - 1 || y == ts - 1))
+                if ((isRightBlocked && x == ts - 1) || (isBottomBlocked && y == ts - 1))
+                {
+                    v = s_blockLine;
+                }
+                else if (hasLines && (x == ts - 1 || y == ts - 1))
+                {
                     v = grid;
+                }
+
                 px[row + x] = (int)v;
             }
         }
@@ -453,7 +517,10 @@ public partial class MapEntryViewModel : ObservableObject
     public bool Matches(string filter)
     {
         if (string.IsNullOrWhiteSpace(filter))
+        {
             return true;
+        }
+
         filter = filter.Trim();
         return Name.Contains(filter, StringComparison.CurrentCultureIgnoreCase)
             || (Header.InternalName?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false)
@@ -465,9 +532,18 @@ public partial class MapEntryViewModel : ObservableObject
 public partial class MapMarkerViewModel : ObservableObject
 {
     /// <summary>Marker categories (color, letter, legend label).</summary>
-    public enum Category { Npc, Trainer, Item, HiddenItem, Sign, Warp, Trigger }
+    public enum Category
+    {
+        Npc,
+        Trainer,
+        Item,
+        HiddenItem,
+        Sign,
+        Warp,
+        Trigger,
+    }
 
-    public sealed record Style(Color Color, string Glyph, string Label, bool DarkText = false);
+    public sealed record Style(Color Color, string Glyph, string Label, bool HasDarkText = false);
 
     public static readonly IReadOnlyDictionary<Category, Style> Styles = new Dictionary<Category, Style>
     {
@@ -486,7 +562,7 @@ public partial class MapMarkerViewModel : ObservableObject
     public Category Kind { get; }
     public Style Look => Styles[Kind];
     public IBrush Fill { get; }
-    public IBrush GlyphBrush => Look.DarkText ? Brushes.Black : Brushes.White;
+    public IBrush GlyphBrush => Look.HasDarkText ? Brushes.Black : Brushes.White;
     public string Glyph => Look.Glyph;
 
     public MapMarkerViewModel(MapEditorViewModel owner, MapEvent e)
@@ -503,7 +579,7 @@ public partial class MapMarkerViewModel : ObservableObject
             MapEventKind.Warp => Category.Warp,
             _ => Category.Trigger,
         };
-        var c = Look.Color;
+        Color c = Look.Color;
         Fill = new ImmutableSolidColorBrush(Kind == Category.Trigger ? Color.FromArgb(110, c.R, c.G, c.B) : c);
     }
 
@@ -522,9 +598,9 @@ public partial class MapMarkerViewModel : ObservableObject
         ? new CornerRadius(TileSize / 2.0) : new CornerRadius(Kind == Category.Trigger ? 0 : 2);
 
     public bool IsSelected => ReferenceEquals(_owner.SelectedMarker, this);
-    private static readonly IBrush SelectedOutline = new ImmutableSolidColorBrush(Color.Parse("#00E5FF"));
-    private static readonly IBrush NormalOutline = new ImmutableSolidColorBrush(Color.FromArgb(200, 20, 20, 24));
-    public IBrush Outline => IsSelected ? SelectedOutline : NormalOutline;
+    private static readonly IBrush s_selectedOutline = new ImmutableSolidColorBrush(Color.Parse("#00E5FF"));
+    private static readonly IBrush s_normalOutline = new ImmutableSolidColorBrush(Color.FromArgb(200, 20, 20, 24));
+    public IBrush Outline => IsSelected ? s_selectedOutline : s_normalOutline;
     public Thickness OutlineThickness => IsSelected ? new Thickness(Math.Max(2, TileSize / 4.0)) : new Thickness(1);
     public int ZIndex => IsSelected ? 10 : Kind == Category.Trigger ? 0 : 1;
 
@@ -570,11 +646,17 @@ public partial class MapMarkerViewModel : ObservableObject
     public void MoveTo(int x, int y)
     {
         if (!CanMove)
+        {
             return;
+        }
+
         x = Math.Clamp(x, 0, Event.MaxCoordinate);
         y = Math.Clamp(y, 0, Event.MaxCoordinate);
         if (x == Event.X && y == Event.Y)
+        {
             return;
+        }
+
         Event.X = x;
         Event.Y = y;
         OnPropertyChanged(nameof(X));
@@ -629,7 +711,10 @@ public partial class MapMarkerViewModel : ObservableObject
                     Add("N° de personnage", Event.NpcId.ToString());
                     Add("Type", Event.Type == 1 ? "1 (dresseur)" : Event.Type.ToString());
                     if (Event.Flag != 0)
+                    {
                         Add("Drapeau (hexa)", $"0x{Event.Flag:X}");
+                    }
+
                     break;
                 case MapEventKind.Sign:
                     Add("Type", Event.Type.ToString());
@@ -637,13 +722,17 @@ public partial class MapMarkerViewModel : ObservableObject
                 case MapEventKind.Warp:
                     Add("Mène à", _owner.HeaderLabel(Event.DestinationHeader));
                     if (Event.Width > 1 || Event.Height > 1)
+                    {
                         Add("Taille", $"{Event.Width}×{Event.Height} cases");
+                    }
+
                     break;
                 case MapEventKind.Trigger:
                     Add("Taille", $"{Event.Width}×{Event.Height} cases");
                     Add("Variable (hexa)", $"0x{Event.Variable:X4}");
                     break;
             }
+
             return list;
         }
     }

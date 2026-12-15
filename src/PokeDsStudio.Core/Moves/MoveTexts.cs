@@ -18,22 +18,27 @@ public sealed class MoveTexts
     /// <summary>Length of the longest original name (beyond it, the name may be cut off on screen).</summary>
     public int MaxNameLength { get; }
 
+    /// <summary>True if the ROM has a move descriptions text bank.</summary>
     public bool HasDescriptions => _descriptionsBank is not null;
 
     private MoveTexts(RomProject project)
     {
         _project = project;
         _namesBank = project.TextBanks.MoveNames;
-        var names = project.GetText(_namesBank);
+        TextBank names = project.GetText(_namesBank);
         int count = names.Count;
         MaxNameLength = names.Lines.Max(l => l.Length);
 
         int expected = _namesBank - 1;
         if (IsDescriptions(expected, count))
+        {
             _descriptionsBank = expected;
+        }
         else
+        {
             _descriptionsBank = Enumerable.Range(0, project.GetNarc(Games.GameFile.TextSystem).Count)
                 .Where(b => IsDescriptions(b, count)).Cast<int?>().FirstOrDefault();
+        }
 
         // Uppercase copy: same number of lines, and each name appears in it in uppercase.
         _upperBank = Enumerable.Range(0, project.GetNarc(Games.GameFile.TextSystem).Count)
@@ -42,12 +47,19 @@ public sealed class MoveTexts
             .Cast<int?>().FirstOrDefault();
     }
 
+    /// <summary>Loads the move names and descriptions of a ROM project.</summary>
     public static MoveTexts Load(RomProject project) => new(project);
 
     private TextBank? TryText(int bank)
     {
-        try { return _project.GetText(bank); }
-        catch (Exception) { return null; }
+        try
+        {
+            return _project.GetText(bank);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     private bool IsDescriptions(int bank, int count) =>
@@ -56,27 +68,33 @@ public sealed class MoveTexts
 
     private static string Upper(string s) => s.ToUpper(CultureInfo.InvariantCulture);
 
+    /// <summary>Returns the name of a move.</summary>
     public string Name(int move) => Get(_namesBank, move);
 
+    /// <summary>Returns the description of a move, or an empty string if there are no descriptions.</summary>
     public string Description(int move) => _descriptionsBank is { } b ? Get(b, move) : "";
 
     private string Get(int bank, int index)
     {
-        var t = _project.GetText(bank);
+        TextBank t = _project.GetText(bank);
         return index >= 0 && index < t.Count ? t.Lines[index] : "";
     }
 
+    /// <summary>Changes the name of a move in the text bank; ignored for move 0 or out of range.</summary>
     public void SetName(int move, string name)
     {
-        var names = _project.GetText(_namesBank);
+        TextBank names = _project.GetText(_namesBank);
         if (move <= 0 || move >= names.Count || names.Lines[move] == name)
+        {
             return;
+        }
+
         string old = names.Lines[move];
         names.Lines[move] = name;
         _project.MarkTextDirty(_namesBank);
         if (_upperBank is { } ub)
         {
-            var upper = _project.GetText(ub);
+            TextBank upper = _project.GetText(ub);
             if (upper.Lines[move] == Upper(old))
             {
                 upper.Lines[move] = Upper(name);
@@ -85,13 +103,20 @@ public sealed class MoveTexts
         }
     }
 
+    /// <summary>Changes the description of a move; ignored for move 0, out of range or without a bank.</summary>
     public void SetDescription(int move, string description)
     {
         if (_descriptionsBank is not { } b)
+        {
             return;
-        var t = _project.GetText(b);
+        }
+
+        TextBank t = _project.GetText(b);
         if (move <= 0 || move >= t.Count || t.Lines[move] == description)
+        {
             return;
+        }
+
         t.Lines[move] = description;
         _project.MarkTextDirty(b);
     }

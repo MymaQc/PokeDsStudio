@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using PokeDsStudio.Core.Games;
 using PokeDsStudio.Core.Moves;
+using PokeDsStudio.Nds.Archives;
 using PokeDsStudio.Nds.Compression;
 using PokeDsStudio.Nds.Graphics;
 using PokeDsStudio.Nds.Rom;
@@ -23,9 +24,9 @@ public static class MoveItemExtensions
         public readonly Dictionary<int, RgbaImage?> Icons = [];
     }
 
-    private static readonly ConditionalWeakTable<RomProject, State> States = new();
+    private static readonly ConditionalWeakTable<RomProject, State> s_states = new();
 
-    private static State StateOf(RomProject p) => States.GetOrCreateValue(p);
+    private static State StateOf(RomProject p) => s_states.GetOrCreateValue(p);
 
     // ------------------------------------------------------------------ ARM9
 
@@ -35,9 +36,12 @@ public static class MoveItemExtensions
     /// </summary>
     public static byte[] GetArm9View(this RomProject p)
     {
-        var s = StateOf(p);
+        State s = StateOf(p);
         if (s.Arm9View is not null && ReferenceEquals(s.Arm9Source, p.Rom.Arm9))
+        {
             return s.Arm9View;
+        }
+
         s.Arm9Source = p.Rom.Arm9;
         s.Arm9View = Decompressed(p.Rom);
         return s.Arm9View;
@@ -45,18 +49,27 @@ public static class MoveItemExtensions
 
     private static byte[] Decompressed(NdsRom rom)
     {
-        var arm9 = rom.Arm9;
+        byte[] arm9 = rom.Arm9;
         int mp = rom.FindModuleParamsOffset();
         if (mp < 0)
+        {
             return arm9;
+        }
+
         uint compEnd = BinaryPrimitives.ReadUInt32LittleEndian(arm9.AsSpan(mp + 0x14));
         if (compEnd == 0)
+        {
             return arm9;
+        }
+
         int compLen = (int)(compEnd - rom.Header.Arm9RamAddress);
         if (compLen <= 0 || compLen > arm9.Length)
+        {
             throw new InvalidDataException("Adresse de fin de compression ARM9 incohérente.");
-        var dec = Blz.Decompress(arm9.AsSpan(0, compLen));
-        var result = new byte[dec.Length + (arm9.Length - compLen)];
+        }
+
+        byte[] dec = Blz.Decompress(arm9.AsSpan(0, compLen));
+        byte[] result = new byte[dec.Length + (arm9.Length - compLen)];
         dec.CopyTo(result, 0);
         arm9.AsSpan(compLen).CopyTo(result.AsSpan(dec.Length));
         BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(mp + 0x14), 0);
@@ -68,24 +81,29 @@ public static class MoveItemExtensions
     {
         p.Rom.DecompressArm9();
         write(p.Rom.Arm9);
-        var s = StateOf(p);
+        State s = StateOf(p);
         s.Arm9Source = p.Rom.Arm9;
         s.Arm9View = p.Rom.Arm9;
     }
 
     // ------------------------------------------------------------------ Moves
 
+    /// <summary>Reads all moves of the ROM project's move NARC.</summary>
     public static List<MoveData> LoadMoves(this RomProject p)
     {
-        var narc = p.GetNarc(GameFile.Moves);
+        Narc narc = p.GetNarc(GameFile.Moves);
         return narc.Files.Select((f, i) => MoveData.Read(p.Game.Generation, i, f)).ToList();
     }
 
+    /// <summary>Writes the moves back into the move NARC and marks it modified.</summary>
     public static void SaveMoves(this RomProject p, IEnumerable<MoveData> moves)
     {
-        var narc = p.GetNarc(GameFile.Moves);
-        foreach (var m in moves)
+        Narc narc = p.GetNarc(GameFile.Moves);
+        foreach (MoveData m in moves)
+        {
             narc[m.Index] = m.Write();
+        }
+
         p.MarkDirty(GameFile.Moves);
     }
 
@@ -94,15 +112,19 @@ public static class MoveItemExtensions
     /// <summary>Data of all items, indexed by data index (not by item number in Gen 4).</summary>
     public static List<ItemData> LoadItemData(this RomProject p)
     {
-        var narc = p.GetNarc(GameFile.Items);
+        Narc narc = p.GetNarc(GameFile.Items);
         return narc.Files.Select((f, i) => ItemData.Read(p.Game.Generation, i, f)).ToList();
     }
 
+    /// <summary>Writes the item data back into the item NARC and marks it modified.</summary>
     public static void SaveItemData(this RomProject p, IEnumerable<ItemData> items)
     {
-        var narc = p.GetNarc(GameFile.Items);
-        foreach (var it in items)
+        Narc narc = p.GetNarc(GameFile.Items);
+        foreach (ItemData it in items)
+        {
             narc[it.DataIndex] = it.Write();
+        }
+
         p.MarkDirty(GameFile.Items);
     }
 
@@ -112,28 +134,35 @@ public static class MoveItemExtensions
     /// </summary>
     public static IReadOnlyList<ItemIndexEntry> GetItemIndex(this RomProject p)
     {
-        var s = StateOf(p);
+        State s = StateOf(p);
         if (s.ItemIndex is not null)
+        {
             return s.ItemIndex;
+        }
 
         int count = p.ItemNames.Count;
         int dataCount = p.GetNarc(GameFile.Items).Count;
         List<ItemIndexEntry>? list = null;
         if (p.Game.Generation == 4)
         {
-            var arm9 = p.GetArm9View();
+            byte[] arm9 = p.GetArm9View();
             int tm = MachineTable.Find(arm9, 4, p.MoveNames.Count);
             int off = Gen4ItemMap.Find(arm9, tm);
             if (off >= 0)
+            {
                 list = Gen4ItemMap.Read(arm9, off, count);
+            }
         }
         else if (p.Game.Generation == 5)
         {
-            var arm9 = p.GetArm9View();
+            byte[] arm9 = p.GetArm9View();
             int off = Gen5ItemIconMap.Find(arm9);
             if (off >= 0)
+            {
                 list = Gen5ItemIconMap.Read(arm9, off, count, dataCount);
+            }
         }
+
         list ??= Enumerable.Range(0, count)
             .Select(i => new ItemIndexEntry(i, i < dataCount ? i : 0, -1, -1, -1)).ToList();
         s.ItemIndex = list;
@@ -143,28 +172,38 @@ public static class MoveItemExtensions
     /// <summary>Icon of an item (Gen 4 and 5; null if unavailable).</summary>
     public static RgbaImage? GetItemIcon(this RomProject p, int itemId)
     {
-        var s = StateOf(p);
-        if (s.Icons.TryGetValue(itemId, out var cached))
+        State s = StateOf(p);
+        if (s.Icons.TryGetValue(itemId, out RgbaImage? cached))
+        {
             return cached;
+        }
 
         RgbaImage? image = null;
         try
         {
-            var index = p.GetItemIndex();
+            IReadOnlyList<ItemIndexEntry> index = p.GetItemIndex();
             if (p.Has(GameFile.ItemIcons) && itemId >= 0 && itemId < index.Count && index[itemId].IconIndex >= 0)
             {
-                var narc = p.GetNarc(GameFile.ItemIcons);
-                var e = index[itemId];
+                Narc narc = p.GetNarc(GameFile.ItemIcons);
+                ItemIndexEntry e = index[itemId];
                 if (e.IconIndex < narc.Count && e.PaletteIndex < narc.Count)
                 {
-                    var gfx = narc[e.IconIndex];
-                    var pal = narc[e.PaletteIndex];
+                    byte[] gfx = narc[e.IconIndex];
+                    byte[] pal = narc[e.PaletteIndex];
                     if (Lz.LooksCompressed(gfx))
+                    {
                         gfx = Lz.Decompress(gfx);
+                    }
+
                     if (Lz.LooksCompressed(pal))
+                    {
                         pal = Lz.Decompress(pal);
+                    }
+
                     if (Ncgr.IsNcgr(gfx) && Nclr.IsNclr(pal))
+                    {
                         image = Ncgr.Parse(gfx).Render(Nclr.Parse(pal).Palettes[0]);
+                    }
                 }
             }
         }
@@ -172,6 +211,7 @@ public static class MoveItemExtensions
         {
             // Unexpected data: no icon rather than a crash.
         }
+
         s.Icons[itemId] = image;
         return image;
     }
@@ -191,11 +231,13 @@ public static class MoveItemExtensions
 
     // ------------------------------------------------------------------ Shops (Gen 4)
 
+    /// <summary>Reads the Gen 4 shops of the ROM, or returns null for Gen 5.</summary>
     public static Gen4Shops? LoadGen4Shops(this RomProject p) =>
         p.Game.Generation == 4
             ? Gen4Shops.Read(p.GetArm9View(), p.Rom.Header.Arm9RamAddress, p.ItemNames.Count)
             : null;
 
+    /// <summary>Writes the Gen 4 shops into the ARM9.</summary>
     public static void SaveGen4Shops(this RomProject p, Gen4Shops shops) =>
         EditArm9(p, arm9 => shops.WriteTo(arm9));
 }

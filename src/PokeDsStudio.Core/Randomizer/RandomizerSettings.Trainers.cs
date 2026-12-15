@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 namespace PokeDsStudio.Core.Randomizer;
 
 /// <summary>
@@ -33,19 +34,23 @@ public sealed partial record RandomizerSettings
     /// Pokémon). Partners and scripted multi battles are not touched; the game code
     /// is tweaked as in UPR so that a single trainer can challenge you to a double battle.
     /// </summary>
-    public bool TrainerDoubleBattles { get; init; }
+    [JsonPropertyName("TrainerDoubleBattles")]
+    public bool HasTrainerDoubleBattles { get; init; }
 
     /// <summary>The game's trainer names are shuffled among themselves (no name from outside the ROM).</summary>
-    public bool TrainerRandomNames { get; init; }
+    [JsonPropertyName("TrainerRandomNames")]
+    public bool ShouldRandomizeTrainerNames { get; init; }
 
     /// <summary>The trainer class names (Youngster, Hiker…) are shuffled among themselves.</summary>
-    public bool TrainerRandomClassNames { get; init; }
+    [JsonPropertyName("TrainerRandomClassNames")]
+    public bool ShouldRandomizeTrainerClassNames { get; init; }
 
     /// <summary>
     /// The names of important characters (rivals, Gym Leaders, Elite Four…) and of their classes are shuffled
     /// too. Disabled: they stay as in the story.
     /// </summary>
-    public bool TrainerNamesIncludeImportant { get; init; }
+    [JsonPropertyName("TrainerNamesIncludeImportant")]
+    public bool ShouldIncludeImportantTrainerNames { get; init; }
 
     /// <summary>
     /// Chance (0 to 100%) that a trainer's Pokémon without an item receives one, useful in battle (see
@@ -54,5 +59,6 @@ public sealed partial record RandomizerSettings
     public int TrainerHeldItemsAddPercent { get; init; }
 
     /// <summary>Held items added only to important trainers (Gym Leaders, Elite Four, rivals, team bosses).</summary>
-    public bool TrainerHeldItemsImportantOnly { get; init; }
+    [JsonPropertyName("TrainerHeldItemsImportantOnly")]
+    public bool ShouldLimitHeldItemsToImportantTrainers { get; init; }
 }

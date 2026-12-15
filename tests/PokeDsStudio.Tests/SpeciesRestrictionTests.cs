@@ -1,8 +1,8 @@
 using PokeDsStudio.Core;
 using PokeDsStudio.Core.Encounters;
 using PokeDsStudio.Core.Pokemon;
-using PokeDsStudio.Core.Trainers;
 using PokeDsStudio.Core.Randomizer;
+using PokeDsStudio.Core.Trainers;
 
 namespace PokeDsStudio.Tests;
 
@@ -11,15 +11,15 @@ public class SpeciesRestrictionTests
 {
     private static string? Rom(string name)
     {
-        var dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
-        var path = dir is null ? null : Path.Combine(dir, name + ".nds");
+        string? dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
+        string? path = dir is null ? null : Path.Combine(dir, name + ".nds");
         return TestRoms.Accept(path);
     }
 
     private static RandomizerPreset Preset(string name) => RandomizerPresets.All.Single(p => p.Name == name);
 
     private static IEnumerable<int> WildSpecies(RomProject p) =>
-        p.LoadEncounters(withLocationNames: false)
+        p.LoadEncounters(shouldIncludeLocationNames: false)
             .SelectMany(z => z.Tables).SelectMany(t => t.Sections).SelectMany(s => s.Slots)
             .Select(s => s.Species).Where(s => s > 0);
 
@@ -34,10 +34,13 @@ public class SpeciesRestrictionTests
     public void Gen1Only_UsesOnlyKantoSpecies(string rom)
     {
         if (Rom(rom) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
-        var settings = RandomizerPresets.Apply(Preset("Pokémon de Gen 1 uniquement"), 1234);
-        var result = new Randomizer().Run(p, settings);
+        RandomizerSettings settings = RandomizerPresets.Apply(Preset("Pokémon de Gen 1 uniquement"), 1234);
+        RandomizerResult result = new Randomizer().Run(p, settings);
 
         Assert.All(Starters.Load(p)!, s => Assert.InRange(s, 1, 151));
         Assert.All(WildSpecies(p), s => Assert.InRange(s, 1, 151));
@@ -53,11 +56,14 @@ public class SpeciesRestrictionTests
     public void Monotype_UsesOneTypeEverywhere(string rom)
     {
         if (Rom(rom) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
-        var settings = RandomizerPresets.Apply(Preset("Monotype"), 99);
-        var result = new Randomizer().Run(p, settings);
-        var personal = p.LoadPersonal();
+        RandomizerSettings settings = RandomizerPresets.Apply(Preset("Monotype"), 99);
+        RandomizerResult result = new Randomizer().Run(p, settings);
+        List<PokemonPersonal> personal = p.LoadPersonal();
         int type = new[] { 0 }.Concat(Enumerable.Range(1, 17))
             .First(t => Starters.Load(p)!.All(s => personal[s].Type1 == t || personal[s].Type2 == t));
 
@@ -76,11 +82,13 @@ public class SpeciesRestrictionTests
     public void NoRestriction_KeepsPreviousResults()
     {
         if (Rom("diamond") is not { } path)
+        {
             return;
+        }
         // Settings without restriction do not go through the filter: same draws as before it was added.
         var a = RomProject.Open(path);
         var b = RomProject.Open(path);
-        var s1 = RandomizerPresets.Apply(Preset("Découverte"), 42);
+        RandomizerSettings s1 = RandomizerPresets.Apply(Preset("Découverte"), 42);
         new Randomizer().Run(a, s1);
         new Randomizer().Run(b, s1 with { AllowedGenerations = [1, 2, 3, 4, 5] });
         Assert.Equal(WildSpecies(a), WildSpecies(b));
@@ -90,21 +98,28 @@ public class SpeciesRestrictionTests
     [InlineData("diamond", true)]
     [InlineData("heartgold", true)]
     [InlineData("black2", false)]
-    public void Randomizer_AppliesGameTweaks(string rom, bool gen4)
+    public void Randomizer_AppliesGameTweaks(string rom, bool isGen4)
     {
         if (Rom(rom) is not { } path)
-            return;
-        var p = RomProject.Open(path);
-        var result = new Randomizer().Run(p, new RandomizerSettings
         {
-            Seed = 3, ExperiencePercent = 200, InstantText = true, ReusableTms = true, NationalDexAtStart = true,
+            return;
+        }
+
+        var p = RomProject.Open(path);
+        RandomizerResult result = new Randomizer().Run(p, new RandomizerSettings
+        {
+            Seed = 3,
+            ExperiencePercent = 200,
+            HasInstantText = true,
+            HasReusableTms = true,
+            HasNationalDexAtStart = true,
         });
         Assert.Equal(200, Core.Tweaks.ExperienceRate.GetPercent(p));
         // Instant text and the National Pokédex also exist in Gen 5; reusable TMs do not (already the case in the
         // game).
         Assert.True(Core.Tweaks.InstantText.IsEnabled(p));
-        Assert.Equal(gen4, Core.Tweaks.ReusableTms.IsEnabled(p));
+        Assert.Equal(isGen4, Core.Tweaks.ReusableTms.IsEnabled(p));
         Assert.True(Core.Tweaks.NationalDexAtStart.IsEnabled(p));
-        Assert.Equal(gen4 ? 0 : 1, result.Log.Warnings.Count(w => w.Contains("non disponible")));
+        Assert.Equal(isGen4 ? 0 : 1, result.Log.Warnings.Count(w => w.Contains("non disponible")));
     }
 }

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using PokeDsStudio.Core.Encounters;
+using PokeDsStudio.Nds.Rom;
 
 namespace PokeDsStudio.Core.Battle;
 
@@ -23,6 +24,7 @@ public enum Effectiveness
 /// <param name="Description">Description in French (format, role).</param>
 public sealed record TypeChartLocation(int Overlay, int Offset, int Length, string Description)
 {
+    /// <summary>True if the chart is stored in the ARM9 itself rather than in an overlay.</summary>
     public bool IsArm9 => Overlay < 0;
 }
 
@@ -53,11 +55,24 @@ public sealed class TypeChart
 {
     /// <summary>The Gen 4 "???" type (not shown in the display).</summary>
     public const int Gen4MysteryType = 9;
-    public const int Gen4Normal = 0, Gen4Fighting = 1, Gen4Ghost = 7;
 
-    private const byte Gen4Immune = 0, Gen4NotVery = 5, Gen4Neutral = 10, Gen4Super = 20;
-    private const byte Gen4Foresight = 0xFE, Gen4End = 0xFF;
+    /// <summary>Type index of Normal in the Gen 4 type numbering.</summary>
+    public const int Gen4Normal = 0;
+
+    /// <summary>Type index of Fighting in the Gen 4 type numbering.</summary>
+    public const int Gen4Fighting = 1;
+
+    /// <summary>Type index of Ghost in the Gen 4 type numbering.</summary>
+    public const int Gen4Ghost = 7;
+
+    private const byte Gen4Immune = 0;
+    private const byte Gen4NotVery = 5;
+    private const byte Gen4Neutral = 10;
+    private const byte Gen4Super = 20;
+    private const byte Gen4Foresight = 0xFE;
+    private const byte Gen4End = 0xFF;
     private const int Gen5Size = 17;
+
     /// <summary>Minimum number of entries to recognize a Gen 4 list (110 originally).</summary>
     private const int Gen4MinEntries = 50;
 
@@ -72,7 +87,7 @@ public sealed class TypeChart
     // Gen 5: copies of the matrix.
     private readonly List<TypeChartLocation> _locations = [];
 
-    private readonly record struct Gen4Entry(byte Atk, byte Def, byte Mul, bool Foresight);
+    private readonly record struct Gen4Entry(byte Atk, byte Def, byte Mul, bool IsForesight);
     private sealed record Gen4Lookup(int Offset, int Count);
 
     private TypeChart(int generation, int size)
@@ -81,13 +96,19 @@ public sealed class TypeChart
         _size = size;
         _cells = new Effectiveness[size, size];
         for (int a = 0; a < size; a++)
+        {
             for (int d = 0; d < size; d++)
+            {
                 _cells[a, d] = Effectiveness.Normal;
+            }
+        }
+
         Types = generation == 4
             ? Enumerable.Range(0, size).Where(t => t != Gen4MysteryType).ToArray()
             : Enumerable.Range(0, size).ToArray();
     }
 
+    /// <summary>Game generation of the chart, 4 or 5.</summary>
     public int Generation { get; }
 
     /// <summary>Type IDs in display order (without "???" in Gen 4).</summary>
@@ -110,9 +131,14 @@ public sealed class TypeChart
         get
         {
             int n = 0;
-            foreach (var e in _cells)
+            foreach (Effectiveness e in _cells)
+            {
                 if (e != Effectiveness.Normal)
+                {
                     n++;
+                }
+            }
+
             return n;
         }
     }
@@ -126,6 +152,9 @@ public sealed class TypeChart
         _ => 1,
     };
 
+    /// <summary>
+    /// Returns the effectiveness of an attacking type against a defending type; throws if a type index is out of range.
+    /// </summary>
     public Effectiveness Get(int atk, int def)
     {
         Check(atk, nameof(atk));
@@ -133,19 +162,28 @@ public sealed class TypeChart
         return _cells[atk, def];
     }
 
+    /// <summary>
+    /// Sets the effectiveness of an attacking type against a defending type; throws if a type index or the value is
+    /// invalid.
+    /// </summary>
     public void Set(int atk, int def, Effectiveness e)
     {
         Check(atk, nameof(atk));
         Check(def, nameof(def));
         if (!Enum.IsDefined(e))
+        {
             throw new ArgumentOutOfRangeException(nameof(e));
+        }
+
         _cells[atk, def] = e;
     }
 
     private void Check(int type, string name)
     {
         if (!Types.Contains(type))
+        {
             throw new ArgumentOutOfRangeException(name, $"Type {type} absent de la table des types.");
+        }
     }
 
     // ------------------------------------------------------------------ Reading
@@ -157,11 +195,18 @@ public sealed class TypeChart
     private static IEnumerable<(int Id, byte[] Data, uint Ram)> Modules(RomProject p)
     {
         yield return (-1, EncounterLocations.DecompressedArm9Copy(p.Rom), p.Rom.Header.Arm9RamAddress);
-        foreach (var entry in p.Rom.Arm9Overlays)
+        foreach (OverlayEntry entry in p.Rom.Arm9Overlays)
         {
             byte[] data;
-            try { data = p.Rom.GetOverlay((int)entry.Id); }
-            catch (Exception) { continue; }
+            try
+            {
+                data = p.Rom.GetOverlay((int)entry.Id);
+            }
+            catch (Exception)
+            {
+                continue;
+            }
+
             yield return ((int)entry.Id, data, entry.RamAddress);
         }
     }
@@ -175,8 +220,11 @@ public sealed class TypeChart
         {
             long off = (long)BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(i)) - ram;
             if (off >= 0 && off + minLength <= data.Length)
+            {
                 result[(int)off] = result.GetValueOrDefault((int)off) + 1;
+            }
         }
+
         return result;
     }
 
@@ -204,70 +252,101 @@ public sealed class TypeChart
     private static (List<Gen4Entry> Entries, int Slots)? ParseGen4(byte[] d, int o, int size)
     {
         var entries = new List<Gen4Entry>();
-        bool foresight = false;
+        bool isForesight = false;
         int i = o;
         while (true)
         {
             if (i + 3 > d.Length || entries.Count > 1000)
+            {
                 return null;
-            byte a = d[i], b = d[i + 1], m = d[i + 2];
+            }
+
+            byte a = d[i];
+            byte b = d[i + 1];
+            byte m = d[i + 2];
             if (a == Gen4End && b == Gen4End)
+            {
                 break;
+            }
+
             if (a == Gen4Foresight && b == Gen4Foresight)
             {
-                if (foresight)
+                if (isForesight)
+                {
                     return null;
-                foresight = true;
+                }
+
+                isForesight = true;
             }
             else if (a < size && b < size && DecodeGen4(m) is not null)
             {
-                entries.Add(new Gen4Entry(a, b, m, foresight));
+                entries.Add(new Gen4Entry(a, b, m, isForesight));
             }
             else
             {
                 return null;
             }
+
             i += 3;
         }
-        if (entries.Count(e => !e.Foresight) < Gen4MinEntries)
+
+        if (entries.Count(e => !e.IsForesight) < Gen4MinEntries)
+        {
             return null;
+        }
         // Including separator and terminator (the rewritten list always has both).
         int slots = (i - o) / 3 + 1;
         // Padding left by a previous save (shortened list): it is part of the available space.
         for (i += 3; i + 3 <= d.Length && d[i] == Gen4End && d[i + 1] == Gen4End && d[i + 2] == 0; i += 3)
+        {
             slots++;
+        }
+
         return (entries, slots);
     }
 
     private static TypeChart? LoadGen4(RomProject p)
     {
-        const int size = 18;
-        foreach (var (id, data, ram) in Modules(p))
+        const int Size = 18;
+        foreach ((int id, byte[] data, uint ram) in Modules(p))
         {
             foreach (int off in SelfPointers(data, ram, Gen4MinEntries * 3).Keys.Order())
             {
-                if (data[off] >= size || data[off + 1] >= size || DecodeGen4(data[off + 2]) is null)
+                if (data[off] >= Size || data[off + 1] >= Size || DecodeGen4(data[off + 2]) is null)
+                {
                     continue;
-                if (ParseGen4(data, off, size) is not { } parsed)
+                }
+
+                if (ParseGen4(data, off, Size) is not { } parsed)
+                {
                     continue;
-                var chart = new TypeChart(4, size) { _gen4Slots = parsed.Slots };
-                foreach (var e in parsed.Entries)
+                }
+
+                var chart = new TypeChart(4, Size) { _gen4Slots = parsed.Slots };
+                foreach (Gen4Entry e in parsed.Entries)
                 {
                     chart._gen4Original.Add(e);
                     // In case of a duplicate, the first entry wins.
                     if (!chart._gen4Original.Take(chart._gen4Original.Count - 1).Any(x => x.Atk == e.Atk && x.Def == e.Def))
+                    {
                         chart._cells[e.Atk, e.Def] = DecodeGen4(e.Mul)!.Value;
+                    }
                 }
+
                 chart._locations.Add(new TypeChartLocation(id, off, parsed.Slots * 3,
                     $"Liste de triplets (type offensif, type défensif, ×0/×0,5/×2), {parsed.Slots - 2} entrées au plus"));
 
                 chart._gen4Lookup = FindGen4Lookup(p);
                 if (chart._gen4Lookup is { } lookup)
+                {
                     chart._locations.Add(new TypeChartLocation(-1, lookup.Offset, lookup.Count * 3,
                         $"Copie de l'ARM9 ({lookup.Count} triplets, multiplicateurs 0/1/2) consultée hors calcul des dégâts"));
+                }
+
                 return chart;
             }
         }
+
         return null;
     }
 
@@ -284,33 +363,49 @@ public sealed class TypeChart
     {
         ReadOnlySpan<byte> body = [0x00, 0x23, 0x22, 0x78, 0x90, 0x42, 0x08, 0xD1, 0x62, 0x78, 0x91, 0x42, 0x05, 0xD1, 0x58, 0x00, 0x19, 0x18];
         ReadOnlySpan<byte> loop = [0x5B, 0x1C, 0xE4, 0x1C];
-        var arm9 = EncounterLocations.DecompressedArm9Copy(p.Rom);
+        byte[] arm9 = EncounterLocations.DecompressedArm9Copy(p.Rom);
         uint ram = p.Rom.Header.Arm9RamAddress;
         for (int i = arm9.AsSpan().IndexOf(body); i >= 2; i = NextIndex(arm9, body, i))
         {
             int ldr = BinaryPrimitives.ReadUInt16LittleEndian(arm9.AsSpan(i - 2));
             if ((ldr & 0xFF00) != 0x4C00)
+            {
                 continue;
+            }
+
             int literal = ((i - 2 + 4) & ~3) + (ldr & 0xFF) * 4;
             if (literal + 4 > arm9.Length)
+            {
                 continue;
+            }
+
             long table = (long)BinaryPrimitives.ReadUInt32LittleEndian(arm9.AsSpan(literal)) - ram;
             int window = Math.Min(48, arm9.Length - i);
             int l = arm9.AsSpan(i, window).IndexOf(loop);
             if (l < 0 || i + l + 6 > arm9.Length || arm9[i + l + 5] != 0x2B)
+            {
                 continue;
+            }
+
             int count = arm9[i + l + 4];
             if (table < 0 || table + count * 3 > arm9.Length || count < Gen4MinEntries)
+            {
                 continue;
-            bool valid = true;
-            for (int k = 0; k < count && valid; k++)
+            }
+
+            bool isValid = true;
+            for (int k = 0; k < count && isValid; k++)
             {
                 int o = (int)table + k * 3;
-                valid = (arm9[o] < 18 && arm9[o + 1] < 18 || arm9[o] == 0xFF && arm9[o + 1] == 0xFF) && arm9[o + 2] <= 3;
+                isValid = (arm9[o] < 18 && arm9[o + 1] < 18 || arm9[o] == 0xFF && arm9[o + 1] == 0xFF) && arm9[o + 2] <= 3;
             }
-            if (valid)
+
+            if (isValid)
+            {
                 return new Gen4Lookup((int)table, count);
+            }
         }
+
         return null;
     }
 
@@ -327,10 +422,16 @@ public sealed class TypeChart
         {
             byte v = d[o + i];
             if (v is not (0 or 2 or 4 or 8))
+            {
                 return false;
+            }
+
             if (v == 4)
+            {
                 fours++;
+            }
         }
+
         return fours >= 150;
     }
 
@@ -352,38 +453,56 @@ public sealed class TypeChart
 
     private static TypeChart? LoadGen5(RomProject p)
     {
-        const int len = Gen5Size * Gen5Size;
+        const int Len = Gen5Size * Gen5Size;
         var found = new List<(int Id, int Offset, int ModuleSize, byte[] Data)>();
-        foreach (var (id, data, ram) in Modules(p))
+        foreach ((int id, byte[] data, uint ram) in Modules(p))
         {
             // Matrices referenced by a pointer in the module; if two candidates overlap,
             // the most referenced one (then the first) wins.
-            var candidates = SelfPointers(data, ram, len)
+            var candidates = SelfPointers(data, ram, Len)
                 .Where(kv => IsGen5Matrix(data, kv.Key))
                 .OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key)
                 .Select(kv => kv.Key)
                 .ToList();
             var kept = new List<int>();
             foreach (int off in candidates)
-                if (kept.All(k => Math.Abs(k - off) >= len))
+            {
+                if (kept.All(k => Math.Abs(k - off) >= Len))
+                {
                     kept.Add(off);
+                }
+            }
+
             foreach (int off in kept.Order())
+            {
                 found.Add((id, off, data.Length, data));
+            }
         }
+
         if (found.Count == 0)
+        {
             return null;
+        }
 
         // The main chart is the one in the largest module (the battle overlay).
         found = [.. found.OrderByDescending(f => f.ModuleSize).ThenBy(f => f.Id)];
         var chart = new TypeChart(5, Gen5Size);
-        var main = found[0];
+        (int Id, int Offset, int ModuleSize, byte[] Data) main = found[0];
         for (int a = 0; a < Gen5Size; a++)
+        {
             for (int d = 0; d < Gen5Size; d++)
+            {
                 chart._cells[a, d] = DecodeGen5(main.Data[main.Offset + a * Gen5Size + d]);
+            }
+        }
+
         for (int k = 0; k < found.Count; k++)
-            chart._locations.Add(new TypeChartLocation(found[k].Id, found[k].Offset, len, k == 0
+        {
+            chart._locations.Add(new TypeChartLocation(found[k].Id, found[k].Offset, Len, k == 0
                 ? "Matrice 17 × 17 (0/2/4/8) du calcul des dégâts"
                 : "Copie de la matrice 17 × 17, tenue à jour"));
+        }
+
         return chart;
     }
 
@@ -396,19 +515,30 @@ public sealed class TypeChart
     public void Save(RomProject p)
     {
         if (Generation == 4)
+        {
             SaveGen4(p);
+        }
         else
+        {
             SaveGen5(p);
+        }
     }
 
     private void SaveGen5(RomProject p)
     {
-        var matrix = new byte[Gen5Size * Gen5Size];
+        byte[] matrix = new byte[Gen5Size * Gen5Size];
         for (int a = 0; a < Gen5Size; a++)
+        {
             for (int d = 0; d < Gen5Size; d++)
+            {
                 matrix[a * Gen5Size + d] = EncodeGen5(_cells[a, d]);
-        foreach (var loc in _locations)
+            }
+        }
+
+        foreach (TypeChartLocation loc in _locations)
+        {
             WriteIfChanged(p, loc.Overlay, loc.Offset, matrix);
+        }
     }
 
     /// <summary>"Ignored by Foresight" entries for a new combination: Normal/Fighting immunities against
@@ -429,81 +559,117 @@ public sealed class TypeChart
         var movedMain = new List<(byte, byte, byte)>();
         var movedFore = new List<(byte, byte, byte)>();
 
-        foreach (var e in _gen4Original)
+        foreach (Gen4Entry e in _gen4Original)
         {
             if (!done.Add((e.Atk, e.Def)))
-                continue;
-            var value = _cells[e.Atk, e.Def];
-            if (DecodeGen4(e.Mul) == value)
             {
-                (e.Foresight ? fore : main).Add((e.Atk, e.Def, e.Mul));
                 continue;
             }
-            if (value == Effectiveness.Normal)
+
+            Effectiveness value = _cells[e.Atk, e.Def];
+            if (DecodeGen4(e.Mul) == value)
+            {
+                (e.IsForesight ? fore : main).Add((e.Atk, e.Def, e.Mul));
                 continue;
-            bool toFore = value == Effectiveness.Immune && (e.Foresight || ForesightRule(e.Atk, e.Def));
-            if (toFore == e.Foresight)
-                (toFore ? fore : main).Add((e.Atk, e.Def, EncodeGen4(value)));
+            }
+
+            if (value == Effectiveness.Normal)
+            {
+                continue;
+            }
+
+            bool isMovedToForesight = value == Effectiveness.Immune && (e.IsForesight || ForesightRule(e.Atk, e.Def));
+            if (isMovedToForesight == e.IsForesight)
+            {
+                (isMovedToForesight ? fore : main).Add((e.Atk, e.Def, EncodeGen4(value)));
+            }
             else
-                (toFore ? movedFore : movedMain).Add((e.Atk, e.Def, EncodeGen4(value)));
+            {
+                (isMovedToForesight ? movedFore : movedMain).Add((e.Atk, e.Def, EncodeGen4(value)));
+            }
         }
+
         main.AddRange(movedMain);
         fore.AddRange(movedFore);
 
         for (int a = 0; a < _size; a++)
+        {
             for (int d = 0; d < _size; d++)
             {
-                var value = _cells[a, d];
+                Effectiveness value = _cells[a, d];
                 if (value == Effectiveness.Normal || done.Contains((a, d)))
+                {
                     continue;
-                bool toFore = value == Effectiveness.Immune && ForesightRule(a, d);
-                (toFore ? fore : main).Add(((byte)a, (byte)d, EncodeGen4(value)));
+                }
+
+                bool isMovedToForesight = value == Effectiveness.Immune && ForesightRule(a, d);
+                (isMovedToForesight ? fore : main).Add(((byte)a, (byte)d, EncodeGen4(value)));
             }
+        }
+
         return (main, fore);
     }
 
     private void SaveGen4(RomProject p)
     {
-        var (main, fore) = BuildGen4Lists();
+        (List<(byte Atk, byte Def, byte Mul)> main, List<(byte Atk, byte Def, byte Mul)> fore) = BuildGen4Lists();
         int count = main.Count + fore.Count;
         if (count > Capacity)
+        {
             throw new InvalidOperationException(
                 $"La table des types compte {count} combinaisons différentes de ×1, mais la place disponible dans le jeu " +
                 $"n'en permet que {Capacity}. Remettez à « Normal » au moins {count - Capacity} combinaison(s).");
+        }
 
-        var list = new byte[_gen4Slots * 3];
+        byte[] list = new byte[_gen4Slots * 3];
         int o = 0;
-        foreach (var (a, d, m) in main)
+        foreach ((byte a, byte d, byte m) in main)
         {
-            list[o++] = a; list[o++] = d; list[o++] = m;
+            list[o++] = a;
+            list[o++] = d;
+            list[o++] = m;
         }
-        list[o++] = Gen4Foresight; list[o++] = Gen4Foresight; list[o++] = 0;
-        foreach (var (a, d, m) in fore)
+
+        list[o++] = Gen4Foresight;
+        list[o++] = Gen4Foresight;
+        list[o++] = 0;
+        foreach ((byte a, byte d, byte m) in fore)
         {
-            list[o++] = a; list[o++] = d; list[o++] = m;
+            list[o++] = a;
+            list[o++] = d;
+            list[o++] = m;
         }
+
         while (o < list.Length)
         {
-            list[o++] = Gen4End; list[o++] = Gen4End; list[o++] = 0;
+            list[o++] = Gen4End;
+            list[o++] = Gen4End;
+            list[o++] = 0;
         }
-        var battle = _locations[0];
+
+        TypeChartLocation battle = _locations[0];
         WriteIfChanged(p, battle.Overlay, battle.Offset, list);
 
         if (_gen4Lookup is { } lookup)
         {
             // ARM9 copy: same entries (main section then "Foresight"), multipliers 0/1/2;
             // free slots get a 0xFF type that matches no type (the function then returns ×1).
-            var copy = new byte[lookup.Count * 3];
+            byte[] copy = new byte[lookup.Count * 3];
             int c = 0;
-            foreach (var (a, d, m) in main.Concat(fore))
+            foreach ((byte a, byte d, byte m) in main.Concat(fore))
             {
-                copy[c++] = a; copy[c++] = d;
+                copy[c++] = a;
+                copy[c++] = d;
                 copy[c++] = m switch { Gen4Immune => 0, Gen4NotVery => 1, Gen4Super => 2, _ => 3 };
             }
+
             while (c < copy.Length)
             {
-                copy[c++] = 0xFF; copy[c++] = 0xFF; copy[c++] = 3;
+                copy[c++] = 0xFF;
+                copy[c++] = 0xFF;
+                copy[c++] = 3;
             }
+
             WriteIfChanged(p, -1, lookup.Offset, copy);
         }
     }
@@ -515,14 +681,21 @@ public sealed class TypeChart
         if (overlay < 0)
         {
             if (EncounterLocations.DecompressedArm9Copy(p.Rom).AsSpan(offset, bytes.Length).SequenceEqual(bytes))
+            {
                 return;
+            }
+
             p.Rom.DecompressArm9();
             bytes.CopyTo(p.Rom.Arm9, offset);
             return;
         }
-        var data = p.Rom.GetOverlay(overlay);
+
+        byte[] data = p.Rom.GetOverlay(overlay);
         if (data.AsSpan(offset, bytes.Length).SequenceEqual(bytes))
+        {
             return;
+        }
+
         data = (byte[])data.Clone();
         bytes.CopyTo(data, offset);
         p.Rom.SetOverlay(overlay, data);

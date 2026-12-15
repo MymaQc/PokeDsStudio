@@ -1,6 +1,7 @@
 using PokeDsStudio.Core;
 using PokeDsStudio.Core.Games;
 using PokeDsStudio.Core.Items;
+using PokeDsStudio.Core.Pokemon;
 using PokeDsStudio.Core.Randomizer;
 using PokeDsStudio.Core.Trainers;
 using PokeDsStudio.Nds.Rom;
@@ -14,10 +15,13 @@ public class FieldItemTests
 {
     private static string? RomPath(string name)
     {
-        var dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
+        string? dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
         if (string.IsNullOrEmpty(dir))
+        {
             return null;
-        var path = Path.Combine(dir, name + ".nds");
+        }
+
+        string path = Path.Combine(dir, name + ".nds");
         return TestRoms.Accept(path);
     }
 
@@ -44,16 +48,19 @@ public class FieldItemTests
     public void ReadsKnownFieldItems(string rom, int visible, int hidden, int index, int item, int hidden0, string place)
     {
         if (RomPath(rom) is not { } path)
+        {
             return;
+        }
+
         var project = RomProject.Open(path);
-        var items = project.LoadFieldItems();
-        Assert.Equal(visible, items.Count(i => !i.Hidden));
-        Assert.Equal(hidden, items.Count(i => i.Hidden));
-        var v = items.Single(i => !i.Hidden && i.Index == index);
+        List<FieldItem> items = project.LoadFieldItems();
+        Assert.Equal(visible, items.Count(i => !i.IsHidden));
+        Assert.Equal(hidden, items.Count(i => i.IsHidden));
+        FieldItem v = items.Single(i => !i.IsHidden && i.Index == index);
         Assert.Equal(item, v.Item);
         Assert.Equal(1, v.Quantity);
         Assert.Contains(place, v.Locations);
-        Assert.Equal(hidden0, items.Single(i => i.Hidden && i.Index == 0).Item);
+        Assert.Equal(hidden0, items.Single(i => i.IsHidden && i.Index == 0).Item);
         // Locations found for almost all items.
         Assert.True(items.Count(i => i.Locations.Count > 0) >= items.Count * 9 / 10);
         // All the items read are existing items.
@@ -65,35 +72,44 @@ public class FieldItemTests
     public void WriteThenRestoreIsByteExact(string rom)
     {
         if (RomPath(rom) is not { } path)
+        {
             return;
+        }
+
         var project = RomProject.Open(path);
         var scriptsBefore = project.GetNarc(GameFile.Scripts).Files.Select(f => f.ToArray()).ToList();
-        var arm9Before = project.GetArm9View().ToArray();
-        var items = project.LoadFieldItems(withLocations: false);
+        byte[] arm9Before = project.GetArm9View().ToArray();
+        List<FieldItem> items = project.LoadFieldItems(shouldIncludeLocations: false);
         Assert.NotEmpty(items);
         Assert.Equal(0, project.SaveFieldItems(items)); // nothing modified: nothing written
 
         var originals = items.Select(i => (i.Item, i.Quantity)).ToList();
-        foreach (var it in items)
+        foreach (FieldItem it in items)
         {
             it.Item = it.Item == ItemCatalog.Potion ? ItemCatalog.PokeBall : ItemCatalog.Potion;
             it.Quantity = 3;
         }
+
         Assert.Equal(items.Count, project.SaveFieldItems(items));
-        var reread = project.LoadFieldItems(withLocations: false);
+        List<FieldItem> reread = project.LoadFieldItems(shouldIncludeLocations: false);
         Assert.Equal(items.Count, reread.Count);
         Assert.All(reread, i => Assert.Equal(3, i.Quantity));
 
         for (int k = 0; k < items.Count; k++)
+        {
             (items[k].Item, items[k].Quantity) = originals[k];
+        }
+
         project.SaveFieldItems(items);
 
-        var scriptsAfter = project.GetNarc(GameFile.Scripts).Files;
+        List<byte[]> scriptsAfter = project.GetNarc(GameFile.Scripts).Files;
         Assert.Equal(scriptsBefore.Count, scriptsAfter.Count);
         for (int f = 0; f < scriptsBefore.Count; f++)
+        {
             Assert.True(scriptsBefore[f].AsSpan().SequenceEqual(scriptsAfter[f]), $"script file {f} differs");
+        }
         // ARM9: only the "compression end" field (4 bytes) may change, since the ARM9 is decompressed.
-        var arm9After = project.GetArm9View();
+        byte[] arm9After = project.GetArm9View();
         Assert.Equal(arm9Before.Length, arm9After.Length);
         Assert.InRange(Enumerable.Range(0, arm9Before.Length).Count(i => arm9Before[i] != arm9After[i]), 0, 4);
     }
@@ -103,41 +119,50 @@ public class FieldItemTests
     public void ModifiedItemsAndShopsSurviveSaveAndReload(string rom)
     {
         if (RomPath(rom) is not { } path)
+        {
             return;
+        }
+
         var project = RomProject.Open(path);
-        var items = project.LoadFieldItems(withLocations: false);
-        var v0 = items.First(i => !i.Hidden);
-        var h0 = items.First(i => i.Hidden);
+        List<FieldItem> items = project.LoadFieldItems(shouldIncludeLocations: false);
+        FieldItem v0 = items.First(i => !i.IsHidden);
+        FieldItem h0 = items.First(i => i.IsHidden);
         v0.Item = 50; // Rare Candy
         v0.Quantity = 5;
         h0.Item = 1;  // Master Ball
         h0.Quantity = 2;
         Assert.Equal(2, project.SaveFieldItems(items));
 
-        var shops = project.LoadShops();
+        ShopSet? shops = project.LoadShops();
         int shopItem = 0;
         if (shops is not null)
         {
-            var last = shops.Shops[^1].Entries[^1];
+            ShopEntry last = shops.Shops[^1].Entries[^1];
             shopItem = last.Item = last.Item == 26 ? 25 : 26; // Super Potion / Hyper Potion
             project.SaveShops(shops);
         }
 
-        var output = Path.Combine(Path.GetTempPath(), $"pokeds_fielditems_{rom}.nds");
+        string output = Path.Combine(Path.GetTempPath(), $"pokeds_fielditems_{rom}.nds");
         try
         {
             project.Save(output);
             var reloaded = RomProject.Open(output);
-            var again = reloaded.LoadFieldItems(withLocations: false);
+            List<FieldItem> again = reloaded.LoadFieldItems(shouldIncludeLocations: false);
             Assert.Equal(items.Count, again.Count);
-            var rv = again.First(i => !i.Hidden);
-            var rh = again.First(i => i.Hidden);
+            FieldItem rv = again.First(i => !i.IsHidden);
+            FieldItem rh = again.First(i => i.IsHidden);
             Assert.Equal((50, 5), (rv.Item, rv.Quantity));
             Assert.Equal((1, 2), (rh.Item, rh.Quantity));
             for (int k = 0; k < items.Count; k++)
+            {
                 Assert.Equal(items[k].Item, again[k].Item);
+            }
+
             if (shops is not null)
+            {
                 Assert.Equal(shopItem, reloaded.LoadShops()!.Shops[^1].Entries[^1].Item);
+            }
+
             Assert.True(NdsRom.Load(output).Header.IsCrcValid);
         }
         finally
@@ -151,9 +176,12 @@ public class FieldItemTests
     public void ReadsShops(string rom)
     {
         if (RomPath(rom) is not { } path)
+        {
             return;
+        }
+
         var project = RomProject.Open(path);
-        var shops = project.LoadShops();
+        ShopSet? shops = project.LoadShops();
         switch (project.Game.Family)
         {
             case GameFamily.Black2White2:
@@ -171,14 +199,14 @@ public class FieldItemTests
                 break;
             default:
                 Assert.NotNull(shops);
-                var common = shops.Shops[0];
+                Shop common = shops.Shops[0];
                 Assert.Equal(Gen4Shops.OriginalCommonItems.Select(i => (int)i), common.Entries.Select(e => e.Item));
                 Assert.All(common.Entries, e => Assert.InRange(e.Badges ?? -1, 0, 8));
                 Assert.Equal([146, 14], shops.Shops[1].Entries.Select(e => e.Item)); // Air Mail, Heal Ball
                 break;
         }
         // Without modification, saving touches nothing.
-        var arm9 = project.Rom.Arm9;
+        byte[] arm9 = project.Rom.Arm9;
         shops!.Save(project);
         Assert.Same(arm9, project.Rom.Arm9);
     }
@@ -188,66 +216,91 @@ public class FieldItemTests
     public void RandomizationKeepsProgressionItems(string rom)
     {
         if (RomPath(rom) is not { } path)
+        {
             return;
+        }
+
         var project = RomProject.Open(path);
         var cat = ItemCatalog.Load(project);
-        var before = project.LoadFieldItems(withLocations: false);
-        var trainersBefore = project.LoadTrainers();
+        List<FieldItem> before = project.LoadFieldItems(shouldIncludeLocations: false);
+        List<Trainer> trainersBefore = project.LoadTrainers();
         var personalBefore = project.LoadPersonal().Select(p => p.HeldItems.ToArray()).ToList();
 
         var settings = new RandomizerSettings { Seed = 4242 };
-        var steps = ItemSteps.Create(new ItemRandomizerSettings
+        IReadOnlyList<IRandomizerStep> steps = ItemSteps.Create(new ItemRandomizerSettings
         {
             FieldItems = FieldItemsMode.Random,
-            FieldItemsKeepTms = true,
+            ShouldKeepFieldItemTms = true,
             ShopItems = ShopItemsMode.Random,
-            RandomizeWildHeldItems = true,
-            RandomizeTrainerHeldItems = true,
+            ShouldRandomizeWildHeldItems = true,
+            ShouldRandomizeTrainerHeldItems = true,
         });
         new Randomizer(steps).Run(project, settings);
 
-        var after = project.LoadFieldItems(withLocations: false);
+        List<FieldItem> after = project.LoadFieldItems(shouldIncludeLocations: false);
         Assert.Equal(before.Count, after.Count);
         int changed = 0;
         for (int k = 0; k < before.Count; k++)
         {
-            int b = before[k].Item, a = after[k].Item;
+            int b = before[k].Item;
+            int a = after[k].Item;
             if (cat.IsKeyItem(b) || cat.IsHm(b) || !cat.IsOrdinary(b))
+            {
                 Assert.Equal(b, a); // rare items, HMs, special items: untouched
+            }
             else if (cat.IsTm(b))
+            {
                 Assert.True(cat.IsTm(a), $"la CT n°{k} est devenue {cat.Name(a)}");
+            }
             else
+            {
                 Assert.True(cat.IsOrdinary(a) && !cat.IsTm(a) && !cat.IsKeyItem(a) && !cat.IsHm(a), cat.Name(a));
+            }
+
             if (a != b)
+            {
                 changed++;
+            }
         }
+
         Assert.True(changed > before.Count / 2);
 
-        var shops = project.LoadShops();
+        ShopSet? shops = project.LoadShops();
         if (shops is not null)
         {
-            foreach (var shop in shops.Shops)
+            foreach (Shop shop in shops.Shops)
+            {
                 Assert.All(shop.Entries, e => Assert.True(e.Item is ItemCatalog.PokeBall or ItemCatalog.Potion
                     || cat.IsOrdinary(e.Item) && e.Item != ItemCatalog.MasterBall && !cat.IsTm(e.Item), cat.Name(e.Item)));
+            }
+
             Assert.Contains(shops.Shops.Where(s => s.IsMart), s => s.Entries.Any(e => e.Item == ItemCatalog.PokeBall));
             Assert.Contains(shops.Shops.Where(s => s.IsMart), s => s.Entries.Any(e => e.Item == ItemCatalog.Potion));
         }
 
         // Held items: empty slots stay empty, the trainer format does not change.
-        var personalAfter = project.LoadPersonal();
+        List<PokemonPersonal> personalAfter = project.LoadPersonal();
         for (int i = 0; i < personalBefore.Count; i++)
+        {
             for (int k = 0; k < 3; k++)
+            {
                 Assert.Equal(personalBefore[i][k] == 0, personalAfter[i].HeldItems[k] == 0);
-        var trainersAfter = project.LoadTrainers();
+            }
+        }
+
+        List<Trainer> trainersAfter = project.LoadTrainers();
         for (int t = 0; t < trainersBefore.Count; t++)
         {
             Assert.Equal(trainersBefore[t].HasItems, trainersAfter[t].HasItems);
             for (int m = 0; m < trainersBefore[t].Team.Count; m++)
             {
-                int b = trainersBefore[t].Team[m].HeldItem, a = trainersAfter[t].Team[m].HeldItem;
+                int b = trainersBefore[t].Team[m].HeldItem;
+                int a = trainersAfter[t].Team[m].HeldItem;
                 Assert.Equal(b == 0, a == 0);
                 if (a != 0)
+                {
                     Assert.True(b == a || cat.HasHoldEffect(a));
+                }
             }
         }
     }
@@ -257,12 +310,15 @@ public class FieldItemTests
     public void ShuffleKeepsTheSameItems(string rom)
     {
         if (RomPath(rom) is not { } path)
+        {
             return;
+        }
+
         var project = RomProject.Open(path);
-        var before = project.LoadFieldItems(withLocations: false).Select(i => (i.Item, i.Quantity)).OrderBy(x => x).ToList();
-        var steps = ItemSteps.Create(new ItemRandomizerSettings { FieldItems = FieldItemsMode.Shuffle, FieldItemsKeepTms = false });
+        var before = project.LoadFieldItems(shouldIncludeLocations: false).Select(i => (i.Item, i.Quantity)).OrderBy(x => x).ToList();
+        IReadOnlyList<IRandomizerStep> steps = ItemSteps.Create(new ItemRandomizerSettings { FieldItems = FieldItemsMode.Shuffle, ShouldKeepFieldItemTms = false });
         new Randomizer(steps).Run(project, new RandomizerSettings { Seed = 7 });
-        var after = project.LoadFieldItems(withLocations: false).Select(i => (i.Item, i.Quantity)).OrderBy(x => x).ToList();
+        var after = project.LoadFieldItems(shouldIncludeLocations: false).Select(i => (i.Item, i.Quantity)).OrderBy(x => x).ToList();
         Assert.Equal(before, after);
     }
 }

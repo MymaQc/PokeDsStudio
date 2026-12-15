@@ -41,8 +41,8 @@ public static class EncounterLocations
     {
         try
         {
-            var (bank, minLines) = LocationNamesBank(project.Game.Family);
-            var lines = project.GetText(bank).Lines;
+            (int bank, int minLines) = LocationNamesBank(project.Game.Family);
+            List<string> lines = project.GetText(bank).Lines;
             return lines.Count >= minLines ? lines : [];
         }
         catch (Exception)
@@ -74,18 +74,30 @@ public static class EncounterLocations
     {
         var result = new List<string>[encounterCount];
         for (int i = 0; i < encounterCount; i++)
+        {
             result[i] = [];
-        var names = LoadLocationNames(project);
+        }
+
+        IReadOnlyList<string> names = LoadLocationNames(project);
         if (names.Count == 0)
+        {
             return result;
-        foreach (var (enc, loc) in LoadMapHeaders(project, encounterCount))
+        }
+
+        foreach ((int enc, int loc) in LoadMapHeaders(project, encounterCount))
         {
             if (enc < 0 || enc >= encounterCount || loc < 0 || loc >= names.Count)
+            {
                 continue;
-            var name = names[loc].Trim();
+            }
+
+            string name = names[loc].Trim();
             if (name.Length > 0 && !result[enc].Contains(name))
+            {
                 result[enc].Add(name);
+            }
         }
+
         return result;
     }
 
@@ -93,7 +105,7 @@ public static class EncounterLocations
 
     private static List<(int, int)> ReadGen5Headers(RomProject project)
     {
-        var data = Narc.Parse(project.Rom.GetFile(Gen5ZoneHeaders))[0];
+        byte[] data = Narc.Parse(project.Rom.GetFile(Gen5ZoneHeaders))[0];
         var list = new List<(int, int)>(data.Length / Gen5HeaderSize);
         for (int o = 0; o + Gen5HeaderSize <= data.Length; o += Gen5HeaderSize)
         {
@@ -101,6 +113,7 @@ public static class EncounterLocations
             int wild = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(o + 20)) & 0x1FFF;
             list.Add((wild == 0x1FFF ? -1 : wild, data[o + 26]));
         }
+
         return list;
     }
 
@@ -108,8 +121,8 @@ public static class EncounterLocations
 
     private static List<(int, int)> ReadGen4Headers(RomProject project, int encounterCount)
     {
-        var arm9 = DecompressedArm9Copy(project.Rom);
-        var family = project.Game.Family;
+        byte[] arm9 = DecompressedArm9Copy(project.Rom);
+        GameFamily family = project.Game.Family;
         int start = FindGen4HeaderTable(arm9, family, encounterCount, out int count);
         var list = new List<(int, int)>(count);
         for (int i = 0; i < count; i++)
@@ -127,6 +140,7 @@ public static class EncounterLocations
                     break;
             }
         }
+
         return list;
     }
 
@@ -136,32 +150,45 @@ public static class EncounterLocations
     /// </summary>
     internal static int FindGen4HeaderTable(byte[] a, GameFamily family, int encounterCount, out int count)
     {
-        bool hg = family == GameFamily.HeartGoldSoulSilver;
+        bool isHgss = family == GameFamily.HeartGoldSoulSilver;
         bool Music(int o) => U16(a, o) is >= 1000 and < 2000;
         bool Valid(int o)
         {
             if (o + Gen4HeaderSize > a.Length)
+            {
                 return false;
-            if (hg)
+            }
+
+            if (isHgss)
+            {
                 return (a[o] < encounterCount || a[o] == 0xFF) && U16(a, o + 4) < 1000 && Music(o + 12) && Music(o + 14);
+            }
+
             int wild = U16(a, o + 14);
-            bool locOk = family == GameFamily.Platinum || U16(a, o + 18) < 300;
-            return (wild < encounterCount || wild == 0xFFFF) && locOk && Music(o + 10) && Music(o + 12);
+            bool isLocationValid = family == GameFamily.Platinum || U16(a, o + 18) < 300;
+            return (wild < encounterCount || wild == 0xFFFF) && isLocationValid && Music(o + 10) && Music(o + 12);
         }
 
-        int best = 0, bestStart = -1;
+        int best = 0;
+        int bestStart = -1;
         for (int s = 0; s + Gen4HeaderSize <= a.Length; s += 4)
         {
             int n = 0;
             while (Valid(s + n * Gen4HeaderSize))
+            {
                 n++;
+            }
+
             if (n > best)
             {
                 best = n;
                 bestStart = s;
             }
+
             if (n > 10)
+            {
                 s += (n - 1) * Gen4HeaderSize / 4 * 4;
+            }
         }
         // A real table has several hundred headers.
         count = best >= 100 ? best : 0;
@@ -171,18 +198,27 @@ public static class EncounterLocations
     /// <summary>Decompressed copy of the ARM9, without touching <see cref="NdsRom.Arm9"/>.</summary>
     internal static byte[] DecompressedArm9Copy(NdsRom rom)
     {
-        var arm9 = rom.Arm9;
+        byte[] arm9 = rom.Arm9;
         int mp = rom.FindModuleParamsOffset();
         if (mp < 0)
+        {
             return arm9;
+        }
+
         uint compEnd = BinaryPrimitives.ReadUInt32LittleEndian(arm9.AsSpan(mp + 0x14));
         if (compEnd == 0)
+        {
             return arm9;
+        }
+
         int compLen = (int)(compEnd - rom.Header.Arm9RamAddress);
         if (compLen <= 0 || compLen > arm9.Length)
+        {
             return arm9;
-        var decompressed = Blz.Decompress(arm9.AsSpan(0, compLen));
-        var result = new byte[decompressed.Length + (arm9.Length - compLen)];
+        }
+
+        byte[] decompressed = Blz.Decompress(arm9.AsSpan(0, compLen));
+        byte[] result = new byte[decompressed.Length + (arm9.Length - compLen)];
         decompressed.CopyTo(result, 0);
         arm9.AsSpan(compLen).CopyTo(result.AsSpan(decompressed.Length));
         return result;

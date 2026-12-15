@@ -13,7 +13,7 @@ public partial class ShopEditorViewModel : ObservableObject
     private readonly RomProject _project;
     private readonly ShopSet? _shops;
     private readonly Dictionary<int, Bitmap?> _icons = [];
-    private bool _modified;
+    private bool _isModified;
 
     [ObservableProperty] private ShopViewModel? _selected;
 
@@ -33,15 +33,28 @@ public partial class ShopEditorViewModel : ObservableObject
         Message = ShopSet.UnsupportedReason(project);
         if (Message is null)
         {
-            try { _shops = project.LoadShops(); }
-            catch (Exception ex) { Message = $"Lecture des boutiques impossible : {ex.Message}"; }
+            try
+            {
+                _shops = project.LoadShops();
+            }
+            catch (Exception ex)
+            {
+                Message = $"Lecture des boutiques impossible : {ex.Message}";
+            }
+
             if (_shops is null)
+            {
                 Message ??= "Boutiques introuvables dans cette ROM.";
+            }
         }
+
         if (_shops is not null)
         {
-            foreach (var shop in _shops.Shops)
+            foreach (Shop shop in _shops.Shops)
+            {
                 Shops.Add(new ShopViewModel(this, shop));
+            }
+
             Message = project.Game.Family switch
             {
                 Core.Games.GameFamily.BlackWhite =>
@@ -51,32 +64,42 @@ public partial class ShopEditorViewModel : ObservableObject
                 _ => "Les listes sont modifiées sur place : une boutique peut être raccourcie, pas allongée au-delà de sa taille d'origine.",
             };
         }
+
         Selected = Shops.FirstOrDefault();
     }
 
-    public bool IsModified => _modified;
+    public bool IsModified => _isModified;
 
     internal void NotifyModified()
     {
-        _modified = true;
+        _isModified = true;
         OnPropertyChanged(nameof(IsModified));
     }
 
     internal Bitmap? LoadIcon(int itemId)
     {
         if (!HasIcons)
+        {
             return null;
-        if (!_icons.TryGetValue(itemId, out var icon))
+        }
+
+        if (!_icons.TryGetValue(itemId, out Bitmap? icon))
+        {
             _icons[itemId] = icon = Imaging.ToBitmap(_project.GetItemIcon(itemId));
+        }
+
         return icon;
     }
 
     public void ApplyChanges()
     {
-        if (_shops is null || !_modified)
+        if (_shops is null || !_isModified)
+        {
             return;
+        }
+
         _project.SaveShops(_shops);
-        _modified = false;
+        _isModified = false;
         OnPropertyChanged(nameof(IsModified));
     }
 }
@@ -91,8 +114,10 @@ public partial class ShopViewModel : ObservableObject
     {
         Owner = owner;
         Data = data;
-        foreach (var e in data.Entries)
+        foreach (ShopEntry e in data.Entries)
+        {
             Entries.Add(new ShopEntryViewModel(this, e));
+        }
     }
 
     public string Name => Data.Name;
@@ -116,7 +141,10 @@ public partial class ShopViewModel : ObservableObject
     internal void Remove(ShopEntryViewModel entry)
     {
         if (!CanRemove)
+        {
             return;
+        }
+
         Data.Entries.Remove(entry.Data);
         Entries.Remove(entry);
         Changed();
@@ -127,8 +155,11 @@ public partial class ShopViewModel : ObservableObject
         OnPropertyChanged(nameof(SizeInfo));
         OnPropertyChanged(nameof(CanAdd));
         AddCommand.NotifyCanExecuteChanged();
-        foreach (var e in Entries)
+        foreach (ShopEntryViewModel e in Entries)
+        {
             e.RefreshRemove();
+        }
+
         Owner.NotifyModified();
     }
 }
@@ -164,7 +195,10 @@ public partial class ShopEntryViewModel : ObservableObject
         set
         {
             if (value <= 0 || value >= ItemNames.Count || value == Data.Item)
+            {
                 return;
+            }
+
             Data.Item = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(Icon));
@@ -182,7 +216,10 @@ public partial class ShopEntryViewModel : ObservableObject
         {
             int v = Math.Clamp(value, 0, 8);
             if (Data.Badges is null || v == Data.Badges)
+            {
                 return;
+            }
+
             Data.Badges = v;
             OnPropertyChanged();
             Shop.Owner.NotifyModified();

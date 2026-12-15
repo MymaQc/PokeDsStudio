@@ -11,10 +11,13 @@ namespace PokeDsStudio.Core.Randomizer;
 /// </summary>
 public sealed class MapMusicStep : IRandomizerStep
 {
+    /// <inheritdoc />
     public string Name => "Musique des zones";
 
+    /// <inheritdoc />
     public bool IsEnabled(RandomizerSettings s) => s.MapMusic != MusicMode.Unchanged;
 
+    /// <inheritdoc />
     public void Apply(RandomizerContext ctx)
     {
         var table = MapMusicTable.Load(ctx.Project);
@@ -23,6 +26,7 @@ public sealed class MapMusicStep : IRandomizerStep
             ctx.Log.Warn("En-têtes de cartes introuvables : musique inchangée.");
             return;
         }
+
         var sdat = SdatInfo.Load(ctx.Project);
         string Track(int id) => sdat?.Name(id) ?? $"Séquence {id}";
         string Label(Unit u) => string.Join(" / ", u.Music.Distinct().Select(Track));
@@ -35,19 +39,24 @@ public sealed class MapMusicStep : IRandomizerStep
         // Distinct sets of tracks (in area order: deterministic).
         var units = new List<Unit>();
         var byKey = new Dictionary<string, Unit>();
-        foreach (var e in table.Entries)
+        foreach (MapMusicEntry e in table.Entries)
         {
             if (e.Music.Any(IsFixed))
+            {
                 continue;
-            var key = Unit.KeyOf(e.Music);
-            if (!byKey.TryGetValue(key, out var u))
+            }
+
+            string key = Unit.KeyOf(e.Music);
+            if (!byKey.TryGetValue(key, out Unit? u))
             {
                 u = new Unit([.. e.Music]);
                 byKey[key] = u;
                 units.Add(u);
             }
+
             u.Zones++;
         }
+
         if (units.Count < 2)
         {
             ctx.Log.Warn("Pas assez de musiques de zone différentes : musique inchangée.");
@@ -64,28 +73,38 @@ public sealed class MapMusicStep : IRandomizerStep
                 int j = rng.Next(i + 1);
                 (targets[i], targets[j]) = (targets[j], targets[i]);
             }
+
             var map = new Dictionary<string, Unit>();
             for (int i = 0; i < units.Count; i++)
             {
                 map[units[i].Key] = targets[i];
                 ctx.Log.Line($"{Label(units[i])} → {Label(targets[i])} ({units[i].Zones} zone(s))");
             }
-            foreach (var e in table.Entries)
+
+            foreach (MapMusicEntry e in table.Entries)
             {
-                if (!map.TryGetValue(Unit.KeyOf(e.Music), out var target))
+                if (!map.TryGetValue(Unit.KeyOf(e.Music), out Unit? target))
+                {
                     continue;
+                }
+
                 Assign(e, target.Music);
             }
         }
         else
         {
-            foreach (var e in table.Entries)
+            foreach (MapMusicEntry e in table.Entries)
             {
                 if (e.Music.Any(IsFixed))
+                {
                     continue;
-                var target = units[rng.Next(units.Count)];
+                }
+
+                Unit target = units[rng.Next(units.Count)];
                 if (Assign(e, target.Music))
+                {
                     ctx.Log.Line($"{MapMusicTable.ZoneTitle(e)} : {string.Join(" / ", e.Original.Distinct().Select(Track))} → {Label(target)}");
+                }
             }
         }
 
@@ -97,9 +116,9 @@ public sealed class MapMusicStep : IRandomizerStep
     /// <summary>Replaces the music of an area (both sets have the same size). True if something changes.</summary>
     private static bool Assign(MapMusicEntry e, int[] music)
     {
-        bool diff = !e.Music.AsSpan().SequenceEqual(music);
+        bool isDifferent = !e.Music.AsSpan().SequenceEqual(music);
         music.CopyTo(e.Music, 0);
-        return diff;
+        return isDifferent;
     }
 
     private sealed class Unit(int[] music)
@@ -118,10 +137,13 @@ public sealed class MapMusicStep : IRandomizerStep
 /// </summary>
 public sealed class BattleMusicStep : IRandomizerStep
 {
+    /// <inheritdoc />
     public string Name => "Musique de combat";
 
-    public bool IsEnabled(RandomizerSettings s) => s.BattleMusic;
+    /// <inheritdoc />
+    public bool IsEnabled(RandomizerSettings s) => s.ShouldRandomizeBattleMusic;
 
+    /// <inheritdoc />
     public void Apply(RandomizerContext ctx)
     {
         if (BattleMusicTable.Load(ctx.Project) is not { } table)
@@ -129,16 +151,23 @@ public sealed class BattleMusicStep : IRandomizerStep
             ctx.Log.Warn("Musiques de combat non prises en charge pour ce jeu : inchangées.");
             return;
         }
+
         var sdat = SdatInfo.Load(ctx.Project);
         string Track(int id) => sdat?.Name(id) ?? $"Séquence {id}";
         var themes = table.Entries.Select(e => e.Music).Distinct().ToList();
-        var targets = themes.ToArray();
+        int[] targets = themes.ToArray();
         new Random(unchecked((int)(ctx.Settings.Seed ^ (ctx.Settings.Seed >> 32))) ^ 0x626174).Shuffle(targets);
         var map = themes.Zip(targets).ToDictionary(x => x.First, x => x.Second);
-        foreach (var e in table.Entries)
+        foreach (BattleMusicEntry e in table.Entries)
+        {
             e.Music = map[e.Music];
-        foreach (var (from, to) in map)
+        }
+
+        foreach ((int from, int to) in map)
+        {
             ctx.Log.Line($"{Track(from)} → {Track(to)} ({table.Entries.Count(e => e.Original == from)} type(s) de combat)");
+        }
+
         table.Save(ctx.Project);
     }
 }

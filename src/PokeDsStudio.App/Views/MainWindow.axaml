@@ -20,24 +20,24 @@
     <!-- Menu-->
     <Menu DockPanel.Dock="Top" Padding="8,2">
       <MenuItem Header="_Fichier">
-        <MenuItem Header="_Ouvrir une ROM ou un projet…" InputGesture="Ctrl+O" Click="OnOpen" IsEnabled="{Binding !IsBusy}" />
+        <MenuItem Header="_Ouvrir une ROM ou un projet…" InputGesture="Ctrl+O" Click="OnOpenAsync" IsEnabled="{Binding !IsBusy}" />
         <Separator />
-        <MenuItem Header="_Enregistrer le projet" InputGesture="Ctrl+S" Click="OnSaveProject" IsEnabled="{Binding IsRomLoaded}" />
-        <MenuItem Header="Enregistrer le projet _sous…" InputGesture="Ctrl+Shift+S" Click="OnSaveProjectAs" IsEnabled="{Binding IsRomLoaded}" />
+        <MenuItem Header="_Enregistrer le projet" InputGesture="Ctrl+S" Click="OnSaveProjectAsync" IsEnabled="{Binding IsRomLoaded}" />
+        <MenuItem Header="Enregistrer le projet _sous…" InputGesture="Ctrl+Shift+S" Click="OnSaveProjectAsAsync" IsEnabled="{Binding IsRomLoaded}" />
         <Separator />
-        <MenuItem Header="E_xporter la ROM…" InputGesture="Ctrl+E" Click="OnSaveRom" IsEnabled="{Binding IsRomLoaded}" />
-        <MenuItem Header="Générer un _rapport HTML…" Click="OnSaveReport" IsEnabled="{Binding IsRomLoaded}" />
+        <MenuItem Header="E_xporter la ROM…" InputGesture="Ctrl+E" Click="OnSaveRomAsync" IsEnabled="{Binding IsRomLoaded}" />
+        <MenuItem Header="Générer un _rapport HTML…" Click="OnSaveReportAsync" IsEnabled="{Binding IsRomLoaded}" />
         <Separator />
-        <MenuItem Header="_Tester dans l'émulateur" InputGesture="F5" Click="OnTestInEmulator" IsEnabled="{Binding IsRomLoaded}" />
-        <MenuItem Header="Choisir l'é_mulateur…" Click="OnChooseEmulator" />
+        <MenuItem Header="_Tester dans l'émulateur" InputGesture="F5" Click="OnTestInEmulatorAsync" IsEnabled="{Binding IsRomLoaded}" />
+        <MenuItem Header="Choisir l'é_mulateur…" Click="OnChooseEmulatorAsync" />
         <Separator />
         <MenuItem Header="_Quitter" Click="OnQuit" />
       </MenuItem>
       <MenuItem Header="É_dition">
-        <MenuItem Header="_Annuler" InputGesture="Ctrl+Z" Click="OnUndo" IsEnabled="{Binding CanUndo}" />
-        <MenuItem Header="_Rétablir" InputGesture="Ctrl+Y" Click="OnRedo" IsEnabled="{Binding CanRedo}" />
+        <MenuItem Header="_Annuler" InputGesture="Ctrl+Z" Click="OnUndoAsync" IsEnabled="{Binding CanUndo}" />
+        <MenuItem Header="_Rétablir" InputGesture="Ctrl+Y" Click="OnRedoAsync" IsEnabled="{Binding CanRedo}" />
         <Separator />
-        <MenuItem Header="_Vérifier le projet…" Click="OnValidate" IsEnabled="{Binding IsRomLoaded}" />
+        <MenuItem Header="_Vérifier le projet…" Click="OnValidateAsync" IsEnabled="{Binding IsRomLoaded}" />
       </MenuItem>
       <MenuItem Header="_Affichage">
         <MenuItem Header="_Thème">
@@ -57,10 +57,10 @@
           <TextBlock Classes="muted" Text="{Binding GameDetails}" />
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <Button Content="Annuler" Click="OnUndo" IsEnabled="{Binding CanUndo}" ToolTip.Tip="{Binding UndoTip}" />
-          <Button Content="Rétablir" Click="OnRedo" IsEnabled="{Binding CanRedo}" ToolTip.Tip="{Binding RedoTip}" />
-          <Button Content="Ouvrir…" Click="OnOpen" IsEnabled="{Binding !IsBusy}" ToolTip.Tip="Ouvrir une ROM (.nds) ou un projet (.pdsproj) — Ctrl+O" />
-          <Button Content="Enregistrer le projet" Click="OnSaveProject" ToolTip.Tip="Enregistre vos modifications dans un projet .pdsproj (sans la ROM) — Ctrl+S">
+          <Button Content="Annuler" Click="OnUndoAsync" IsEnabled="{Binding CanUndo}" ToolTip.Tip="{Binding UndoTip}" />
+          <Button Content="Rétablir" Click="OnRedoAsync" IsEnabled="{Binding CanRedo}" ToolTip.Tip="{Binding RedoTip}" />
+          <Button Content="Ouvrir…" Click="OnOpenAsync" IsEnabled="{Binding !IsBusy}" ToolTip.Tip="Ouvrir une ROM (.nds) ou un projet (.pdsproj) — Ctrl+O" />
+          <Button Content="Enregistrer le projet" Click="OnSaveProjectAsync" ToolTip.Tip="Enregistre vos modifications dans un projet .pdsproj (sans la ROM) — Ctrl+S">
             <Button.IsEnabled>
               <MultiBinding Converter="{x:Static BoolConverters.And}">
                 <Binding Path="IsRomLoaded" />
@@ -68,7 +68,7 @@
               </MultiBinding>
             </Button.IsEnabled>
           </Button>
-          <Button Content="▶ Tester" Click="OnTestInEmulator"
+          <Button Content="▶ Tester" Click="OnTestInEmulatorAsync"
                   ToolTip.Tip="Crée une ROM de test et la lance dans votre émulateur (melonDS, DeSmuME…) — F5">
             <Button.IsEnabled>
               <MultiBinding Converter="{x:Static BoolConverters.And}">
@@ -77,7 +77,7 @@
               </MultiBinding>
             </Button.IsEnabled>
           </Button>
-          <Button Content="Exporter la ROM…" Classes="accent" Click="OnSaveRom" ToolTip.Tip="Vérifie le projet puis crée une nouvelle ROM jouable — Ctrl+E">
+          <Button Content="Exporter la ROM…" Classes="accent" Click="OnSaveRomAsync" ToolTip.Tip="Vérifie le projet puis crée une nouvelle ROM jouable — Ctrl+E">
             <Button.IsEnabled>
               <MultiBinding Converter="{x:Static BoolConverters.And}">
                 <Binding Path="IsRomLoaded" />
@@ -98,7 +98,7 @@
       </StackPanel>
     </Border>
 
-    <TabControl x:Name="Tabs" TabStripPlacement="Left" Padding="0" SelectionChanged="OnTabChanged">
+    <TabControl x:Name="Tabs" TabStripPlacement="Left" Padding="0" SelectionChanged="OnTabChangedAsync">
       <TabItem Header="Accueil">
         <ScrollViewer>
           <StackPanel Margin="24" Spacing="12" MaxWidth="900" HorizontalAlignment="Left">
@@ -126,7 +126,7 @@
                 <TextBox Text="{Binding ProjectNotes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60" Watermark="Idées, réglages utilisés, choses à vérifier…" />
                 <TextBlock Text="Historique (du plus ancien au plus récent)" />
                 <ListBox x:Name="HistoryList" ItemsSource="{Binding HistoryLabels}" SelectedIndex="{Binding HistoryIndex, Mode=OneWay}" MaxHeight="220" />
-                <Button Content="Revenir à l’état sélectionné" Click="OnGoToHistory" IsEnabled="{Binding !IsBusy}" />
+                <Button Content="Revenir à l’état sélectionné" Click="OnGoToHistoryAsync" IsEnabled="{Binding !IsBusy}" />
               </StackPanel>
             </Border>
             <Border Classes="card" IsVisible="{Binding !!Warnings.Count}">

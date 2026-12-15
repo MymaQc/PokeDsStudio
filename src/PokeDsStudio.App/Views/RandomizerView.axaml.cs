@@ -7,8 +7,8 @@ namespace PokeDsStudio.App.Views;
 
 public partial class RandomizerView : UserControl
 {
-    private static readonly FilePickerFileType NdsFiles = new("ROM Nintendo DS") { Patterns = ["*.nds"] };
-    private static readonly FilePickerFileType JsonFiles = new("Réglages PokeDsStudio") { Patterns = ["*.json"] };
+    private static readonly FilePickerFileType s_ndsFiles = new("ROM Nintendo DS") { Patterns = ["*.nds"] };
+    private static readonly FilePickerFileType s_jsonFiles = new("Réglages PokeDsStudio") { Patterns = ["*.json"] };
 
     public RandomizerView() => InitializeComponent();
 
@@ -18,65 +18,88 @@ public partial class RandomizerView : UserControl
     private void OnNewSeed(object? sender, RoutedEventArgs e) => ViewModel?.NewSeed();
     private void OnApplyShareCode(object? sender, RoutedEventArgs e) => ViewModel?.ApplyShareCode();
 
-    private async void OnLoadSettings(object? sender, RoutedEventArgs e)
+    private async void OnLoadSettingsAsync(object? sender, RoutedEventArgs e)
     {
         if (ViewModel is null || Storage is null)
+        {
             return;
-        var files = await Storage.OpenFilePickerAsync(new FilePickerOpenOptions
+        }
+
+        IReadOnlyList<IStorageFile> files = await Storage.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Ouvrir des réglages",
-            FileTypeFilter = [JsonFiles],
+            FileTypeFilter = [s_jsonFiles],
         });
         if (files.Count > 0 && files[0].TryGetLocalPath() is { } path)
+        {
             ViewModel.LoadJson(path);
+        }
     }
 
-    private async void OnSaveSettings(object? sender, RoutedEventArgs e)
+    private async void OnSaveSettingsAsync(object? sender, RoutedEventArgs e)
     {
         if (ViewModel is null || Storage is null)
+        {
             return;
-        var file = await Storage.SaveFilePickerAsync(new FilePickerSaveOptions
+        }
+
+        IStorageFile? file = await Storage.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = "Enregistrer les réglages",
             SuggestedFileName = "reglages-randomizer.json",
             DefaultExtension = "json",
-            FileTypeChoices = [JsonFiles],
+            FileTypeChoices = [s_jsonFiles],
         });
         if (file?.TryGetLocalPath() is { } path)
+        {
             ViewModel.SaveJson(path);
+        }
     }
 
-    private async void OnRandomizeProject(object? sender, RoutedEventArgs e)
+    private async void OnRandomizeProjectAsync(object? sender, RoutedEventArgs e)
     {
         if (ViewModel is { } vm)
+        {
             await vm.RandomizeProjectAsync();
+        }
     }
 
-    private async void OnRandomizeBatch(object? sender, RoutedEventArgs e)
+    private async void OnRandomizeBatchAsync(object? sender, RoutedEventArgs e)
     {
         if (ViewModel is null || Storage is null)
+        {
             return;
-        var folders = await Storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        }
+
+        IReadOnlyList<IStorageFolder> folders = await Storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
             Title = $"Dossier où créer les {ViewModel.BatchCount} ROM randomisées",
         });
         if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } folder)
+        {
             await ViewModel.RandomizeBatchAsync(folder);
+        }
     }
 
-    private async void OnRandomize(object? sender, RoutedEventArgs e)
+    private async void OnRandomizeAsync(object? sender, RoutedEventArgs e)
     {
         if (ViewModel is null || Storage is null)
+        {
             return;
-        var file = await Storage.SaveFilePickerAsync(new FilePickerSaveOptions
+        }
+
+        IStorageFile? file = await Storage.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = "Enregistrer la ROM randomisée",
             SuggestedFileName = Path.GetFileNameWithoutExtension(ViewModel.SourceName) + $" (randomisée {ViewModel.Seed}).nds",
             DefaultExtension = "nds",
-            FileTypeChoices = [NdsFiles],
+            FileTypeChoices = [s_ndsFiles],
         });
         if (file?.TryGetLocalPath() is not { } path)
+        {
             return;
+        }
+
         await ViewModel.RandomizeAsync(path);
     }
 }

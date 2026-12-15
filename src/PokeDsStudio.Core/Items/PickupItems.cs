@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using PokeDsStudio.Core.Encounters;
+using PokeDsStudio.Nds.Rom;
 
 namespace PokeDsStudio.Core.Items;
 
@@ -12,18 +13,32 @@ namespace PokeDsStudio.Core.Items;
 /// </summary>
 public sealed class PickupItems
 {
-    public const int CommonCount = 18, RareCount = 11;
+    /// <summary>Number of common Pickup items, 18.</summary>
+    public const int CommonCount = 18;
+
+    /// <summary>Number of rare Pickup items, 11.</summary>
+    public const int RareCount = 11;
 
     /// <summary>Start of the common list: Potion, Antidote, Super Potion, Great Ball, Repel, Escape Rope, Full Heal,
     /// Hyper Potion, Ultra Ball, Revive, Rare Candy.</summary>
-    private static readonly ushort[] CommonSignature = [17, 18, 26, 3, 79, 78, 27, 25, 2, 28, 50];
-    /// <summary>Start of the rare list: Hyper Potion, Nugget, King's Rock, Full Restore, Ether.</summary>
-    private static readonly ushort[] RareSignature = [25, 92, 221, 23, 38];
+    private static readonly ushort[] s_commonSignature = [17, 18, 26, 3, 79, 78, 27, 25, 2, 28, 50];
 
+    /// <summary>Start of the rare list: Hyper Potion, Nugget, King's Rock, Full Restore, Ether.</summary>
+    private static readonly ushort[] s_rareSignature = [25, 92, 221, 23, 38];
+
+    /// <summary>Overlay holding the lists, or a negative number if they are in the ARM9.</summary>
     public int Overlay { get; }
+
+    /// <summary>Offset of the common item list.</summary>
     public int CommonOffset { get; }
+
+    /// <summary>Offset of the rare item list.</summary>
     public int RareOffset { get; }
+
+    /// <summary>Item numbers of the common Pickup list.</summary>
     public int[] Common { get; }
+
+    /// <summary>Item numbers of the rare Pickup list.</summary>
     public int[] Rare { get; }
 
     private PickupItems(int overlay, int commonOffset, int rareOffset, int[] common, int[] rare)
@@ -35,6 +50,7 @@ public sealed class PickupItems
         Rare = rare;
     }
 
+    /// <summary>Returns true if the Pickup lists were found in the ROM.</summary>
     public static bool IsSupported(RomProject p) => Load(p) is not null;
 
     /// <summary>Reads the two lists, or null if they are not found (or found several times).</summary>
@@ -42,16 +58,23 @@ public sealed class PickupItems
     {
         int itemCount = p.ItemNames.Count;
         PickupItems? found = null;
-        foreach (var (id, data) in Modules(p))
+        foreach ((int id, byte[] data) in Modules(p))
         {
-            var commons = Find(data, CommonSignature, CommonCount, itemCount);
+            List<int> commons = Find(data, s_commonSignature, CommonCount, itemCount);
             if (commons.Count == 0)
+            {
                 continue;
-            var rares = Find(data, RareSignature, RareCount, itemCount);
+            }
+
+            List<int> rares = Find(data, s_rareSignature, RareCount, itemCount);
             if (commons.Count != 1 || rares.Count != 1 || found is not null)
+            {
                 return null;
+            }
+
             found = new PickupItems(id, commons[0], rares[0], Read(data, commons[0], CommonCount), Read(data, rares[0], RareCount));
         }
+
         return found;
     }
 
@@ -61,7 +84,7 @@ public sealed class PickupItems
     /// </summary>
     public PickupItems ReadFrom(RomProject other)
     {
-        var data = Overlay < 0 ? EncounterLocations.DecompressedArm9Copy(other.Rom) : other.Rom.GetOverlay(Overlay);
+        byte[] data = Overlay < 0 ? EncounterLocations.DecompressedArm9Copy(other.Rom) : other.Rom.GetOverlay(Overlay);
         return new PickupItems(Overlay, CommonOffset, RareOffset, Read(data, CommonOffset, CommonCount), Read(data, RareOffset, RareCount));
     }
 
@@ -70,23 +93,42 @@ public sealed class PickupItems
     public static PickupItems? LoadWithSource(RomProject p)
     {
         if (Load(p) is { } found)
+        {
             return found;
+        }
+
         if (!File.Exists(p.SourcePath))
+        {
             return null;
-        try { return Load(RomProject.Open(p.SourcePath))?.ReadFrom(p); }
-        catch (Exception) { return null; }
+        }
+
+        try
+        {
+            return Load(RomProject.Open(p.SourcePath))?.ReadFrom(p);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
+    /// <summary>Writes the Pickup lists to the ROM; throws if the lists do not have 18 and 11 items.</summary>
     public void Save(RomProject p)
     {
         if (Common.Length != CommonCount || Rare.Length != RareCount)
+        {
             throw new InvalidOperationException("Le Ramassage compte 18 objets courants et 11 objets rares.");
-        var data = Overlay < 0 ? EncounterLocations.DecompressedArm9Copy(p.Rom) : (byte[])p.Rom.GetOverlay(Overlay).Clone();
-        var before = (byte[])data.Clone();
+        }
+
+        byte[] data = Overlay < 0 ? EncounterLocations.DecompressedArm9Copy(p.Rom) : (byte[])p.Rom.GetOverlay(Overlay).Clone();
+        byte[] before = (byte[])data.Clone();
         Write(data, CommonOffset, Common);
         Write(data, RareOffset, Rare);
         if (data.AsSpan().SequenceEqual(before))
+        {
             return;
+        }
+
         if (Overlay < 0)
         {
             p.Rom.DecompressArm9();
@@ -101,11 +143,18 @@ public sealed class PickupItems
     private static IEnumerable<(int Id, byte[] Data)> Modules(RomProject p)
     {
         yield return (-1, EncounterLocations.DecompressedArm9Copy(p.Rom));
-        foreach (var entry in p.Rom.Arm9Overlays)
+        foreach (OverlayEntry entry in p.Rom.Arm9Overlays)
         {
             byte[] data;
-            try { data = p.Rom.GetOverlay((int)entry.Id); }
-            catch (Exception) { continue; }
+            try
+            {
+                data = p.Rom.GetOverlay((int)entry.Id);
+            }
+            catch (Exception)
+            {
+                continue;
+            }
+
             yield return ((int)entry.Id, data);
         }
     }
@@ -117,19 +166,29 @@ public sealed class PickupItems
         var result = new List<int>();
         for (int i = 0; i + length * 2 <= data.Length; i += 2)
         {
-            bool match = true;
-            for (int k = 0; k < signature.Length && match; k++)
-                match = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(i + k * 2)) == signature[k];
-            if (!match)
+            bool isMatch = true;
+            for (int k = 0; k < signature.Length && isMatch; k++)
+            {
+                isMatch = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(i + k * 2)) == signature[k];
+            }
+
+            if (!isMatch)
+            {
                 continue;
-            for (int k = signature.Length; k < length && match; k++)
+            }
+
+            for (int k = signature.Length; k < length && isMatch; k++)
             {
                 int item = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(i + k * 2));
-                match = item > 0 && item < itemCount;
+                isMatch = item > 0 && item < itemCount;
             }
-            if (match)
+
+            if (isMatch)
+            {
                 result.Add(i);
+            }
         }
+
         return result;
     }
 
@@ -139,6 +198,8 @@ public sealed class PickupItems
     private static void Write(byte[] data, int offset, int[] items)
     {
         for (int k = 0; k < items.Length; k++)
+        {
             BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(offset + k * 2), (ushort)items[k]);
+        }
     }
 }

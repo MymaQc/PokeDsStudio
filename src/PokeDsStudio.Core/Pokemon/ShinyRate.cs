@@ -36,17 +36,18 @@ public static class ShinyRate
     /// <summary>Location of a test in the decompressed ARM9.</summary>
     /// <param name="Offset">Offset of the <c>cmp</c>/<c>lsrs</c> instruction.</param>
     /// <param name="Register">Register compared.</param>
-    /// <param name="BranchIfShiny">true if the following branch is taken when the Pokémon is shiny
+    /// <param name="IsShinyBranch">true if the following branch is taken when the Pokémon is shiny
     /// ("while shiny" loop); false if it is taken when it is not.</param>
     /// <param name="Threshold">Current threshold (8 originally).</param>
-    public sealed record Site(int Offset, int Register, bool BranchIfShiny, int Threshold);
+    public sealed record Site(int Offset, int Register, bool IsShinyBranch, int Threshold);
 
-    public static bool IsSupported(RomProject p) => FindSites(Arm9(p)).Any(s => !s.BranchIfShiny);
+    /// <summary>Returns true if the game's ARM9 contains a shiny check that can be patched.</summary>
+    public static bool IsSupported(RomProject p) => FindSites(Arm9(p)).Any(s => !s.IsShinyBranch);
 
     /// <summary>Current rate (1 chance in N), or null if the test cannot be found in this ROM.</summary>
     public static int? GetOdds(RomProject p)
     {
-        var main = FindSites(Arm9(p)).FirstOrDefault(s => !s.BranchIfShiny);
+        Site? main = FindSites(Arm9(p)).FirstOrDefault(s => !s.IsShinyBranch);
         return main is null || main.Threshold <= 0 ? null : 65536 / main.Threshold;
     }
 
@@ -54,18 +55,29 @@ public static class ShinyRate
     public static int SetOdds(RomProject p, int odds)
     {
         if (!SupportedOdds.Contains(odds))
+        {
             throw new ArgumentOutOfRangeException(nameof(odds), $"Taux non pris en charge : 1 sur {odds}.");
-        var sites = FindSites(Arm9(p));
-        if (!sites.Any(s => !s.BranchIfShiny))
+        }
+
+        IReadOnlyList<Site> sites = FindSites(Arm9(p));
+        if (!sites.Any(s => !s.IsShinyBranch))
+        {
             throw new NotSupportedException("Test des Pokémon chromatiques introuvable dans cette ROM.");
+        }
+
         int threshold = 65536 / odds;
         if (sites.All(s => s.Threshold == threshold))
+        {
             return 0;
+        }
 
         p.Rom.DecompressArm9();
-        var arm9 = p.Rom.Arm9;
-        foreach (var site in sites)
+        byte[] arm9 = p.Rom.Arm9;
+        foreach (Site site in sites)
+        {
             Write(arm9, site, threshold);
+        }
+
         return sites.Count;
     }
 
@@ -80,10 +92,11 @@ public static class ShinyRate
         var sites = new List<Site>();
         for (int i = 10; i + 4 <= arm9.Length; i += 2)
         {
-            int op = U16(arm9, i), branch = U16(arm9, i + 2);
+            int op = U16(arm9, i);
+            int branch = U16(arm9, i + 2);
             int reg;
             int threshold;
-            bool branchIfShiny;
+            bool isShinyBranch;
             if ((op & 0xF800) == 0x2800)
             {
                 // cmp rN, #imm ; bcs (not shiny) or bcc (shiny)
@@ -91,8 +104,11 @@ public static class ShinyRate
                 threshold = op & 0xFF;
                 int cond = (branch >> 8) & 0xF;
                 if ((branch & 0xF000) != 0xD000 || cond is not (2 or 3) || threshold == 0)
+                {
                     continue;
-                branchIfShiny = cond == 3;
+                }
+
+                isShinyBranch = cond == 3;
             }
             else if ((op & 0xF800) == 0x0800)
             {
@@ -101,9 +117,12 @@ public static class ShinyRate
                 int shift = (op >> 6) & 0x1F;
                 int cond = (branch >> 8) & 0xF;
                 if (((op >> 3) & 7) != reg || shift is < 8 or > 15 || (branch & 0xF000) != 0xD000 || cond is not (0 or 1))
+                {
                     continue;
+                }
+
                 threshold = 1 << shift;
-                branchIfShiny = cond == 0;
+                isShinyBranch = cond == 0;
             }
             else
             {
@@ -116,11 +135,17 @@ public static class ShinyRate
             {
                 int e = U16(arm9, i - 2 * k);
                 if ((e & 0xFFC0) == 0x4040 && (e & 7) == reg)
+                {
                     eors++;
+                }
             }
+
             if (eors >= 3)
-                sites.Add(new Site(i, reg, branchIfShiny, threshold));
+            {
+                sites.Add(new Site(i, reg, isShinyBranch, threshold));
+            }
         }
+
         return sites;
     }
 
@@ -128,18 +153,20 @@ public static class ShinyRate
     {
         int branch = U16(arm9, site.Offset + 2);
         int target = branch & 0xFF;
-        int op, cond;
+        int op;
+        int cond;
         if (threshold <= 0xFF)
         {
             op = 0x2800 | site.Register << 8 | threshold;
-            cond = site.BranchIfShiny ? 3 : 2; // bcc / bcs
+            cond = site.IsShinyBranch ? 3 : 2; // bcc / bcs
         }
         else
         {
             int shift = System.Numerics.BitOperations.Log2((uint)threshold);
             op = 0x0800 | shift << 6 | site.Register << 3 | site.Register;
-            cond = site.BranchIfShiny ? 0 : 1; // beq / bne
+            cond = site.IsShinyBranch ? 0 : 1; // beq / bne
         }
+
         BinaryPrimitives.WriteUInt16LittleEndian(arm9.AsSpan(site.Offset), (ushort)op);
         BinaryPrimitives.WriteUInt16LittleEndian(arm9.AsSpan(site.Offset + 2), (ushort)(0xD000 | cond << 8 | target));
     }

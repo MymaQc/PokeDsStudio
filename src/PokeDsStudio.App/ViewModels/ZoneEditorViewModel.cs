@@ -18,8 +18,9 @@ public partial class ZoneEditorViewModel : ObservableObject
 
     [ObservableProperty] private string _filter = "";
     [ObservableProperty] private ZoneEntryViewModel? _selected;
+
     /// <summary>Only shows the zones that have weather.</summary>
-    [ObservableProperty] private bool _onlyWeather;
+    [ObservableProperty] private bool _isWeatherFilterOn;
     [ObservableProperty] private IReadOnlyList<string> _places = [];
 
     public ZoneEditorViewModel(RomProject project, ZoneSettingsTable table)
@@ -27,15 +28,18 @@ public partial class ZoneEditorViewModel : ObservableObject
         _project = project;
         Table = table;
         Family = project.Game.Family;
-        var used = table.Zones;
+        List<ZoneSettings> used = table.Zones;
         Weathers = Choices(ZoneLabels.Weathers(Family),
             used.Select(z => z.Weather).Concat(used.SelectMany(z => z.Calendar ?? []).Select(b => (int)b)), v => ZoneLabels.Weather(Family, v));
         Backgrounds = Choices(ZoneLabels.Backgrounds(Family), used.Select(z => z.Background), v => ZoneLabels.Background(Family, v));
         MonthWeathers = [new ZoneChoice(Mixed, "(change au cours du mois)"), .. Weathers];
         RefreshPlaces();
         _all = [.. table.Zones.Select(z => new ZoneEntryViewModel(this, z))];
-        foreach (var z in _all)
+        foreach (ZoneEntryViewModel z in _all)
+        {
             Zones.Add(z);
+        }
+
         Selected = Zones.FirstOrDefault();
     }
 
@@ -44,6 +48,7 @@ public partial class ZoneEditorViewModel : ObservableObject
     public ObservableCollection<ZoneEntryViewModel> Zones { get; } = [];
     public IReadOnlyList<ZoneChoice> Weathers { get; }
     public IReadOnlyList<ZoneChoice> Backgrounds { get; }
+
     /// <summary>Calendar month choices: the weathers, plus "changes during the month".</summary>
     public IReadOnlyList<ZoneChoice> MonthWeathers { get; }
 
@@ -59,14 +64,17 @@ public partial class ZoneEditorViewModel : ObservableObject
         [.. known.Keys.Union(used).Order().Select(v => new ZoneChoice(v, $"{v} · {label(v)}"))];
 
     partial void OnFilterChanged(string value) => ApplyFilter();
-    partial void OnOnlyWeatherChanged(bool value) => ApplyFilter();
+    partial void OnIsWeatherFilterOnChanged(bool value) => ApplyFilter();
 
     private void ApplyFilter()
     {
-        var keep = Selected;
+        ZoneEntryViewModel? keep = Selected;
         Zones.Clear();
-        foreach (var z in _all.Where(z => z.Matches(Filter) && (!OnlyWeather || z.HasWeather)))
+        foreach (ZoneEntryViewModel z in _all.Where(z => z.Matches(Filter) && (!IsWeatherFilterOn || z.HasWeather)))
+        {
             Zones.Add(z);
+        }
+
         Selected = keep is not null && Zones.Contains(keep) ? keep : Zones.FirstOrDefault();
     }
 
@@ -78,18 +86,27 @@ public partial class ZoneEditorViewModel : ObservableObject
     internal void PlaceRenamed(int place)
     {
         RefreshPlaces();
-        foreach (var z in _all.Where(z => z.Data.Place == place))
+        foreach (ZoneEntryViewModel z in _all.Where(z => z.Data.Place == place))
+        {
             z.Refresh();
+        }
+
         NotifyModified();
     }
 
     public void ApplyChanges()
     {
         if (!Table.IsModified)
+        {
             return;
+        }
+
         Table.Save(_project);
-        foreach (var z in _all)
+        foreach (ZoneEntryViewModel z in _all)
+        {
             z.Refresh();
+        }
+
         NotifyModified();
     }
 }
@@ -103,14 +120,14 @@ public sealed record ZoneChoice(int Value, string Label)
 /// <summary>A zone of the list.</summary>
 public partial class ZoneEntryViewModel : ObservableObject
 {
-    private static readonly string[] MonthNames =
+    private static readonly string[] s_monthNames =
         ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
 
     internal ZoneEntryViewModel(ZoneEditorViewModel owner, ZoneSettings data)
     {
         Owner = owner;
         Data = data;
-        Months = data.Calendar is null ? [] : [.. Enumerable.Range(0, 12).Select(m => new ZoneMonthViewModel(this, m, MonthNames[m]))];
+        Months = data.Calendar is null ? [] : [.. Enumerable.Range(0, 12).Select(m => new ZoneMonthViewModel(this, m, s_monthNames[m]))];
     }
 
     public ZoneEditorViewModel Owner { get; }
@@ -134,7 +151,10 @@ public partial class ZoneEntryViewModel : ObservableObject
         get
         {
             if (Data.Calendar is not { } c)
+            {
                 return Data.Weather == 0 ? "" : ZoneLabels.Weather(Owner.Family, Data.Weather);
+            }
+
             var kinds = c.Distinct().Where(v => v != 0).ToList();
             return kinds.Count switch { 0 => "", 1 => ZoneLabels.Weather(Owner.Family, kinds[0]), _ => "météo selon la saison" };
         }
@@ -154,7 +174,10 @@ public partial class ZoneEntryViewModel : ObservableObject
         set
         {
             if (value < 0 || value == Data.Place)
+            {
                 return;
+            }
+
             Data.Place = value;
             Changed();
         }
@@ -167,7 +190,10 @@ public partial class ZoneEntryViewModel : ObservableObject
         set
         {
             if (string.IsNullOrWhiteSpace(value) || value == PlaceText || Data.Place >= Owner.Table.Places.Count)
+            {
                 return;
+            }
+
             Owner.Table.RenamePlace(Data.Place, value);
             Owner.PlaceRenamed(Data.Place);
         }
@@ -181,7 +207,10 @@ public partial class ZoneEntryViewModel : ObservableObject
         set
         {
             if (value is null || value.Value == Data.Weather)
+            {
                 return;
+            }
+
             Data.Weather = value.Value;
             Changed();
         }
@@ -193,7 +222,10 @@ public partial class ZoneEntryViewModel : ObservableObject
         set
         {
             if (value is null || value.Value == Data.Background)
+            {
                 return;
+            }
+
             Data.Background = value.Value;
             Changed();
         }
@@ -206,7 +238,10 @@ public partial class ZoneEntryViewModel : ObservableObject
         set
         {
             if (value is not { } v || v == Data.ModeLevels)
+            {
                 return;
+            }
+
             Data.ModeLevels = Math.Clamp(v, 0, ZoneSettingsTable.MaxModeLevels);
             Changed();
         }
@@ -219,7 +254,10 @@ public partial class ZoneEntryViewModel : ObservableObject
         set
         {
             if (value is null || Data.Calendar is not { } c || c.All(d => d == value.Value))
+            {
                 return;
+            }
+
             c.AsSpan().Fill((byte)value.Value);
             Changed();
         }
@@ -241,8 +279,10 @@ public partial class ZoneEntryViewModel : ObservableObject
     internal void Refresh()
     {
         OnPropertyChanged(string.Empty);
-        foreach (var m in Months)
+        foreach (ZoneMonthViewModel m in Months)
+        {
             m.Refresh();
+        }
     }
 }
 
@@ -258,7 +298,10 @@ public sealed class ZoneMonthViewModel(ZoneEntryViewModel zone, int month, strin
         set
         {
             if (value is null || value.Value == ZoneEditorViewModel.Mixed || value.Value == zone.Data.MonthWeather(month))
+            {
                 return;
+            }
+
             zone.Data.SetMonth(month, value.Value);
             zone.Changed();
         }

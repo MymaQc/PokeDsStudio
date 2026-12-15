@@ -13,6 +13,7 @@ namespace PokeDsStudio.Core.Trainers;
 /// unknown.</param>
 public sealed record CurveSegment(int Badges, double AverageLevel, int MaxLevel, int TrainerCount, int BossLevel)
 {
+    /// <summary>Returns the display label of the stage, given the total number of stages.</summary>
     public string Label(int count) => Badges == count - 1 ? "Ligue et après" : Badges == 0 ? "0 badge" : $"{Badges} badge{(Badges > 1 ? "s" : "")}";
 }
 
@@ -31,30 +32,38 @@ public static class DifficultyCurve
     /// <summary>Tier of each trainer (index = trainer no.), -1 if ignored.</summary>
     public static int[] SegmentOf(RomProject p, IReadOnlyList<Trainer> trainers, TrainerRoles? roles = null)
     {
-        var (groups, thresholds) = Bosses(p, trainers);
+        (int[][] groups, int[] thresholds) = Bosses(p, trainers);
         var bossSegment = new Dictionary<int, int>();
         for (int i = 0; i < groups.Length; i++)
+        {
             foreach (int t in groups[i])
+            {
                 bossSegment.TryAdd(t, i);
+            }
+        }
+
         roles ??= SafeRoles(p);
-        var result = new int[trainers.Count];
+        int[] result = new int[trainers.Count];
         for (int i = 0; i < trainers.Count; i++)
         {
-            var t = trainers[i];
+            Trainer t = trainers[i];
             if (t.Team.Count == 0 || roles?.RoleOf(t.Index) == TrainerRole.Partner)
             {
                 result[i] = -1;
                 continue;
             }
+
             if (bossSegment.TryGetValue(t.Index, out int seg))
             {
                 result[i] = seg;
                 continue;
             }
+
             int level = t.Team.Max(m => m.Level);
             int s = Array.FindIndex(thresholds, th => level <= th);
             result[i] = s < 0 ? thresholds.Length - 1 : s;
         }
+
         return result;
     }
 
@@ -64,8 +73,8 @@ public static class DifficultyCurve
     /// </summary>
     public static IReadOnlyList<CurveSegment> Compute(RomProject p, IReadOnlyList<Trainer> trainers, int startPercent = 100, int endPercent = 100, TrainerRoles? roles = null)
     {
-        var segments = SegmentOf(p, trainers, roles);
-        var (groups, _) = Bosses(p, trainers);
+        int[] segments = SegmentOf(p, trainers, roles);
+        (int[][] groups, int[] _) = Bosses(p, trainers);
         int count = groups.Length;
         var bossSet = groups.SelectMany(g => g).ToHashSet();
         var result = new List<CurveSegment>();
@@ -78,6 +87,7 @@ public static class DifficultyCurve
             int boss = groups[s].Where(t => t < trainers.Count && segments[t] >= 0).SelectMany(t => trainers[t].Team).Select(m => Scaled(m.Level)).DefaultIfEmpty(0).Max();
             result.Add(new CurveSegment(s, levels.Count == 0 ? 0 : levels.Average(), levels.DefaultIfEmpty(0).Max(), regular.Count, boss));
         }
+
         return result;
     }
 
@@ -88,52 +98,76 @@ public static class DifficultyCurve
     public static int Apply(RomProject p, IReadOnlyList<Trainer> trainers, int startPercent, int endPercent, TrainerRoles? roles = null)
     {
         if (startPercent == 100 && endPercent == 100)
+        {
             return 0;
-        var segments = SegmentOf(p, trainers, roles);
+        }
+
+        int[] segments = SegmentOf(p, trainers, roles);
         int count = Bosses(p, trainers).Groups.Length;
         int changed = 0;
         for (int i = 0; i < trainers.Count; i++)
         {
             if (segments[i] < 0)
+            {
                 continue;
+            }
+
             double f = Factor(segments[i], count, startPercent, endPercent);
-            bool any = false;
-            foreach (var m in trainers[i].Team)
+            bool hasAny = false;
+            foreach (TrainerPokemon m in trainers[i].Team)
             {
                 int level = ScaleLevel(m.Level, f);
-                any |= level != m.Level;
+                hasAny |= level != m.Level;
                 m.Level = level;
             }
-            if (any)
+
+            if (hasAny)
+            {
                 changed++;
+            }
         }
+
         return changed;
     }
 
+    /// <summary>
+    /// Returns the level multiplier of a stage, interpolated linearly between the start and end percentages.
+    /// </summary>
     public static double Factor(int segment, int count, int startPercent, int endPercent) =>
         (startPercent + (endPercent - startPercent) * (count <= 1 ? 0.0 : segment / (double)(count - 1))) / 100.0;
 
+    /// <summary>Multiplies a level by a factor and returns it rounded and limited to 1 to 100.</summary>
     public static int ScaleLevel(int level, double factor) => Math.Clamp((int)Math.Round(level * factor), 1, 100);
 
     /// <summary>Gym Leaders of each tier and the level cap of each tier (ascending).</summary>
     internal static (int[][] Groups, int[] Thresholds) Bosses(RomProject p, IReadOnlyList<Trainer> trainers)
     {
         int count = LevelCaps.CapCount(p);
-        var (groups, fallback) = LevelCaps.DefaultsOf(p.Game.Family, count);
+        (int[][] groups, int[] fallback) = LevelCaps.DefaultsOf(p.Game.Family, count);
         if (groups.Length != count)
+        {
             groups = [.. Enumerable.Range(0, count).Select(_ => Array.Empty<int>())];
-        var thresholds = new int[count];
+        }
+
+        int[] thresholds = new int[count];
         for (int i = 0; i < count; i++)
         {
             int best = groups[i].Where(t => t < trainers.Count).SelectMany(t => trainers[t].Team).Select(m => m.Level).DefaultIfEmpty(0).Max();
             thresholds[i] = Math.Max(best > 0 ? best : fallback[i], i > 0 ? thresholds[i - 1] : 1);
         }
+
         return (groups, thresholds);
     }
 
     private static TrainerRoles? SafeRoles(RomProject p)
     {
-        try { return TrainerRoles.Analyse(p); }
-        catch (Exception) { return null; }
+        try
+        {
+            return TrainerRoles.Analyse(p);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 }

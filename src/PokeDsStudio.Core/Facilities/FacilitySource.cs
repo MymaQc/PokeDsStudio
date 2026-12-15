@@ -11,8 +11,11 @@ public sealed record FacilitySource(string Name, string PokemonPath, IReadOnlyLi
     /// <summary>Files declared by <see cref="GameFiles"/> (Battle Tower or Subway), shared with the rest of the
     /// project.</summary>
     internal bool IsMain { get; init; }
+
     /// <summary>Battle Tower or Subway: all sets are shown, even empty ones.</summary>
     public bool IsMainFacility => IsMain;
+
+    /// <summary>Help text shown to the user about this facility source.</summary>
     public string Help { get; init; } = "";
 
     /// <summary>
@@ -27,7 +30,10 @@ public sealed record FacilitySource(string Name, string PokemonPath, IReadOnlyLi
     public static IReadOnlyList<FacilitySource> Of(RomProject p)
     {
         if (!BattleFacility.IsSupported(p))
+        {
             return [];
+        }
+
         var list = new List<FacilitySource>
         {
             new(BattleFacility.FacilityName(p.Game), p.Paths[GameFile.FacilityPokemon], [p.Paths[GameFile.FacilityTrainers]], null, true) { IsMain = true },
@@ -41,6 +47,7 @@ public sealed record FacilitySource(string Name, string PokemonPath, IReadOnlyLi
             list.Add(Pwt("Champions, équipes 1", 251, "Champions d'Arène de toutes les régions, première série d'équipes. Le tournoi qui utilise chaque série n'a pas été vérifié en jeu."));
             list.Add(Pwt("Champions, équipes 2, et Maîtres", 254, "Seconde série d'équipes des Champions, Maîtres, Red, Blue et experts d'un type. Le tournoi qui utilise chaque série n'a pas été vérifié en jeu."));
         }
+
         return [.. list.Where(s => s.TrainerPaths.Append(s.PokemonPath).All(p.Rom.FileExists))];
 
         static string Path(int archive) => $"a/{archive / 100}/{archive / 10 % 10}/{archive % 10}";

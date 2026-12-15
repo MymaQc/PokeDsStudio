@@ -1,6 +1,7 @@
 using PokeDsStudio.Core;
 using PokeDsStudio.Core.Games;
 using PokeDsStudio.Core.Text;
+using PokeDsStudio.Nds.Graphics;
 
 namespace PokeDsStudio.Tests;
 
@@ -9,8 +10,8 @@ public class GameFontTests
 {
     private static string? Rom(string name)
     {
-        var dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
-        var path = dir is null ? null : Path.Combine(dir, name + ".nds");
+        string? dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
+        string? path = dir is null ? null : Path.Combine(dir, name + ".nds");
         return TestRoms.Accept(path);
     }
 
@@ -24,7 +25,7 @@ public class GameFontTests
     [Fact]
     public void SplitPages_CutsOnLineAndBoxBreaks()
     {
-        var pages = GameFont.SplitPages(@"Ligne 1\nLigne 2\rLigne 3\fLigne 4\nLigne 5");
+        List<List<string>> pages = GameFont.SplitPages(@"Ligne 1\nLigne 2\rLigne 3\fLigne 4\nLigne 5");
         Assert.Equal(3, pages.Count);
         Assert.Equal(["Ligne 1", "Ligne 2"], pages[0]);
         Assert.Equal(["Ligne 3"], pages[1]);
@@ -34,7 +35,7 @@ public class GameFontTests
     [Fact]
     public void SplitPages_Gen5BreakFollowedByNewLineIsOneBreak()
     {
-        var pages = GameFont.SplitPages(@"A\nB\r\nC\f\nD\r");
+        List<List<string>> pages = GameFont.SplitPages(@"A\nB\r\nC\f\nD\r");
         Assert.Equal(3, pages.Count);
         Assert.Equal(["C"], pages[1]);
         Assert.Equal(["D"], pages[2]);   // trailing \r: no empty box
@@ -43,7 +44,7 @@ public class GameFontTests
     [Fact]
     public void SplitLines_KeepsEscapesAndCommandsIntact()
     {
-        var lines = GameFont.SplitLines(@"a\\nb{0100:0000}\nc\{d");
+        List<string> lines = GameFont.SplitLines(@"a\\nb{0100:0000}\nc\{d");
         Assert.Equal([@"a\\nb{0100:0000}", @"c\{d"], lines);
     }
 
@@ -54,7 +55,10 @@ public class GameFontTests
     public void Font_LoadsAndMeasures(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
         var font = GameFont.Load(p);
         Assert.NotNull(font);
@@ -85,36 +89,54 @@ public class GameFontTests
     public void OriginalDialogues_NeverOverflow(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
-        var font = GameFont.Load(p)!;
+        GameFont font = GameFont.Load(p)!;
         var overflows = new List<string>();
-        int widest = 0, checkedLines = 0;
-        foreach (var file in TextTools.TextFiles(p))
+        int widest = 0;
+        int checkedLines = 0;
+        foreach (GameFile file in TextTools.TextFiles(p))
         {
             int banks = p.GetNarc(file).Count;
             for (int b = 0; b < banks; b++)
             {
                 TextBank bank;
-                try { bank = p.GetText(b, file); }
-                catch (InvalidDataException) { continue; }
+                try
+                {
+                    bank = p.GetText(b, file);
+                }
+                catch (InvalidDataException)
+                {
+                    continue;
+                }
+
                 for (int i = 0; i < bank.Count; i++)
                 {
-                    bool dialogue = file == GameFile.TextStory || bank[i].Contains(@"\r") || bank[i].Contains(@"\f");
-                    if (!dialogue)
+                    bool isDialogue = file == GameFile.TextStory || bank[i].Contains(@"\r") || bank[i].Contains(@"\f");
+                    if (!isDialogue)
+                    {
                         continue;
-                    foreach (var line in GameFont.SplitLines(bank[i]))
+                    }
+
+                    foreach (string line in GameFont.SplitLines(bank[i]))
                     {
                         checkedLines++;
                         if (!line.Contains('{'))
+                        {
                             widest = Math.Max(widest, font.MeasureWidth(line.TrimEnd(' ', '　')));
+                        }
                     }
                 }
+
                 var single = new TextBank(bank.Lines.Where(l =>
                     file == GameFile.TextStory || l.Contains(@"\r") || l.Contains(@"\f")).ToList());
                 overflows.AddRange(font.FindOverflows(single).Select(o => $"{file} {b}: {o.Width} px « {o.Text} »"));
             }
         }
+
         Assert.True(checkedLines > 10000, $"only {checkedLines} dialogue lines");
         Assert.Empty(overflows);
         Assert.InRange(widest, font.MaxLineWidth - 4, font.MaxLineWidth);
@@ -125,14 +147,17 @@ public class GameFontTests
     public void FindOverflows_FlagsTooLongLine(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
-        var font = GameFont.Load(RomProject.Open(path))!;
+        }
+
+        GameFont font = GameFont.Load(RomProject.Open(path))!;
         var bank = new TextBank([
             "Court.",
             @"Bonjour !\nCette ligne est beaucoup trop longue pour la boîte de dialogue du jeu.",
             "Fin    ",
         ]);
-        var overflow = Assert.Single(font.FindOverflows(bank));
+        TextOverflow overflow = Assert.Single(font.FindOverflows(bank));
         Assert.Equal(1, overflow.Line);
         Assert.Equal(1, overflow.VisualLine);
         Assert.True(overflow.Width > font.MaxLineWidth);
@@ -143,9 +168,12 @@ public class GameFontTests
     public void Render_DrawsTextInBoxes(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
-        var font = GameFont.Load(RomProject.Open(path))!;
-        var img = font.Render(@"Bonjour ! Je suis le Prof. Sorbier.\nBienvenue !\fDeuxième boîte.");
+        }
+
+        GameFont font = GameFont.Load(RomProject.Open(path))!;
+        RgbaImage img = font.Render(@"Bonjour ! Je suis le Prof. Sorbier.\nBienvenue !\fDeuxième boîte.");
         Assert.Equal(font.MaxLineWidth + 16, img.Width);
         Assert.Equal(2 * (2 * font.Height + 16) + 4, img.Height);
         Assert.Equal(img.Width * img.Height * 4, img.Pixels.Length);

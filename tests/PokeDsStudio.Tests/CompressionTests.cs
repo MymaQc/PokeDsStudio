@@ -15,7 +15,7 @@ public class CompressionTests
     internal static byte[] MakeData(int length, int seed)
     {
         var rng = new Random(seed);
-        var data = new byte[length];
+        byte[] data = new byte[length];
         int i = 0;
         while (i < length)
         {
@@ -23,20 +23,32 @@ public class CompressionTests
             int run = Math.Min(rng.Next(1, 300), length - i);
             switch (mode)
             {
-                case 0: rng.NextBytes(data.AsSpan(i, run)); break;
-                case 1: data.AsSpan(i, run).Fill((byte)rng.Next(256)); break;
+                case 0:
+                    rng.NextBytes(data.AsSpan(i, run));
+                    break;
+                case 1:
+                    data.AsSpan(i, run).Fill((byte)rng.Next(256));
+                    break;
                 case 2 when i > 16:
                     int back = rng.Next(1, Math.Min(i, 4000));
                     for (int k = 0; k < run; k++)
+                    {
                         data[i + k] = data[i + k - back];
+                    }
+
                     break;
                 default:
                     for (int k = 0; k < run; k++)
+                    {
                         data[i + k] = (byte)(k % 7);
+                    }
+
                     break;
             }
+
             i += run;
         }
+
         return data;
     }
 
@@ -44,8 +56,8 @@ public class CompressionTests
     [MemberData(nameof(Samples))]
     public void Lz10_RoundTrip(int length, int seed)
     {
-        var data = MakeData(length, seed);
-        var packed = Lz.CompressLz10(data);
+        byte[] data = MakeData(length, seed);
+        byte[] packed = Lz.CompressLz10(data);
         Assert.Equal(Lz.TypeLz10, packed[0]);
         Assert.Equal(data, Lz.Decompress(packed));
     }
@@ -54,8 +66,8 @@ public class CompressionTests
     [MemberData(nameof(Samples))]
     public void Lz11_RoundTrip(int length, int seed)
     {
-        var data = MakeData(length, seed);
-        var packed = Lz.CompressLz11(data);
+        byte[] data = MakeData(length, seed);
+        byte[] packed = Lz.CompressLz11(data);
         Assert.Equal(Lz.TypeLz11, packed[0]);
         Assert.Equal(data, Lz.Decompress(packed));
     }
@@ -63,8 +75,8 @@ public class CompressionTests
     [Fact]
     public void Lz11_LongRunsUseExtendedTokens()
     {
-        var data = new byte[100_000];
-        var packed = Lz.CompressLz11(data);
+        byte[] data = new byte[100_000];
+        byte[] packed = Lz.CompressLz11(data);
         Assert.True(packed.Length < 200, $"Compression trop faible : {packed.Length} octets");
         Assert.Equal(data, Lz.Decompress(packed));
     }
@@ -73,10 +85,13 @@ public class CompressionTests
     [MemberData(nameof(Samples))]
     public void Blz_RoundTrip_AndInPlaceSafe(int length, int seed)
     {
-        var data = MakeData(length, seed);
-        var packed = Blz.Compress(data);
+        byte[] data = MakeData(length, seed);
+        byte[]? packed = Blz.Compress(data);
         if (packed is null)
+        {
             return;   // incompressible: expected behavior for very small inputs
+        }
+
         Assert.True(Blz.HasFooter(packed));
         Assert.Equal(data, Blz.Decompress(packed));
         Assert.Equal(data, DecompressInPlace(packed));
@@ -85,8 +100,8 @@ public class CompressionTests
     [Fact]
     public void Blz_RespectsUncompressedPrefix()
     {
-        var data = MakeData(50_000, 42);
-        var packed = Blz.Compress(data, minRawPrefix: 0x4000)!;
+        byte[] data = MakeData(50_000, 42);
+        byte[] packed = Blz.Compress(data, minRawPrefix: 0x4000)!;
         Assert.Equal(data.AsSpan(0, 0x4000).ToArray(), packed.AsSpan(0, 0x4000).ToArray());
         Assert.Equal(data, Blz.Decompress(packed));
     }
@@ -106,12 +121,14 @@ public class CompressionTests
     {
         int inc = BinaryPrimitives.ReadInt32LittleEndian(packed.AsSpan(packed.Length - 4));
         uint hdr = BinaryPrimitives.ReadUInt32LittleEndian(packed.AsSpan(packed.Length - 8));
-        int hdrLen = (int)(hdr >> 24), encLen = (int)(hdr & 0xFFFFFF);
+        int hdrLen = (int)(hdr >> 24);
+        int encLen = (int)(hdr & 0xFFFFFF);
         int dec = packed.Length - encLen;
-        var buf = new byte[packed.Length + inc];
+        byte[] buf = new byte[packed.Length + inc];
         packed.CopyTo(buf, 0);
 
-        int pak = dec + encLen - hdrLen, raw = buf.Length;
+        int pak = dec + encLen - hdrLen;
+        int raw = buf.Length;
         while (raw > dec)
         {
             byte flags = buf[--pak];
@@ -123,6 +140,7 @@ public class CompressionTests
                     buf[--raw] = b;
                     continue;
                 }
+
                 int pos = buf[--pak] << 8;
                 pos |= buf[--pak];
                 int len = Math.Min((pos >> 12) + 3, raw - dec);
@@ -132,9 +150,11 @@ public class CompressionTests
                     raw--;
                     buf[raw] = buf[raw + disp];
                 }
+
                 Assert.True(raw >= pak, "In-place decompression would overwrite unread data.");
             }
         }
+
         return buf;
     }
 }

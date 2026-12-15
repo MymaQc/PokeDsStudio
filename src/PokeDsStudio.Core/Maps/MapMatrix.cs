@@ -15,67 +15,103 @@ namespace PokeDsStudio.Core.Maps;
 /// </summary>
 public sealed class MapMatrix
 {
+    /// <summary>Width of the matrix in blocks.</summary>
     public int Width { get; private init; }
+
+    /// <summary>Height of the matrix in blocks.</summary>
     public int Height { get; private init; }
+
+    /// <summary>Internal name of the matrix.</summary>
     public string Name { get; private init; } = "";
+
     /// <summary>Terrain block of each cell (row by row), -1 if empty.</summary>
     public int[] Maps { get; private init; } = [];
+
     /// <summary>Map header of each cell, or null if the matrix has none.</summary>
     public int[]? Headers { get; private init; }
 
+    /// <summary>True if the matrix has a header number for each block.</summary>
     public bool HasHeaders => Headers is not null;
 
+    /// <summary>Returns the terrain block number at a grid position, or -1 if empty or out of range.</summary>
     public int MapAt(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height ? Maps[y * Width + x] : -1;
 
+    /// <summary>Returns the map header number at a grid position, or -1 if there is none or out of range.</summary>
     public int HeaderAt(int x, int y) =>
         Headers is not null && x >= 0 && y >= 0 && x < Width && y < Height ? Headers[y * Width + x] : -1;
 
+    /// <summary>Parses a map matrix file of the given generation.</summary>
     public static MapMatrix Parse(byte[] d, int generation) => generation == 5 ? ParseGen5(d) : ParseGen4(d);
 
     private static MapMatrix ParseGen4(byte[] d)
     {
         if (d.Length < 5)
+        {
             throw new InvalidDataException("Matrice trop courte.");
-        int w = d[0], h = d[1];
-        bool hasHeaders = d[2] != 0, hasHeights = d[3] != 0;
+        }
+
+        int w = d[0];
+        int h = d[1];
+        bool hasHeaders = d[2] != 0;
+        bool hasHeights = d[3] != 0;
         int o = 5 + d[4];
-        var name = Encoding.ASCII.GetString(d, 5, Math.Min(d[4], d.Length - 5)).TrimEnd('\0');
+        string name = Encoding.ASCII.GetString(d, 5, Math.Min(d[4], d.Length - 5)).TrimEnd('\0');
         int n = w * h;
         int[]? headers = null;
         if (hasHeaders)
         {
             headers = new int[n];
             for (int i = 0; i < n; i++)
+            {
                 headers[i] = U16(d, o + i * 2);
+            }
+
             o += n * 2;
         }
+
         if (hasHeights)
+        {
             o += n;
+        }
+
         if (o + n * 2 > d.Length)
+        {
             throw new InvalidDataException("Matrice incomplète.");
-        var maps = new int[n];
+        }
+
+        int[] maps = new int[n];
         for (int i = 0; i < n; i++)
         {
             int m = U16(d, o + i * 2);
             maps[i] = m == 0xFFFF ? -1 : m;
         }
+
         return new MapMatrix { Width = w, Height = h, Name = name, Maps = maps, Headers = headers };
     }
 
     private static MapMatrix ParseGen5(byte[] d)
     {
         if (d.Length < 8)
+        {
             throw new InvalidDataException("Matrice trop courte.");
+        }
+
         bool hasHeaders = BinaryPrimitives.ReadUInt32LittleEndian(d) != 0;
-        int w = U16(d, 4), h = U16(d, 6), n = w * h;
+        int w = U16(d, 4);
+        int h = U16(d, 6);
+        int n = w * h;
         if (8 + n * 4 * (hasHeaders ? 2 : 1) > d.Length)
+        {
             throw new InvalidDataException("Matrice incomplète.");
-        var maps = new int[n];
+        }
+
+        int[] maps = new int[n];
         for (int i = 0; i < n; i++)
         {
             uint m = BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(8 + i * 4));
             maps[i] = m == 0xFFFFFFFF ? -1 : (int)m;
         }
+
         int[]? headers = null;
         if (hasHeaders)
         {
@@ -86,6 +122,7 @@ public sealed class MapMatrix
                 headers[i] = hd == 0xFFFFFFFF ? -1 : (int)hd;
             }
         }
+
         return new MapMatrix { Width = w, Height = h, Maps = maps, Headers = headers };
     }
 

@@ -3,11 +3,28 @@ using PokeDsStudio.Core.Pokemon;
 using PokeDsStudio.Core.Trades;
 using PokeDsStudio.Core.Trainers;
 using PokeDsStudio.Core.Tutors;
+using PokeDsStudio.Nds.Archives;
 
 namespace PokeDsStudio.Core.Randomizer;
 
-public enum InGameTradesMode { Unchanged, RandomGiven, RandomGivenAndRequested }
-public enum TutorMovesMode { Unchanged, Random }
+/// <summary>Way in-game trades are randomized.</summary>
+public enum InGameTradesMode
+{
+    /// <summary>In-game trades are left as they are.</summary>
+    Unchanged,
+    /// <summary>The given Pokémon is random.</summary>
+    RandomGiven,
+    /// <summary>Both the given and the requested Pokémon are random.</summary>
+    RandomGivenAndRequested,
+}
+/// <summary>Way move tutor moves are randomized.</summary>
+public enum TutorMovesMode
+{
+    /// <summary>Move tutor moves are left as they are.</summary>
+    Unchanged,
+    /// <summary>Move tutor moves are random.</summary>
+    Random,
+}
 
 /// <summary>
 /// Settings for in-game trades and move tutors. Meant to become properties of
@@ -15,20 +32,35 @@ public enum TutorMovesMode { Unchanged, Random }
 /// <see cref="TradeTutorSteps.All(TradeTutorOptions)"/>. </summary>
 public sealed record TradeTutorOptions
 {
+    /// <summary>How in-game trades are randomized.</summary>
     public InGameTradesMode InGameTrades { get; init; } = InGameTradesMode.Unchanged;
-    /// <summary>Random nickname when the given species changes (otherwise the original nickname is kept).</summary>
-    public bool TradesRandomNicknames { get; init; } = true;
-    public bool TradesRandomOtNames { get; init; }
-    public bool TradesRandomIvs { get; init; }
-    public bool TradesRandomItems { get; init; }
 
+    /// <summary>Random nickname when the given species changes (otherwise the original nickname is kept).</summary>
+    public bool ShouldRandomizeTradeNicknames { get; init; } = true;
+
+    /// <summary>True if in-game trades get random original trainer names.</summary>
+    public bool ShouldRandomizeTradeOtNames { get; init; }
+
+    /// <summary>True if in-game trade Pokémon get random IVs.</summary>
+    public bool ShouldRandomizeTradeIvs { get; init; }
+
+    /// <summary>True if in-game trade Pokémon get random held items.</summary>
+    public bool ShouldRandomizeTradeItems { get; init; }
+
+    /// <summary>How move tutor moves are randomized.</summary>
     public TutorMovesMode TutorMoves { get; init; } = TutorMovesMode.Unchanged;
+
     /// <summary>Keeps the moves useful outside battle (Headbutt in HGSS).</summary>
-    public bool TutorKeepFieldMoves { get; init; } = true;
+    public bool ShouldKeepTutorFieldMoves { get; init; } = true;
+
+    /// <summary>How move tutor compatibility is randomized.</summary>
     public TmCompatibilityMode TutorCompatibility { get; init; } = TmCompatibilityMode.Unchanged;
+
+    /// <summary>Percentage of compatible species for tutors in random compatibility modes, from 0 to 100.</summary>
     public int TutorCompatibilityPercent { get; init; } = 50;
 }
 
+/// <summary>Factory for the in-game trade and move tutor steps.</summary>
 public static class TradeTutorSteps
 {
     /// <summary>
@@ -45,9 +77,13 @@ public static class TradeTutorSteps
     internal static void NoTutors(RandomizerContext ctx)
     {
         if (ctx.Game.Family is Games.GameFamily.DiamondPearl or Games.GameFamily.BlackWhite)
+        {
             ctx.Log.Line("Ce jeu n'a pas de Donneurs de capacités : rien à faire.");
+        }
         else
+        {
             ctx.Log.Warn("Table des Donneurs de capacités introuvable : étape ignorée.");
+        }
     }
 
     /// <summary>
@@ -61,11 +97,14 @@ public static class TradeTutorSteps
             ctx.Project.SaveTutors(table);
             return;
         }
+
         ctx.Project.SavePersonal(ctx.Personal);
         ctx.Project.SaveTutors(table);
-        var narc = ctx.Project.GetNarc(Games.GameFile.PokemonPersonal);
+        Narc narc = ctx.Project.GetNarc(Games.GameFile.PokemonPersonal);
         for (int i = 0; i < ctx.Personal.Count && i < narc.Count; i++)
+        {
             ctx.Personal[i] = PokemonPersonal.Read(ctx.Game.Generation, i, narc[i]);
+        }
     }
 }
 
@@ -73,59 +112,80 @@ public static class TradeTutorSteps
 internal sealed class InGameTradesStep(Func<RandomizerSettings, TradeTutorOptions> options) : IRandomizerStep
 {
     public string Name => "Échanges en jeu";
+
     public bool IsEnabled(RandomizerSettings s)
     {
-        var o = options(s);
-        return o.InGameTrades != InGameTradesMode.Unchanged || o.TradesRandomIvs || o.TradesRandomItems || o.TradesRandomOtNames;
+        TradeTutorOptions o = options(s);
+        return o.InGameTrades != InGameTradesMode.Unchanged || o.ShouldRandomizeTradeIvs || o.ShouldRandomizeTradeItems || o.ShouldRandomizeTradeOtNames;
     }
 
     public void Apply(RandomizerContext ctx)
     {
-        var o = options(ctx.Settings);
+        TradeTutorOptions o = options(ctx.Settings);
         if (!ctx.Project.HasTrades())
         {
             ctx.Log.Warn("Échanges en jeu introuvables : étape ignorée.");
             return;
         }
-        var trades = ctx.Project.LoadTrades();
-        var pool = ctx.Restrict(ctx.AllSpecies.Where(x => !RandomizerContext.IsLegendary(x)).ToList(), "échanges en jeu");
-        var names = NamePool(ctx);
-        var items = o.TradesRandomItems ? HoldableItems(ctx) : [];
 
-        foreach (var t in trades)
+        List<InGameTrade> trades = ctx.Project.LoadTrades();
+        List<int> pool = ctx.Restrict(ctx.AllSpecies.Where(x => !RandomizerContext.IsLegendary(x)).ToList(), "échanges en jeu");
+        List<string> names = NamePool(ctx);
+        List<int> items = o.ShouldRandomizeTradeItems ? HoldableItems(ctx) : [];
+
+        foreach (InGameTrade t in trades)
         {
-            int oldGiven = t.GivenSpecies, oldRequested = t.RequestedSpecies;
+            int oldGiven = t.GivenSpecies;
+            int oldRequested = t.RequestedSpecies;
             string oldGivenName = ctx.SpeciesName(oldGiven);
 
             // Same species given and requested: scripted gift or loan (Kenya, Shuckle…): species kept.
-            bool scripted = oldGiven == oldRequested;
-            if (o.InGameTrades != InGameTradesMode.Unchanged && !scripted && oldGiven >= 1 && oldGiven <= ctx.SpeciesCount)
+            bool isScripted = oldGiven == oldRequested;
+            if (o.InGameTrades != InGameTradesMode.Unchanged && !isScripted && oldGiven >= 1 && oldGiven <= ctx.SpeciesCount)
             {
                 t.GivenSpecies = ctx.Pick(pool.Where(x => x != oldGiven).ToList());
                 if (o.InGameTrades == InGameTradesMode.RandomGivenAndRequested)
+                {
                     t.RequestedSpecies = ctx.Pick(pool.Where(x => x != t.GivenSpecies).ToList());
+                }
+
                 FixGen5Fields(ctx, t);
 
                 // A "nickname" equal to the species name is not one: it follows the new species.
                 if (t.Nickname is { } nick)
                 {
                     if (string.Equals(nick, oldGivenName, StringComparison.OrdinalIgnoreCase))
+                    {
                         t.Nickname = ctx.SpeciesName(t.GivenSpecies);
-                    else if (o.TradesRandomNicknames && names.Count > 0)
+                    }
+                    else if (o.ShouldRandomizeTradeNicknames && names.Count > 0)
+                    {
                         t.Nickname = ctx.Pick(names.Where(n => n.Length <= TradeData.MaxNicknameLength).ToList());
+                    }
                 }
             }
-            if (o.TradesRandomOtNames && t.OtName is not null)
+
+            if (o.ShouldRandomizeTradeOtNames && t.OtName is not null)
             {
                 var shortNames = names.Where(n => n.Length <= TradeData.MaxOtNameLength).ToList();
                 if (shortNames.Count > 0)
+                {
                     t.OtName = ctx.Pick(shortNames);
+                }
             }
-            if (o.TradesRandomIvs)
+
+            if (o.ShouldRandomizeTradeIvs)
+            {
                 for (int i = 0; i < 6; i++)
+                {
                     t.Ivs[i] = ctx.Rng.Next(32);
-            if (o.TradesRandomItems && items.Count > 0 && !scripted)   // Kenya carries a Mail needed for the quest
+                }
+            }
+
+            if (o.ShouldRandomizeTradeItems && items.Count > 0 && !isScripted)   // Kenya carries a Mail needed for the quest
+            {
                 t.HeldItem = ctx.Pick(items);
+            }
 
             ctx.Log.Line($"#{t.Index,-2} {ctx.SpeciesName(t.GivenSpecies)} « {t.Nickname} » (dresseur {t.OtName})"
                 + $" contre {ctx.SpeciesName(t.RequestedSpecies)}"
@@ -133,6 +193,7 @@ internal sealed class InGameTradesStep(Func<RandomizerSettings, TradeTutorOption
                     ? $" — avant : {oldGivenName} contre {ctx.SpeciesName(oldRequested)}" : "")
                 + (t.HeldItem > 0 ? $" · objet {ctx.Project.ItemNames.ElementAtOrDefault(t.HeldItem)}" : ""));
         }
+
         ctx.Project.SaveTrades(trades);
     }
 
@@ -140,9 +201,12 @@ internal sealed class InGameTradesStep(Func<RandomizerSettings, TradeTutorOption
     private static void FixGen5Fields(RandomizerContext ctx, InGameTrade t)
     {
         if (ctx.Game.Generation != 5)
+        {
             return;
+        }
+
         t.Form = 0;
-        var p = ctx.Personal[t.GivenSpecies];
+        PokemonPersonal p = ctx.Personal[t.GivenSpecies];
         if (t.Gender != InGameTrade.Random)
         {
             t.Gender = p.GenderRatio switch
@@ -153,8 +217,12 @@ internal sealed class InGameTradesStep(Func<RandomizerSettings, TradeTutorOption
                 _ => t.Gender is 0 or 1 ? t.Gender : 0,
             };
         }
+
         if (t.AbilitySlot is 1 or 2 && p.Abilities[t.AbilitySlot] == 0)
+        {
             t.AbilitySlot = 0;
+        }
+
         t.RequestedGender = 2;
     }
 
@@ -179,22 +247,25 @@ internal sealed class InGameTradesStep(Func<RandomizerSettings, TradeTutorOption
         var result = new List<int>();
         try
         {
-            var data = ctx.Project.LoadItemData();
-            var index = ctx.Project.GetItemIndex();
-            var names = ctx.Project.ItemNames;
+            List<ItemData> data = ctx.Project.LoadItemData();
+            IReadOnlyList<ItemIndexEntry> index = ctx.Project.GetItemIndex();
+            IReadOnlyList<string> names = ctx.Project.ItemNames;
             int[] pockets = ctx.Game.Generation == 4 ? [0, 1, 4] : [0, 1, 3];
             for (int id = 1; id < index.Count && id < names.Count; id++)
             {
-                var d = data.ElementAtOrDefault(index[id].DataIndex);
+                ItemData? d = data.ElementAtOrDefault(index[id].DataIndex);
                 if (d is { IsValid: true } && d.Price > 0 && pockets.Contains(d.Pocket)
                     && !string.IsNullOrWhiteSpace(names[id]) && !names[id].Contains('?'))
+                {
                     result.Add(id);
+                }
             }
         }
         catch (Exception)
         {
             // Item data unreadable: no random items.
         }
+
         return result;
     }
 }
@@ -209,31 +280,40 @@ internal sealed class TutorMovesStep(Func<RandomizerSettings, TradeTutorOptions>
 
     public void Apply(RandomizerContext ctx)
     {
-        var o = options(ctx.Settings);
-        var table = ctx.Project.LoadTutors();
+        TradeTutorOptions o = options(ctx.Settings);
+        TutorTable? table = ctx.Project.LoadTutors();
         if (table is null)
         {
             TradeTutorSteps.NoTutors(ctx);
             return;
         }
+
         var machine = (ctx.MachineMoves ?? []).ToHashSet();
-        bool Keep(TutorMove m) => o.TutorKeepFieldMoves && m.Move == Headbutt;
+        bool Keep(TutorMove m) => o.ShouldKeepTutorFieldMoves && m.Move == Headbutt;
         var used = table.Moves.Where(Keep).Select(m => m.Move).ToHashSet();
         var candidates = Enumerable.Range(1, ctx.MoveCount)
             .Where(m => m is not (165 or 448) && !machine.Contains(m)).ToList();
-        var powers = ctx.MovePowers;
-        var damaging = powers is null ? candidates : candidates.Where(m => m < powers.Count && powers[m] > 1).ToList();
+        IReadOnlyList<int>? powers = ctx.MovePowers;
+        List<int> damaging = powers is null ? candidates : candidates.Where(m => m < powers.Count && powers[m] > 1).ToList();
 
-        foreach (var m in table.Moves)
+        foreach (TutorMove m in table.Moves)
         {
             if (Keep(m))
+            {
                 continue;
-            var from = ctx.Chance(60) && damaging.Count > 0 ? damaging : candidates;
-            int move, guard = 0;
-            do { move = ctx.Pick(from); } while (!used.Add(move) && ++guard < 200);
+            }
+
+            List<int> from = ctx.Chance(60) && damaging.Count > 0 ? damaging : candidates;
+            int move;
+            int guard = 0;
+            do
+            {
+                move = ctx.Pick(from);
+            } while (!used.Add(move) && ++guard < 200);
             ctx.Log.Line($"{table.GroupName(m.Group),-26} {ctx.Project.MoveNames.ElementAtOrDefault(m.Move)} → {ctx.Project.MoveNames.ElementAtOrDefault(move)}");
             m.Move = move;
         }
+
         TradeTutorSteps.SaveTutors(ctx, table);
     }
 }
@@ -246,27 +326,36 @@ internal sealed class TutorCompatibilityStep(Func<RandomizerSettings, TradeTutor
 
     public void Apply(RandomizerContext ctx)
     {
-        var o = options(ctx.Settings);
-        var table = ctx.Project.LoadTutors();
+        TradeTutorOptions o = options(ctx.Settings);
+        TutorTable? table = ctx.Project.LoadTutors();
         if (table is null)
         {
             TradeTutorSteps.NoTutors(ctx);
             return;
         }
-        var types = ctx.MoveTypes;
+
+        IReadOnlyList<int>? types = ctx.MoveTypes;
         if (o.TutorCompatibility == TmCompatibilityMode.PreferSameType && types is null)
+        {
             ctx.Log.Warn("Types des capacités inconnus : compatibilité aléatoire simple utilisée.");
+        }
 
         foreach (int species in ctx.AllSpecies)
         {
             if (species >= table.Compatibility.Length || table.Compatibility[species].Length == 0)
-                continue;
-            var row = table.Compatibility[species];
-            var p = ctx.Personal[species];
-            foreach (var m in table.Moves)
             {
-                if (o.TutorKeepFieldMoves && m.Move == 29)
+                continue;
+            }
+
+            bool[] row = table.Compatibility[species];
+            PokemonPersonal p = ctx.Personal[species];
+            foreach (TutorMove m in table.Moves)
+            {
+                if (o.ShouldKeepTutorFieldMoves && m.Move == 29)
+                {
                     continue;   // Headbutt: original compatibility
+                }
+
                 int type = types is not null && m.Move < types.Count ? types[m.Move] : -1;
                 row[m.Index] = o.TutorCompatibility switch
                 {
@@ -278,8 +367,10 @@ internal sealed class TutorCompatibilityStep(Func<RandomizerSettings, TradeTutor
                     _ => ctx.Chance(o.TutorCompatibilityPercent),
                 };
             }
+
             ctx.Log.Line($"{ctx.SpeciesName(species),-12} {row.Count(b => b)} capacité(s) de tuteur");
         }
+
         TradeTutorSteps.SaveTutors(ctx, table);
     }
 }

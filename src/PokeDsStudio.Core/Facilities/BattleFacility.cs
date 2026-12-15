@@ -36,55 +36,91 @@ namespace PokeDsStudio.Core.Facilities;
 /// </summary>
 public sealed class BattleFacility
 {
+    /// <summary>Size in bytes of one facility Pokémon entry, 16.</summary>
     public const int PokemonSize = 16;
+
+    /// <summary>Number of moves of a facility Pokémon, 4.</summary>
     public const int MoveCount = 4;
     private const int SpeciesMask = 0x3FF;
 
+    /// <summary>One Pokémon set of a battle facility.</summary>
     public sealed class FacilityPokemon
     {
+        /// <summary>Index of the Pokémon in the facility's Pokémon file.</summary>
         public int Index { get; init; }
+
+        /// <summary>Species number of the Pokémon.</summary>
         public int Species { get; set; }
+
         /// <summary>Form (bits 10-15 of the species word, always 0 in the original data).</summary>
         public int Form { get; set; }
+
+        /// <summary>Move numbers of the Pokémon, four entries.</summary>
         public int[] Moves { get; } = new int[MoveCount];
+
         /// <summary>Trained stats (flags, see <see cref="EvLabels"/>).</summary>
         public int EvFlags { get; set; }
+
+        /// <summary>Nature index of the Pokémon.</summary>
         public int Nature { get; set; }
+
+        /// <summary>Held item number of the Pokémon.</summary>
         public int Item { get; set; }
         internal byte[] Raw { get; init; } = [];
 
+        /// <summary>Returns the entry's bytes, starting from the original and rewriting the edited fields.</summary>
         public byte[] Write()
         {
-            var f = (byte[])Raw.Clone();
+            byte[] f = (byte[])Raw.Clone();
             BinaryPrimitives.WriteUInt16LittleEndian(f, (ushort)((Species & SpeciesMask) | (Form << 10)));
             for (int i = 0; i < MoveCount; i++)
+            {
                 BinaryPrimitives.WriteUInt16LittleEndian(f.AsSpan(2 + i * 2), (ushort)Moves[i]);
+            }
+
             f[10] = (byte)EvFlags;
             f[11] = (byte)Nature;
             BinaryPrimitives.WriteUInt16LittleEndian(f.AsSpan(12), (ushort)Item);
             if (Species != (BinaryPrimitives.ReadUInt16LittleEndian(Raw) & SpeciesMask))
+            {
                 f[14] = f[15] = 0;
+            }
+
             return f;
         }
 
+        /// <summary>True if the species is 0, meaning the entry is unused.</summary>
         public bool IsEmpty => Species == 0;
     }
 
+    /// <summary>One trainer of a battle facility.</summary>
     public sealed class FacilityTrainer
     {
+        /// <summary>Index of the trainer in the facility's trainer file.</summary>
         public int Index { get; init; }
+
+        /// <summary>Trainer class number of the trainer.</summary>
         public int Class { get; init; }
+
         /// <summary>Name read from the text bank (empty if not found).</summary>
         public string Name { get; init; } = "";
+
+        /// <summary>Indices of the facility Pokémon this trainer can use.</summary>
         public List<int> PokemonIndices { get; init; } = [];
     }
 
+    /// <summary>French labels of the six stats, in order, for display of EVs.</summary>
     public static readonly string[] EvLabels = ["PV", "Attaque", "Défense", "Vitesse", "Atq. Spé.", "Déf. Spé."];
 
     private BattleFacility(FacilitySource source) => Source = source;
 
+    /// <summary>Where the facility data is read from in the ROM.</summary>
     public FacilitySource Source { get; }
+
+    /// <summary>Trainers of the facility.</summary>
     public List<FacilityTrainer> Trainers { get; } = [];
+
+    /// <summary>Pokémon sets of the facility.</summary>
     public List<FacilityPokemon> Pokemon { get; } = [];
 
     /// <summary>Name of the facility for the UI and the log.</summary>
@@ -94,6 +130,7 @@ public sealed class BattleFacility
     public static bool IsUnverified(GameInfo game) =>
         game.Family == GameFamily.Platinum || game.Version == GameVersion.White2;
 
+    /// <summary>Returns true if the ROM has both the facility trainer and Pokémon files.</summary>
     public static bool IsSupported(RomProject p) => p.Has(GameFile.FacilityTrainers) && p.Has(GameFile.FacilityPokemon);
 
     /// <summary>Battle Tower or Subway, or null if the game has none or the format is unexpected.</summary>
@@ -104,16 +141,18 @@ public sealed class BattleFacility
 
     private static BattleFacility? Load(RomProject p, FacilitySource source)
     {
-        var pokemon = source.IsMain ? p.GetNarc(GameFile.FacilityPokemon) : Narc.Parse(p.Rom.GetFile(source.PokemonPath));
-        var lists = source.IsMain ? [p.GetNarc(GameFile.FacilityTrainers)] : source.TrainerPaths.Select(x => Narc.Parse(p.Rom.GetFile(x))).ToList();
-        var trainers = lists[0];
+        Narc pokemon = source.IsMain ? p.GetNarc(GameFile.FacilityPokemon) : Narc.Parse(p.Rom.GetFile(source.PokemonPath));
+        List<Narc> lists = source.IsMain ? [p.GetNarc(GameFile.FacilityTrainers)] : source.TrainerPaths.Select(x => Narc.Parse(p.Rom.GetFile(x))).ToList();
+        Narc trainers = lists[0];
         if (pokemon.Count == 0 || trainers.Count == 0 || lists.Any(l => l.Count != trainers.Count) || pokemon.Files.Any(f => f.Length != PokemonSize))
+        {
             return null;
+        }
 
         var result = new BattleFacility(source);
         for (int i = 0; i < pokemon.Count; i++)
         {
-            var f = pokemon[i];
+            byte[] f = pokemon[i];
             int word = BinaryPrimitives.ReadUInt16LittleEndian(f);
             var mon = new FacilityPokemon
             {
@@ -126,32 +165,47 @@ public sealed class BattleFacility
                 Item = BinaryPrimitives.ReadUInt16LittleEndian(f.AsSpan(12)),
             };
             for (int m = 0; m < MoveCount; m++)
+            {
                 mon.Moves[m] = BinaryPrimitives.ReadUInt16LittleEndian(f.AsSpan(2 + m * 2));
+            }
+
             result.Pokemon.Add(mon);
         }
 
-        var names = TrainerNames(p, trainers.Count, source);
+        IReadOnlyList<string>? names = TrainerNames(p, trainers.Count, source);
         int nameOffset = p.Game.Generation == 5 ? 1 : 0;
         for (int t = 0; t < trainers.Count; t++)
         {
             var indices = new List<int>();
-            foreach (var list in lists)
+            foreach (Narc list in lists)
             {
-                var f = list[t];
+                byte[] f = list[t];
                 if (f.Length < 4)
+                {
                     return null;
+                }
+
                 int count = BinaryPrimitives.ReadUInt16LittleEndian(f.AsSpan(2));
                 if (f.Length < 4 + count * 2)
+                {
                     return null;
+                }
+
                 for (int k = 0; k < count; k++)
                 {
                     int idx = BinaryPrimitives.ReadUInt16LittleEndian(f.AsSpan(4 + k * 2));
                     if (idx >= pokemon.Count)
+                    {
                         return null;
+                    }
+
                     if (list == trainers || !indices.Contains(idx)) // the favorite is also in the team
+                    {
                         indices.Add(idx);
+                    }
                 }
             }
+
             int nameIndex = t - nameOffset;
             result.Trainers.Add(new FacilityTrainer
             {
@@ -161,26 +215,35 @@ public sealed class BattleFacility
                 PokemonIndices = indices,
             });
         }
+
         return result;
     }
 
     /// <summary>Writes the Pokémon sets (trainers are not modified).</summary>
     public void Save(RomProject p)
     {
-        var narc = Source.IsMain ? p.GetNarc(GameFile.FacilityPokemon) : Narc.Parse(p.Rom.GetFile(Source.PokemonPath));
-        bool changed = false;
-        foreach (var mon in Pokemon.Where(x => x.Index < narc.Count))
+        Narc narc = Source.IsMain ? p.GetNarc(GameFile.FacilityPokemon) : Narc.Parse(p.Rom.GetFile(Source.PokemonPath));
+        bool hasChanged = false;
+        foreach (FacilityPokemon mon in Pokemon.Where(x => x.Index < narc.Count))
         {
-            var bytes = mon.Write();
+            byte[] bytes = mon.Write();
             if (bytes.AsSpan().SequenceEqual(narc[mon.Index]))
+            {
                 continue;
+            }
+
             narc[mon.Index] = bytes;
-            changed = true;
+            hasChanged = true;
         }
-        if (changed && Source.IsMain)
+
+        if (hasChanged && Source.IsMain)
+        {
             p.MarkDirty(GameFile.FacilityPokemon);
-        else if (changed)
+        }
+        else if (hasChanged)
+        {
             p.Rom.SetFile(Source.PokemonPath, narc.ToBytes());
+        }
     }
 
     /// <summary>Trained stats, readable ("PV, Attaque").</summary>
@@ -197,12 +260,22 @@ public sealed class BattleFacility
     private static IReadOnlyList<string>? TrainerNames(RomProject p, int trainerCount, FacilitySource source)
     {
         if (!p.Has(GameFile.TextSystem))
+        {
             return null;
+        }
+
         if (source.NameBank is { } own)
         {
-            try { return p.GetText(own).Lines is var all && all.Count >= trainerCount - 1 && all.All(l => l.Length < 20) ? all : null; }
-            catch (Exception) { return null; }
+            try
+            {
+                return p.GetText(own).Lines is var all && all.Count >= trainerCount - 1 && all.All(l => l.Length < 20) ? all : null;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
         }
+
         int expected = p.Game.Generation == 5 ? trainerCount - 1 : trainerCount;
         int? known = p.Game.Family switch
         {
@@ -216,21 +289,33 @@ public sealed class BattleFacility
         {
             try
             {
-                var lines = p.GetText(bank).Lines;
+                List<string> lines = p.GetText(bank).Lines;
                 return lines.Count == expected && lines.All(l => l.Length < 20 && !l.Contains(@"\n")) ? lines : null;
             }
-            catch (Exception) { return null; }
+            catch (Exception)
+            {
+                return null;
+            }
         }
+
         if (known is { } k && Try(k) is { } found)
+        {
             return found;
+        }
+
         try
         {
             int banks = p.GetNarc(GameFile.TextSystem).Count;
             for (int b = 0; b < banks; b++)
+            {
                 if (Try(b) is { } l)
+                {
                     return l;
+                }
+            }
         }
         catch (Exception) { }
+
         return null;
     }
 }

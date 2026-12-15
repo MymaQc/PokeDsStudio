@@ -26,7 +26,7 @@ internal static class MovesetOptions
     /// specific conditions, or require a turn without being hit (Selfdestruct, Explosion, Dream Eater, Focus Punch,
     /// Snore, Last Resort, Synchronoise).
     /// </summary>
-    private static readonly HashSet<int> NotGoodDamaging = [120, 153, 138, 264, 173, 387, 485];
+    private static readonly HashSet<int> s_notGoodDamaging = [120, 153, 138, 264, 173, 387, 485];
 
     /// <summary>
     /// "Good" damaging moves (UPR rule): power ≥ 100, or ≥ 50 with accuracy ≥ 90%
@@ -34,11 +34,14 @@ internal static class MovesetOptions
     /// </summary>
     public static List<int> GoodDamagingMoves(RandomizerContext ctx, IReadOnlyList<int> candidates)
     {
-        var powers = ctx.MovePowers;
+        IReadOnlyList<int>? powers = ctx.MovePowers;
         if (powers is null || !ctx.Project.Has(GameFile.Moves))
+        {
             return [];
+        }
+
         var accuracy = ctx.Project.LoadMoves().Select(m => (int)m.Accuracy).ToList();
-        return candidates.Where(m => m < powers.Count && m < accuracy.Count && !NotGoodDamaging.Contains(m)
+        return candidates.Where(m => m < powers.Count && m < accuracy.Count && !s_notGoodDamaging.Contains(m)
                 && (powers[m] >= 100 || (powers[m] >= 50 && (accuracy[m] >= 90 || accuracy[m] == 0))))
             .ToList();
     }
@@ -53,15 +56,19 @@ internal static class MovesetOptions
         int Power(int move) => move >= 0 && move < powers.Count ? powers[move] : 0;
         var slots = Enumerable.Range(0, entries.Count).Where(i => Power(entries[i].Move) > 1).ToList();
         var sorted = slots.Select(i => entries[i].Move).OrderBy(Power).ToList(); // stable sort
-        bool changed = false;
+        bool hasChanged = false;
         for (int k = 0; k < slots.Count; k++)
         {
             if (entries[slots[k]].Move == sorted[k])
+            {
                 continue;
+            }
+
             entries[slots[k]] = entries[slots[k]] with { Move = sorted[k] };
-            changed = true;
+            hasChanged = true;
         }
-        return changed;
+
+        return hasChanged;
     }
 
     /// <summary>Original moves kept, damaging ones reordered by increasing power.</summary>
@@ -72,16 +79,23 @@ internal static class MovesetOptions
             ctx.Log.Warn("Puissance des capacités indisponible : attaques laissées dans leur ordre d'origine.");
             return;
         }
-        var learnsets = ctx.Project.LoadLearnsets();
+
+        List<Learnset> learnsets = ctx.Project.LoadLearnsets();
         var changed = new List<Learnset>();
-        foreach (var ls in learnsets.Where(l => l.Index >= 1 && l.Index < ctx.Personal.Count && l.Entries.Count > 0))
+        foreach (Learnset ls in learnsets.Where(l => l.Index >= 1 && l.Index < ctx.Personal.Count && l.Entries.Count > 0))
         {
             if (!ReorderDamaging(ls.Entries, powers))
+            {
                 continue;
+            }
+
             changed.Add(ls);
             if (ls.Index <= ctx.SpeciesCount)
+            {
                 ctx.Log.Line($"{ctx.SpeciesName(ls.Index),-12} {string.Join(", ", ls.Entries.Select(e => $"{e.Level}:{ctx.Project.MoveNames.ElementAtOrDefault(e.Move)}"))}");
+            }
         }
+
         ctx.Project.SaveLearnsets(changed);
         ctx.Log.Line();
         ctx.Log.Line($"{changed.Count} liste(s) réordonnée(s) : attaques offensives par puissance croissante.");
@@ -94,14 +108,15 @@ internal static class MovesetOptions
     /// </summary>
     public static void ApplyMetronomeOnly(RandomizerContext ctx)
     {
-        var learnsets = ctx.Project.LoadLearnsets();
+        List<Learnset> learnsets = ctx.Project.LoadLearnsets();
         int count = 0;
-        foreach (var ls in learnsets.Where(l => l.Index >= 1 && l.Index < ctx.Personal.Count && l.Entries.Count > 0))
+        foreach (Learnset ls in learnsets.Where(l => l.Index >= 1 && l.Index < ctx.Personal.Count && l.Entries.Count > 0))
         {
             ls.Entries.Clear();
             ls.Entries.Add(new LearnsetEntry(1, Metronome));
             count++;
         }
+
         ctx.Project.SaveLearnsets(learnsets);
         ctx.Log.Line($"{count} liste(s) remplacée(s) par {ctx.Project.MoveNames.ElementAtOrDefault(Metronome)} au niveau 1.");
     }
@@ -123,11 +138,12 @@ internal sealed class TimeBasedEvolutionsStep : IRandomizerStep
 {
     /// <summary>Stones (same item numbers in Gen 4 and 5): Sun, Moon, then Shiny, Dusk, Dawn, Fire, Thunder, Water,
     /// Leaf.</summary>
-    internal const int SunStone = 80, MoonStone = 81;
-    private static readonly int[] OtherStones = [107, 108, 109, 82, 83, 84, 85];
+    internal const int SunStone = 80;
+    internal const int MoonStone = 81;
+    private static readonly int[] s_otherStones = [107, 108, 109, 82, 83, 84, 85];
 
     public string Name => "Évolutions sans moment de la journée";
-    public bool IsEnabled(RandomizerSettings s) => s.RemoveTimeBasedEvolutions;
+    public bool IsEnabled(RandomizerSettings s) => s.ShouldRemoveTimeBasedEvolutions;
 
     public void Apply(RandomizerContext ctx)
     {
@@ -136,29 +152,31 @@ internal sealed class TimeBasedEvolutionsStep : IRandomizerStep
             ctx.Log.Warn("Fichier des évolutions introuvable : étape ignorée.");
             return;
         }
+
         int gen = ctx.Game.Generation;
-        var sets = ctx.Project.LoadEvolutions();
+        List<EvolutionSet> sets = ctx.Project.LoadEvolutions();
         var changed = new List<EvolutionSet>();
-        foreach (var set in sets.Where(e => e.Index >= 1 && e.Evolutions.Count > 0))
+        foreach (EvolutionSet set in sets.Where(e => e.Index >= 1 && e.Evolutions.Count > 0))
         {
-            bool modified = false;
+            bool isModified = false;
             void Log(Evolution evo, string before, string after)
             {
-                modified = true;
+                isModified = true;
                 ctx.Log.Line($"{ctx.SpeciesName(set.Index),-12} → {ctx.SpeciesName(evo.Target)} : {before} ⇒ {after}");
             }
+
             string ItemName(int item) => ctx.Project.ItemNames.ElementAtOrDefault(item) ?? $"objet {item}";
 
             // 1) Friendship day / night.
             var day = set.Evolutions.Where(e => set.MethodOf(e) == EvolutionMethod.FriendshipDay).ToList();
             var night = set.Evolutions.Where(e => set.MethodOf(e) == EvolutionMethod.FriendshipNight).ToList();
-            bool split = day.Count > 0 && night.Count > 0 && day.Concat(night).Select(e => e.Target).Distinct().Count() > 1;
-            foreach (var evo in day.Concat(night))
+            bool isSplit = day.Count > 0 && night.Count > 0 && day.Concat(night).Select(e => e.Target).Distinct().Count() > 1;
+            foreach (Evolution evo in day.Concat(night))
             {
                 string before = set.MethodOf(evo).Label();
-                bool conflict = split || set.Evolutions.Any(e => e != evo && e.Target != evo.Target
+                bool hasConflict = isSplit || set.Evolutions.Any(e => e != evo && e.Target != evo.Target
                     && set.MethodOf(e) == EvolutionMethod.Friendship);
-                if (!conflict)
+                if (!hasConflict)
                 {
                     evo.MethodCode = EvolutionMethods.ToCode(gen, EvolutionMethod.Friendship);
                     evo.Parameter = 0;
@@ -169,7 +187,7 @@ internal sealed class TimeBasedEvolutionsStep : IRandomizerStep
                 var usedItems = set.Evolutions.Where(e => e != evo && set.MethodOf(e).ParameterKind() == EvolutionParameterKind.Item)
                     .Select(e => e.Parameter).ToHashSet();
                 int preferred = set.MethodOf(evo) == EvolutionMethod.FriendshipDay ? SunStone : MoonStone;
-                int stone = new[] { preferred, preferred == SunStone ? MoonStone : SunStone }.Concat(OtherStones)
+                int stone = new[] { preferred, preferred == SunStone ? MoonStone : SunStone }.Concat(s_otherStones)
                     .First(s => !usedItems.Contains(s));
                 evo.MethodCode = EvolutionMethods.ToCode(gen, EvolutionMethod.UseItem);
                 evo.Parameter = stone;
@@ -177,34 +195,47 @@ internal sealed class TimeBasedEvolutionsStep : IRandomizerStep
             }
 
             // 2) Held item day / night: the other time is added.
-            foreach (var evo in set.Evolutions.ToList())
+            foreach (Evolution evo in set.Evolutions.ToList())
             {
-                var method = set.MethodOf(evo);
+                EvolutionMethod method = set.MethodOf(evo);
                 if (method is not (EvolutionMethod.HeldItemDay or EvolutionMethod.HeldItemNight))
+                {
                     continue;
-                var other = method == EvolutionMethod.HeldItemDay ? EvolutionMethod.HeldItemNight : EvolutionMethod.HeldItemDay;
-                var existing = set.Evolutions.FirstOrDefault(e => set.MethodOf(e) == other && e.Parameter == evo.Parameter);
+                }
+
+                EvolutionMethod other = method == EvolutionMethod.HeldItemDay ? EvolutionMethod.HeldItemNight : EvolutionMethod.HeldItemDay;
+                Evolution? existing = set.Evolutions.FirstOrDefault(e => set.MethodOf(e) == other && e.Parameter == evo.Parameter);
                 if (existing is not null)
                 {
                     if (existing.Target != evo.Target)
+                    {
                         ctx.Log.Warn($"{ctx.SpeciesName(set.Index)} : {ItemName(evo.Parameter)} mène à deux évolutions selon le moment de la journée — laissé tel quel.");
+                    }
+
                     continue; // already possible at any time
                 }
+
                 if (set.Evolutions.Count >= EvolutionSet.SlotCount)
                 {
                     ctx.Log.Warn($"{ctx.SpeciesName(set.Index)} → {ctx.SpeciesName(evo.Target)} : plus d'emplacement libre, reste « {method.Label()} ».");
                     continue;
                 }
+
                 set.Evolutions.Add(new Evolution(EvolutionMethods.ToCode(gen, other), evo.Parameter, evo.Target));
                 Log(evo, $"{method.Label()} ({ItemName(evo.Parameter)})", "jour et nuit");
             }
 
-            if (modified)
+            if (isModified)
+            {
                 changed.Add(set);
+            }
         }
+
         ctx.Project.SaveEvolutions(changed);
         if (changed.Count == 0)
+        {
             ctx.Log.Line("Aucune évolution liée au moment de la journée.");
+        }
     }
 }
 
@@ -229,33 +260,46 @@ internal sealed class EasierEvolutionsStep : IRandomizerStep
             ctx.Log.Warn("Fichier des évolutions introuvable : étape ignorée.");
             return;
         }
+
         int max = Math.Clamp(ctx.Settings.EvolutionsMaxLevel, 2, 100);
         int intermediate = IntermediateCap(max);
         ctx.Log.Line($"Niveau maximum : {max} ({intermediate} pour un stade intermédiaire).");
-        var sets = ctx.Project.LoadEvolutions();
+        List<EvolutionSet> sets = ctx.Project.LoadEvolutions();
         bool Evolves(int species) => species >= 1 && species < sets.Count && sets[species].Evolutions.Any(e => e.Target > 0);
         var changed = new List<EvolutionSet>();
-        foreach (var set in sets.Where(e => e.Index >= 1))
+        foreach (EvolutionSet set in sets.Where(e => e.Index >= 1))
         {
-            bool modified = false;
-            foreach (var evo in set.Evolutions)
+            bool isModified = false;
+            foreach (Evolution evo in set.Evolutions)
             {
-                var method = set.MethodOf(evo);
+                EvolutionMethod method = set.MethodOf(evo);
                 if (method.ParameterKind() != EvolutionParameterKind.Level)
+                {
                     continue;
+                }
+
                 int cap = Evolves(evo.Target) && evo.Target != set.Index ? intermediate : max;
                 if (evo.Parameter <= cap)
+                {
                     continue;
+                }
+
                 ctx.Log.Line($"{ctx.SpeciesName(set.Index),-12} → {ctx.SpeciesName(evo.Target)} : {method.Label()} {evo.Parameter} ⇒ {cap}");
                 evo.Parameter = cap;
-                modified = true;
+                isModified = true;
             }
-            if (modified)
+
+            if (isModified)
+            {
                 changed.Add(set);
+            }
         }
+
         ctx.Project.SaveEvolutions(changed);
         if (changed.Count == 0)
+        {
             ctx.Log.Line("Aucune évolution au-delà de ce niveau.");
+        }
     }
 }
 
@@ -275,13 +319,17 @@ internal sealed class MetronomeTrainersStep : IRandomizerStep
             ctx.Log.Warn("Fichiers des dresseurs introuvables : attaques des dresseurs inchangées.");
             return;
         }
+
         var trainers = ctx.Project.LoadTrainers().Where(t => t.HasMoves && t.Team.Count > 0).ToList();
-        foreach (var mon in trainers.SelectMany(t => t.Team))
+        foreach (TrainerPokemon mon in trainers.SelectMany(t => t.Team))
         {
             mon.Moves[0] = MovesetOptions.Metronome;
             for (int i = 1; i < 4; i++)
+            {
                 mon.Moves[i] = 0;
+            }
         }
+
         ctx.Project.SaveTrainers(trainers);
         ctx.Log.Line($"{trainers.Count} dresseur(s) à attaques personnalisées : uniquement {ctx.Project.MoveNames.ElementAtOrDefault(MovesetOptions.Metronome)}.");
     }

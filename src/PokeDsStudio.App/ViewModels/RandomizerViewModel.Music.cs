@@ -15,17 +15,17 @@ public partial class RandomizerViewModel
     ];
 
     [ObservableProperty] private int _mapMusic;
-    [ObservableProperty] private bool _battleMusic;
+    [ObservableProperty] private bool _shouldRandomizeBattleMusic;
 
     private RandomizerSettings WithMusic(RandomizerSettings s) => s with
     {
         MapMusic = (MusicMode)Math.Clamp(MapMusic, 0, MusicModes.Count - 1),
-        BattleMusic = BattleMusic,
+        ShouldRandomizeBattleMusic = ShouldRandomizeBattleMusic,
     };
 
     private void LoadMusic(RandomizerSettings s)
     {
         MapMusic = (int)s.MapMusic;
-        BattleMusic = s.BattleMusic;
+        ShouldRandomizeBattleMusic = s.ShouldRandomizeBattleMusic;
     }
 }

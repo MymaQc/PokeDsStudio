@@ -10,6 +10,7 @@ namespace PokeDsStudio.Core.Items;
 /// </summary>
 public static class Gen5ItemIconMap
 {
+    /// <summary>Size in bytes of one entry of the item icon table, 4.</summary>
     public const int EntrySize = 4;
 
     /// <summary>Position of the entry of item 0, or -1.</summary>
@@ -18,8 +19,11 @@ public static class Gen5ItemIconMap
         for (int off = 0; off + 12 * EntrySize <= arm9.Length; off += 2)
         {
             if (IsMapAt(arm9, off))
+            {
                 return off;
+            }
         }
+
         return -1;
     }
 
@@ -27,8 +31,13 @@ public static class Gen5ItemIconMap
     {
         static int U(ReadOnlySpan<byte> s, int o) => BinaryPrimitives.ReadUInt16LittleEndian(s[o..]);
         for (int k = 1; k <= 9; k++)
+        {
             if (U(d, off + k * EntrySize) != k * 2 || U(d, off + k * EntrySize + 2) != k * 2 + 1)
+            {
                 return false;
+            }
+        }
+
         return U(d, off + 10 * EntrySize) == 20 && U(d, off + 10 * EntrySize + 2) == 19;
     }
 
@@ -38,14 +47,17 @@ public static class Gen5ItemIconMap
         var list = new List<ItemIndexEntry>(count);
         for (int k = 0; k < count; k++)
         {
-            int icon = -1, pal = -1;
+            int icon = -1;
+            int pal = -1;
             if (offset >= 0 && offset + (k + 1) * EntrySize <= arm9.Length)
             {
                 icon = BinaryPrimitives.ReadUInt16LittleEndian(arm9[(offset + k * EntrySize)..]);
                 pal = BinaryPrimitives.ReadUInt16LittleEndian(arm9[(offset + k * EntrySize + 2)..]);
             }
+
             list.Add(new ItemIndexEntry(k, k < dataCount ? k : 0, icon, pal, -1));
         }
+
         return list;
     }
 }

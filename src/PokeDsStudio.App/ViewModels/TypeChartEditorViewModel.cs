@@ -13,7 +13,7 @@ public partial class TypeChartEditorViewModel : ObservableObject
 {
     private readonly RomProject _project;
     private readonly TypeChart _chart;
-    private bool _modified;
+    private bool _isModified;
 
     /// <summary>Grid cells, row by row, headers included (18 × 18).</summary>
     public IReadOnlyList<TypeCellViewModel> Cells { get; }
@@ -22,23 +22,25 @@ public partial class TypeChartEditorViewModel : ObservableObject
 
     [ObservableProperty] private string _status = "";
 
+    /// <param name="project">Open project.</param>
     /// <param name="chart">Chart already read (reading can happen off the UI thread; not this constructor, which
     /// creates brushes).</param>
     public TypeChartEditorViewModel(RomProject project, TypeChart? chart)
     {
         _project = project;
         _chart = chart ?? throw new NotSupportedException("Table des types introuvable dans cette ROM.");
-        var names = project.TypeNames;
+        IReadOnlyList<string> names = project.TypeNames;
         string Name(int t) => names.ElementAtOrDefault(t) ?? $"Type {t}";
         int gen = project.Game.Generation;
 
-        var cells = new List<TypeCellViewModel> { TypeCellViewModel.Header("Att. ↓  Déf. →", Brushes.Transparent, small: true) };
+        var cells = new List<TypeCellViewModel> { TypeCellViewModel.Header("Att. ↓  Déf. →", Brushes.Transparent, isSmall: true) };
         cells.AddRange(_chart.Types.Select(t => TypeCellViewModel.Header(Short(Name(t)), Imaging.TypeBrush(gen, t), tip: Name(t))));
         foreach (int atk in _chart.Types)
         {
             cells.Add(TypeCellViewModel.Header(Name(atk), Imaging.TypeBrush(gen, atk)));
             cells.AddRange(_chart.Types.Select(def => new TypeCellViewModel(this, atk, def, $"{Name(atk)} contre {Name(def)}")));
         }
+
         Cells = cells;
         UpdateStatus();
     }
@@ -50,8 +52,8 @@ public partial class TypeChartEditorViewModel : ObservableObject
     /// <summary>Moves to the next effectiveness. Returns false if there is no room left (Gen 4).</summary>
     internal bool Cycle(int atk, int def)
     {
-        var current = _chart.Get(atk, def);
-        var next = current switch
+        Effectiveness current = _chart.Get(atk, def);
+        Effectiveness next = current switch
         {
             Effectiveness.Normal => Effectiveness.Super,
             Effectiveness.Super => Effectiveness.NotVery,
@@ -63,8 +65,9 @@ public partial class TypeChartEditorViewModel : ObservableObject
             Status = $"⚠ Table pleine ({_chart.Capacity} combinaisons au plus dans ce jeu) : remettez d'abord une autre case à ×1.";
             return false;
         }
+
         _chart.Set(atk, def, next);
-        _modified = true;
+        _isModified = true;
         UpdateStatus();
         return true;
     }
@@ -75,17 +78,21 @@ public partial class TypeChartEditorViewModel : ObservableObject
 
     public void ApplyChanges()
     {
-        if (!_modified)
+        if (!_isModified)
+        {
             return;
+        }
+
         _chart.Save(_project);
-        _modified = false;
+        _isModified = false;
     }
 }
 
 public partial class TypeCellViewModel : ObservableObject
 {
     private readonly TypeChartEditorViewModel? _owner;
-    private readonly int _atk, _def;
+    private readonly int _atk;
+    private readonly int _def;
 
     public bool IsHeader => _owner is null;
     public bool IsCell => _owner is not null;
@@ -94,16 +101,16 @@ public partial class TypeCellViewModel : ObservableObject
     public string HeaderText { get; } = "";
     public double HeaderFontSize { get; } = 11;
 
-    private TypeCellViewModel(string text, IBrush brush, string tip, bool small)
+    private TypeCellViewModel(string text, IBrush brush, string tip, bool isSmall)
     {
         HeaderText = text;
         HeaderBrush = brush;
         Tip = tip;
-        HeaderFontSize = small ? 9 : 11;
+        HeaderFontSize = isSmall ? 9 : 11;
     }
 
-    public static TypeCellViewModel Header(string text, IBrush brush, string? tip = null, bool small = false) =>
-        new(text, brush, tip ?? text, small);
+    public static TypeCellViewModel Header(string text, IBrush brush, string? tip = null, bool isSmall = false) =>
+        new(text, brush, tip ?? text, isSmall);
 
     public TypeCellViewModel(TypeChartEditorViewModel owner, int atk, int def, string tip)
     {

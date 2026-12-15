@@ -1,4 +1,5 @@
 using PokeDsStudio.Core.Games;
+using PokeDsStudio.Core.Text;
 using PokeDsStudio.Nds.Archives;
 
 namespace PokeDsStudio.Core.Trades;
@@ -31,9 +32,12 @@ public static class TradeData
     /// <summary>True if the trade archive exists and has the expected format.</summary>
     public static bool HasTrades(this RomProject p)
     {
-        var path = TradePath(p.Game);
+        string path = TradePath(p.Game);
         if (!p.Rom.FileExists(path))
+        {
             return false;
+        }
+
         try
         {
             var narc = Narc.Parse(p.Rom.GetFile(path));
@@ -45,62 +49,81 @@ public static class TradeData
         }
     }
 
+    /// <summary>Reads every in-game trade of the ROM, or an empty list if the game has none.</summary>
     public static List<InGameTrade> LoadTrades(this RomProject p)
     {
         if (!p.HasTrades())
+        {
             return [];
+        }
+
         var narc = Narc.Parse(p.Rom.GetFile(TradePath(p.Game)));
         var trades = narc.Files.Select((f, i) => InGameTrade.Read(p.Game.Generation, i, f)).ToList();
 
         // Text lines: Gen 4 = nicknames then trainer names; Gen 5 = numbers within the entry.
         if (p.Game.Generation == 4)
-            foreach (var t in trades)
+        {
+            foreach (InGameTrade t in trades)
             {
                 t.NicknameLine = t.Index;
                 t.OtNameLine = trades.Count + t.Index;
             }
+        }
 
-        var bank = TextBank(p, trades);
+        int? bank = TextBank(p, trades);
         if (bank is not null)
         {
-            var lines = p.GetText(bank.Value).Lines;
-            foreach (var t in trades)
+            List<string> lines = p.GetText(bank.Value).Lines;
+            foreach (InGameTrade t in trades)
             {
                 t.Nickname = lines.ElementAtOrDefault(t.NicknameLine);
                 t.OtName = lines.ElementAtOrDefault(t.OtNameLine);
             }
         }
+
         return trades;
     }
 
     /// <summary>Writes the trades (archive rewritten in the in-memory ROM) and their texts.</summary>
     public static void SaveTrades(this RomProject p, IEnumerable<InGameTrade> trades)
     {
-        var path = TradePath(p.Game);
+        string path = TradePath(p.Game);
         var narc = Narc.Parse(p.Rom.GetFile(path));
         var list = trades.ToList();
-        foreach (var t in list)
+        foreach (InGameTrade t in list)
+        {
             narc[t.Index] = t.Write();
+        }
+
         p.Rom.SetFile(path, narc.ToBytes());
 
-        var bank = TextBank(p, LoadRaw(p, narc));
+        int? bank = TextBank(p, LoadRaw(p, narc));
         if (bank is null)
-            return;
-        var text = p.GetText(bank.Value);
-        bool changed = false;
-        foreach (var t in list)
         {
-            changed |= SetLine(text, t.NicknameLine, t.Nickname);
-            changed |= SetLine(text, t.OtNameLine, t.OtName);
+            return;
         }
-        if (changed)
+
+        TextBank text = p.GetText(bank.Value);
+        bool hasChanged = false;
+        foreach (InGameTrade t in list)
+        {
+            hasChanged |= SetLine(text, t.NicknameLine, t.Nickname);
+            hasChanged |= SetLine(text, t.OtNameLine, t.OtName);
+        }
+
+        if (hasChanged)
+        {
             p.MarkTextDirty(bank.Value);
+        }
     }
 
     private static bool SetLine(Text.TextBank text, int line, string? value)
     {
         if (value is null || line < 0 || line >= text.Count || text[line] == value)
+        {
             return false;
+        }
+
         text[line] = value;
         return true;
     }
@@ -109,11 +132,14 @@ public static class TradeData
     {
         var trades = narc.Files.Select((f, i) => InGameTrade.Read(p.Game.Generation, i, f)).ToList();
         if (p.Game.Generation == 4)
-            foreach (var t in trades)
+        {
+            foreach (InGameTrade t in trades)
             {
                 t.NicknameLine = t.Index;
                 t.OtNameLine = trades.Count + t.Index;
             }
+        }
+
         return trades;
     }
 
@@ -124,14 +150,17 @@ public static class TradeData
         try
         {
             if (!p.Has(GameFile.TextSystem) || bank >= p.GetNarc(GameFile.TextSystem).Count)
+            {
                 return null;
-            var lines = p.GetText(bank).Lines;
-            bool ok = p.Game.Generation == 4
+            }
+
+            List<string> lines = p.GetText(bank).Lines;
+            bool isValid = p.Game.Generation == 4
                 ? lines.Count == trades.Count * 2
                 : trades.All(t => t.NicknameLine < lines.Count && t.OtNameLine < lines.Count);
             // Nicknames are short and contain no text commands.
-            ok &= trades.Take(4).All(t => lines[t.NicknameLine].Length is > 0 and <= 12 && !lines[t.NicknameLine].Contains('{'));
-            return ok ? bank : null;
+            isValid &= trades.Take(4).All(t => lines[t.NicknameLine].Length is > 0 and <= 12 && !lines[t.NicknameLine].Contains('{'));
+            return isValid ? bank : null;
         }
         catch (Exception)
         {
@@ -141,5 +170,7 @@ public static class TradeData
 
     /// <summary>Maximum length of a nickname and of a trainer name (characters).</summary>
     public const int MaxNicknameLength = 10;
+
+    /// <summary>Maximum number of characters of an Original trainer name.</summary>
     public const int MaxOtNameLength = 7;
 }

@@ -21,7 +21,9 @@ public partial class BattleMusicViewModel : ObservableObject
         _project = project;
         _table = BattleMusicTable.Load(project);
         if (_table is null)
+        {
             return;
+        }
         // Battle music tracks first, with the battle that uses them; then all the others.
         var hints = _table.Entries.GroupBy(e => e.Original).ToDictionary(g => g.Key, g => g.First().Label);
         Tracks = [.. (sdat?.BgmTracks() ?? []).Union(hints.Keys)
@@ -29,7 +31,7 @@ public partial class BattleMusicViewModel : ObservableObject
             .Select(id =>
             {
                 string name = sdat?.Name(id) ?? $"Séquence {id}";
-                return new MusicTrack(id, name, hints.TryGetValue(id, out var h) ? $"{name} · {Shorten(h)}" : name);
+                return new MusicTrack(id, name, hints.TryGetValue(id, out string? h) ? $"{name} · {Shorten(h)}" : name);
             })];
         _all.AddRange(_table.Entries.Select(e => new BattleMusicEntryViewModel(this, e)));
         ApplyFilter();
@@ -56,11 +58,13 @@ public partial class BattleMusicViewModel : ObservableObject
 
     private void ApplyFilter()
     {
-        foreach (var (list, kind) in new[] { (Trainers, BattleMusicKind.Trainer), (Wild, BattleMusicKind.Wild) })
+        foreach ((ObservableCollection<BattleMusicEntryViewModel> list, BattleMusicKind kind) in new[] { (Trainers, BattleMusicKind.Trainer), (Wild, BattleMusicKind.Wild) })
         {
             list.Clear();
-            foreach (var e in _all.Where(e => e.Data.Kind == kind && e.Matches(Filter)))
+            foreach (BattleMusicEntryViewModel e in _all.Where(e => e.Data.Kind == kind && e.Matches(Filter)))
+            {
                 list.Add(e);
+            }
         }
     }
 
@@ -69,10 +73,16 @@ public partial class BattleMusicViewModel : ObservableObject
     public void ApplyChanges()
     {
         if (_table is not { IsModified: true })
+        {
             return;
+        }
+
         _table.Save(_project);
-        foreach (var e in _all)
+        foreach (BattleMusicEntryViewModel e in _all)
+        {
             e.Refresh();
+        }
+
         NotifyModified();
     }
 }
@@ -91,7 +101,10 @@ public partial class BattleMusicEntryViewModel(BattleMusicViewModel owner, Battl
         set
         {
             if (value is null || value.Id == Data.Music)
+            {
                 return;
+            }
+
             Data.Music = value.Id;
             Refresh();
             Owner.NotifyModified();

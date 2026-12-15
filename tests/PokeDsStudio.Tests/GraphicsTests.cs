@@ -3,6 +3,7 @@ using PokeDsStudio.Core.Games;
 using PokeDsStudio.Core.Graphics;
 using PokeDsStudio.Core.Items;
 using PokeDsStudio.Core.Reports;
+using PokeDsStudio.Nds.Archives;
 using PokeDsStudio.Nds.Graphics;
 
 namespace PokeDsStudio.Tests;
@@ -12,8 +13,9 @@ public class GraphicsTests
 {
     private static RgbaImage Gradient(int w, int h)
     {
-        var px = new byte[w * h * 4];
+        byte[] px = new byte[w * h * 4];
         for (int y = 0; y < h; y++)
+        {
             for (int x = 0; x < w; x++)
             {
                 int i = (y * w + x) * 4;
@@ -22,14 +24,16 @@ public class GraphicsTests
                 px[i + 2] = (byte)(x ^ y);
                 px[i + 3] = (byte)((x + y) % 3 == 0 ? 0 : 255);
             }
+        }
+
         return new RgbaImage(w, h, px);
     }
 
     [Fact]
     public void PngRgbaRoundTrip()
     {
-        var image = Gradient(37, 23);
-        var decoded = PngCodec.Decode(PngCodec.EncodeRgba(image));
+        RgbaImage image = Gradient(37, 23);
+        PngImage decoded = PngCodec.Decode(PngCodec.EncodeRgba(image));
         Assert.Equal(image.Width, decoded.Image.Width);
         Assert.Equal(image.Height, decoded.Image.Height);
         Assert.Equal(image.Pixels, decoded.Image.Pixels);
@@ -39,9 +43,9 @@ public class GraphicsTests
     [Fact]
     public void PngIndexedRoundTripKeepsIndicesAndPalette()
     {
-        var palette = Enumerable.Range(0, 16).Select(i => i == 0 ? 0x00FF00FFu : 0xFF000000u | (uint)(i * 0x0F0B07)).ToArray();
-        var indices = Enumerable.Range(0, 96 * 96).Select(i => (byte)((i * 31 / 7) % 16)).ToArray();
-        var decoded = PngCodec.Decode(PngCodec.EncodeIndexed(96, 96, indices, palette));
+        uint[] palette = Enumerable.Range(0, 16).Select(i => i == 0 ? 0x00FF00FFu : 0xFF000000u | (uint)(i * 0x0F0B07)).ToArray();
+        byte[] indices = Enumerable.Range(0, 96 * 96).Select(i => (byte)((i * 31 / 7) % 16)).ToArray();
+        PngImage decoded = PngCodec.Decode(PngCodec.EncodeIndexed(96, 96, indices, palette));
         Assert.Equal(indices, decoded.Indices);
         Assert.Equal(palette, decoded.Palette);
         // Index 0 is transparent (tRNS).
@@ -57,25 +61,36 @@ public class GraphicsTests
     [InlineData(false, false)] // tiles
     [InlineData(true, false)]  // linear (Gen 4)
     [InlineData(false, true)]  // OAM blocks (Gen 5)
-    public void PackIndicesIsInverseOfGetIndices(bool scanned, bool blocks)
+    public void PackIndicesIsInverseOfGetIndices(bool isScanned, bool isBlockOrdered)
     {
         var rng = new Random(42);
-        var data = new byte[12 * 12 * 32];
+        byte[] data = new byte[12 * 12 * 32];
         rng.NextBytes(data);
         var ncgr = new Ncgr
         {
-            TilesWide = 12, TilesTall = 12, BitDepth = 4, Scanned = scanned, Data = data,
-            Blocks = blocks ? [(0, 0, 8, 8), (8, 0, 4, 8), (0, 8, 8, 4), (8, 8, 4, 4)] : null,
+            TilesWide = 12,
+            TilesTall = 12,
+            BitDepth = 4,
+            IsScanned = isScanned,
+            Data = data,
+            Blocks = isBlockOrdered ? [(0, 0, 8, 8), (8, 0, 4, 8), (0, 8, 8, 4), (8, 8, 4, 4)] : null,
         };
-        var indices = ncgr.GetIndices();
+        byte[] indices = ncgr.GetIndices();
         Assert.Equal(data, NcgrEncoding.PackIndices(ncgr, indices));
 
         // And the other way round: modified indices read back identically.
         for (int i = 0; i < indices.Length; i++)
+        {
             indices[i] = (byte)((indices[i] + i) & 15);
+        }
+
         var repacked = new Ncgr
         {
-            TilesWide = 12, TilesTall = 12, BitDepth = 4, Scanned = scanned, Blocks = ncgr.Blocks,
+            TilesWide = 12,
+            TilesTall = 12,
+            BitDepth = 4,
+            IsScanned = isScanned,
+            Blocks = ncgr.Blocks,
             Data = NcgrEncoding.PackIndices(ncgr, indices),
         };
         Assert.Equal(indices, repacked.GetIndices());
@@ -84,18 +99,20 @@ public class GraphicsTests
     [Fact]
     public void QuantizeIsDeterministicAndBounded()
     {
-        var image = Gradient(64, 64);
-        var (palette, indices) = NcgrEncoding.Quantize(image, 15);
-        var (palette2, indices2) = NcgrEncoding.Quantize(image, 15);
+        RgbaImage image = Gradient(64, 64);
+        (List<uint> palette, int[] indices) = NcgrEncoding.Quantize(image, 15);
+        (List<uint> palette2, int[] indices2) = NcgrEncoding.Quantize(image, 15);
         Assert.InRange(palette.Count, 1, 15);
         Assert.Equal(palette, palette2);
         Assert.Equal(indices, indices2);
         for (int i = 0; i < indices.Length; i++)
         {
-            bool transparent = image.Pixels[i * 4 + 3] < 128;
-            Assert.Equal(transparent, indices[i] < 0);
-            if (!transparent)
+            bool isTransparent = image.Pixels[i * 4 + 3] < 128;
+            Assert.Equal(isTransparent, indices[i] < 0);
+            if (!isTransparent)
+            {
                 Assert.InRange(indices[i], 0, palette.Count - 1);
+            }
         }
     }
 
@@ -103,22 +120,24 @@ public class GraphicsTests
     public void Bgr555ConversionIsExact()
     {
         for (int c = 0; c < 0x8000; c += 7)
+        {
             Assert.Equal((ushort)c, NcgrEncoding.RgbaToBgr555(Nclr.Bgr555ToRgba((ushort)c)));
+        }
     }
 
     [Fact]
     public void Gen4SpriteEncryptionIsSymmetric()
     {
-        var plain = new byte[6400];
+        byte[] plain = new byte[6400];
         new Random(7).NextBytes(plain);
         plain[0] = plain[1] = 0;
         plain[^1] = plain[^2] = 0;
 
-        var a = PokemonSpriteEditor.EncryptFrontToBack(plain, 0x1234);
+        byte[] a = PokemonSpriteEditor.EncryptFrontToBack(plain, 0x1234);
         PokemonSprites.DecryptFrontToBack(a);
         Assert.Equal(plain, a);
 
-        var b = PokemonSpriteEditor.EncryptBackToFront(plain, 0xBEEF);
+        byte[] b = PokemonSpriteEditor.EncryptBackToFront(plain, 0xBEEF);
         PokemonSprites.DecryptBackToFront(b);
         Assert.Equal(plain, b);
     }
@@ -129,10 +148,13 @@ public class RealRomGraphicsTests
 {
     private static string? RomPath(string name)
     {
-        var dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
+        string? dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
         if (string.IsNullOrEmpty(dir))
+        {
             return null;
-        var path = Path.Combine(dir, name + ".nds");
+        }
+
+        string path = Path.Combine(dir, name + ".nds");
         return TestRoms.Accept(path);
     }
 
@@ -151,7 +173,10 @@ public class RealRomGraphicsTests
     public void PokemonIconsDecode(string rom)
     {
         if (RomPath(rom) is not { } path)
+        {
             return;
+        }
+
         var project = RomProject.Open(path);
         var icons = new PokemonIcons(project);
         Assert.True(icons.IsSupported);
@@ -159,7 +184,7 @@ public class RealRomGraphicsTests
 
         foreach (int species in new[] { 1, 4, 7, 25, 150, count })
         {
-            var icon = icons.GetIcon(species);
+            RgbaImage? icon = icons.GetIcon(species);
             Assert.NotNull(icon);
             Assert.Equal((32, 32), (icon.Width, icon.Height));
             Assert.InRange(Opaque(icon), 60, 32 * 32 - 100);
@@ -182,11 +207,14 @@ public class RealRomGraphicsTests
     public void ItemIconsDecode(string rom)
     {
         if (RomPath(rom) is not { } path)
+        {
             return;
+        }
+
         var project = RomProject.Open(path);
         foreach (int item in new[] { 1, 4, 17, 328 }) // Master Ball, Poké Ball, Potion, TM01
         {
-            var icon = project.GetItemIcon(item);
+            RgbaImage? icon = project.GetItemIcon(item);
             Assert.NotNull(icon);
             Assert.Equal((32, 32), (icon.Width, icon.Height));
             Assert.InRange(Opaque(icon), 40, 32 * 32 - 100);
@@ -198,28 +226,35 @@ public class RealRomGraphicsTests
     public void SpritePngExportImportIsExact(string rom)
     {
         if (RomPath(rom) is not { } path)
+        {
             return;
+        }
+
         var project = RomProject.Open(path);
-        var narc = project.GetNarc(GameFile.PokemonSprites);
-        var before = Enumerable.Range(0, narc.Count).Select(i => GraphicsFile.Unpack(narc[i])).ToArray();
+        Narc narc = project.GetNarc(GameFile.PokemonSprites);
+        byte[][] before = Enumerable.Range(0, narc.Count).Select(i => GraphicsFile.Unpack(narc[i])).ToArray();
 
         var editor = new PokemonSpriteEditor(project);
         foreach (int species in new[] { 1, 25, 201, GameFiles.SpeciesCount(project.Game) })
-            foreach (bool back in new[] { false, true })
+        {
+            foreach (bool isBack in new[] { false, true })
             {
-                var png = editor.ExportPng(species, back);
-                var decoded = PngCodec.Decode(png);
+                byte[] png = editor.ExportPng(species, isBack);
+                PngImage decoded = PngCodec.Decode(png);
                 Assert.Equal(editor.SheetSize, (decoded.Image.Width, decoded.Image.Height));
                 Assert.NotNull(decoded.Indices);
-                var result = editor.ImportPng(species, back, png);
-                Assert.False(result.PaletteChanged);
-                Assert.False(result.CornerCleared);
+                SpriteImportResult result = editor.ImportPng(species, isBack, png);
+                Assert.False(result.IsPaletteChanged);
+                Assert.False(result.IsCornerCleared);
             }
+        }
 
-        var after = project.GetNarc(GameFile.PokemonSprites);
+        Narc after = project.GetNarc(GameFile.PokemonSprites);
         Assert.Equal(before.Length, after.Count);
         for (int i = 0; i < before.Length; i++)
+        {
             Assert.Equal(before[i], GraphicsFile.Unpack(after[i]));
+        }
     }
 
     [Theory]
@@ -229,35 +264,49 @@ public class RealRomGraphicsTests
     public void ForeignPngImportChangesSpriteAndSurvivesSave(string rom)
     {
         if (RomPath(rom) is not { } path)
+        {
             return;
+        }
+
         var project = RomProject.Open(path);
         var editor = new PokemonSpriteEditor(project);
 
         // Pikachu with swapped colors, imported (RGBA, no palette) in place of Bulbasaur.
-        var pika = new PokemonSprites(project).GetFront(25)!;
-        var px = (byte[])pika.Pixels.Clone();
+        RgbaImage pika = new PokemonSprites(project).GetFront(25)!;
+        byte[] px = (byte[])pika.Pixels.Clone();
         for (int i = 0; i < px.Length; i += 4)
+        {
             (px[i], px[i + 2]) = (px[i + 2], px[i]);
-        var result = editor.ImportPng(1, back: false, PngCodec.EncodeRgba(new RgbaImage(pika.Width, pika.Height, px)),
+        }
+
+        SpriteImportResult result = editor.ImportPng(1, isBack: false, PngCodec.EncodeRgba(new RgbaImage(pika.Width, pika.Height, px)),
             ShinyPaletteMode.Recalculate);
-        Assert.True(result.PaletteChanged);
+        Assert.True(result.IsPaletteChanged);
         Assert.InRange(result.ColorCount, 2, 15);
 
-        var output = Path.Combine(Path.GetTempPath(), $"pokeds_gfx_{rom}.nds");
+        string output = Path.Combine(Path.GetTempPath(), $"pokeds_gfx_{rom}.nds");
         try
         {
             project.Save(output);
-            var front = new PokemonSprites(RomProject.Open(output)).GetFront(1)!;
+            RgbaImage front = new PokemonSprites(RomProject.Open(output)).GetFront(1)!;
             // Same silhouette as Pikachu, colors close to the swapped colors.
-            int same = 0, opaque = 0;
+            int same = 0;
+            int opaque = 0;
             for (int i = 0; i < px.Length; i += 4)
             {
-                bool a = px[i + 3] != 0, b = front.Pixels[i + 3] != 0;
-                if (a)
+                bool isOpaqueA = px[i + 3] != 0;
+                bool isOpaqueB = front.Pixels[i + 3] != 0;
+                if (isOpaqueA)
+                {
                     opaque++;
-                if (a && b && Math.Abs(px[i] - front.Pixels[i]) <= 40 && Math.Abs(px[i + 2] - front.Pixels[i + 2]) <= 40)
+                }
+
+                if (isOpaqueA && isOpaqueB && Math.Abs(px[i] - front.Pixels[i]) <= 40 && Math.Abs(px[i + 2] - front.Pixels[i + 2]) <= 40)
+                {
                     same++;
+                }
             }
+
             Assert.True(same > opaque * 9 / 10, $"{same}/{opaque} pixels conformes");
         }
         finally
@@ -271,18 +320,26 @@ public class RealRomGraphicsTests
     public void HtmlReportContainsImages(string rom)
     {
         if (RomPath(rom) is not { } path)
+        {
             return;
+        }
+
         var project = RomProject.Open(path);
-        var html = RomReport.Generate(project, new RomReportOptions { Summary = "Graine : 42", Appendix = "journal <test>" });
+        string html = RomReport.Generate(project, new RomReportOptions { Summary = "Graine : 42", Appendix = "journal <test>" });
         Assert.StartsWith("<!DOCTYPE html>", html);
         Assert.DoesNotContain("Section illisible", html);
         Assert.Contains("journal &lt;test&gt;", html);
         int images = html.Split("data:image/png;base64,").Length - 1;
         Assert.True(images > GameFiles.SpeciesCount(project.Game), $"{images} images");
         Assert.Contains(project.PokemonNames[25], html);
-        foreach (var id in new[] { "pokemon", "dresseurs", "rencontres", "ct" })
+        foreach (string id in new[] { "pokemon", "dresseurs", "rencontres", "ct" })
+        {
             Assert.Contains($"id=\"{id}\"", html);
+        }
+
         if (project.Game.Generation == 4)
+        {
             Assert.Contains("id=\"starters\"", html);
+        }
     }
 }

@@ -35,7 +35,8 @@ namespace PokeDsStudio.Core.Tweaks;
 public static class InstantText
 {
     /// <summary>Original delays (frames per character) for the slow and medium speeds.</summary>
-    private const int SlowDelay = 8, MidDelay = 4;
+    private const int SlowDelay = 8;
+    private const int MidDelay = 4;
 
     /// <summary>
     /// Options function: <c>push {r3,lr}; bl speed; cmp r0,#0; bne; movs r0,#8; pop; cmp r0,#1; bne; movs r0,#4; pop;
@@ -49,14 +50,15 @@ public static class InstantText
         int GenerateColors, int Render, int CopyToVram, int Destroy);
 
     /// <summary>Sites found in the decompressed ARM9.</summary>
-    internal sealed record Gen4Sites(int Delay, bool DelayPatched, int Printer, PrinterParams Params, bool PrinterPatched)
+    internal sealed record Gen4Sites(int Delay, bool IsDelayPatched, int Printer, PrinterParams Params, bool IsPrinterPatched)
     {
-        public bool Enabled => DelayPatched && PrinterPatched;
+        public bool IsEnabled => IsDelayPatched && IsPrinterPatched;
     }
 
     /// <summary>Size of the print task (without the literal that follows it).</summary>
     internal const int PrinterSize = 0x68;
 
+    /// <summary>True if the text printing code was recognized in this ROM.</summary>
     public static bool IsSupported(RomProject p) => p.Game.Generation switch
     {
         4 => FindGen4(p.GetArm9View()) is not null,
@@ -64,30 +66,35 @@ public static class InstantText
         _ => false,
     };
 
+    /// <summary>True if the instant text patch is currently applied.</summary>
     public static bool IsEnabled(RomProject p) => p.Game.Generation switch
     {
-        4 => FindGen4(p.GetArm9View()) is { Enabled: true },
-        5 => FindGen5(p.GetArm9View()) is { Patched: true },
+        4 => FindGen4(p.GetArm9View()) is { IsEnabled: true },
+        5 => FindGen5(p.GetArm9View()) is { IsPatched: true },
         _ => false,
     };
 
     /// <summary>Enables or disables instant text (disabling restores the original bytes exactly).</summary>
-    public static void SetEnabled(RomProject p, bool enabled)
+    public static void SetEnabled(RomProject p, bool isEnabled)
     {
         if (p.Game.Generation == 5)
         {
-            SetEnabledGen5(p, enabled);
+            SetEnabledGen5(p, isEnabled);
             return;
         }
-        var sites = (p.Game.Generation == 4 ? FindGen4(p.GetArm9View()) : null)
+
+        Gen4Sites sites = (p.Game.Generation == 4 ? FindGen4(p.GetArm9View()) : null)
             ?? throw new NotSupportedException("Texte instantané non pris en charge pour cette ROM (code d'impression introuvable).");
-        if (sites.DelayPatched == enabled && sites.PrinterPatched == enabled)
+        if (sites.IsDelayPatched == isEnabled && sites.IsPrinterPatched == isEnabled)
+        {
             return;
+        }
+
         p.Rom.DecompressArm9();
-        var arm9 = p.Rom.Arm9;
-        arm9[sites.Delay + 10] = (byte)(enabled ? 1 : SlowDelay);
-        arm9[sites.Delay + 18] = (byte)(enabled ? 1 : MidDelay);
-        var code = enabled ? EmitPatched(sites.Printer, sites.Params) : EmitOriginal(sites.Printer, sites.Params);
+        byte[] arm9 = p.Rom.Arm9;
+        arm9[sites.Delay + 10] = (byte)(isEnabled ? 1 : SlowDelay);
+        arm9[sites.Delay + 18] = (byte)(isEnabled ? 1 : MidDelay);
+        byte[] code = isEnabled ? EmitPatched(sites.Printer, sites.Params) : EmitOriginal(sites.Printer, sites.Params);
         code.CopyTo(arm9, sites.Printer);
     }
 
@@ -110,39 +117,55 @@ public static class InstantText
     private const string Gen5Prologue = "08 B5 ?? 48 00 68";
 
     /// <summary>Gen 5 site: offset of the <c>cmp r0,#5</c> (or of its replacement) in the decompressed ARM9.</summary>
-    internal sealed record Gen5Site(int Offset, bool Patched);
+    internal sealed record Gen5Site(int Offset, bool IsPatched);
 
     internal static Gen5Site? FindGen5(byte[] arm9)
     {
         Gen5Site? found = null;
-        foreach (var (pattern, patched) in new[] { (Gen5Original, false), (Gen5Patched, true) })
+        foreach ((string pattern, bool isPatched) in new[] { (Gen5Original, false), (Gen5Patched, true) })
+        {
             foreach (int o in Thumb.FindAll(arm9, pattern))
             {
                 int start = o - 14;
                 if (start < 0 || !Thumb.Matches(arm9, start, Gen5Prologue)
                     || Thumb.BlTarget(arm9, start + 6) is null || Thumb.BlTarget(arm9, start + 10) is null)
+                {
                     continue;
+                }
+
                 if (found is not null)
+                {
                     return null; // ambiguous: touch nothing
-                found = new Gen5Site(o, patched);
+                }
+
+                found = new Gen5Site(o, isPatched);
             }
+        }
+
         return found;
     }
 
-    private static void SetEnabledGen5(RomProject p, bool enabled)
+    private static void SetEnabledGen5(RomProject p, bool isEnabled)
     {
-        var site = FindGen5(p.GetArm9View())
+        Gen5Site site = FindGen5(p.GetArm9View())
             ?? throw new NotSupportedException("Texte instantané non pris en charge pour cette ROM (vitesse du texte introuvable).");
-        if (site.Patched == enabled)
+        if (site.IsPatched == isEnabled)
+        {
             return;
+        }
+
         p.Rom.DecompressArm9();
-        var arm9 = p.Rom.Arm9;
-        var code = enabled ? Gen5Patched : Gen5Original;
+        byte[] arm9 = p.Rom.Arm9;
+        string code = isEnabled ? Gen5Patched : Gen5Original;
         // All bytes except the "ldr r1,=table" (offset 6-7), identical in both forms.
-        var bytes = code.Split(' ');
+        string[] bytes = code.Split(' ');
         for (int i = 0; i < bytes.Length; i++)
+        {
             if (bytes[i] != "??")
+            {
                 arm9[site.Offset + i] = Convert.ToByte(bytes[i], 16);
+            }
+        }
     }
 
     // ------------------------------------------------------------------ Search
@@ -155,31 +178,49 @@ public static class InstantText
                 && (arm9[o + 10], arm9[o + 18]) is (SlowDelay, MidDelay) or (1, 1))
             .ToList();
         if (delays.Count != 1)
+        {
             return null;
+        }
 
         // Print task: same start in both forms (only the push differs), validated by re-emitting the whole code.
-        (int Offset, PrinterParams Params, bool Patched)? printer = null;
+        (int Offset, PrinterParams Params, bool IsPatched)? printer = null;
         foreach (int o in Thumb.FindAll(arm9, "?? B5 ?? 48 0C 1C 00 78 00 28 ?? D1 20 1C ?? 30 00 78 00 28 ?? D1", 4))
         {
             if (o + PrinterSize + 4 > arm9.Length)
-                continue;
-            foreach (bool patched in new[] { false, true })
             {
-                var prm = patched ? ReadPatched(arm9, o) : ReadOriginal(arm9, o);
+                continue;
+            }
+
+            foreach (bool isPatched in new[] { false, true })
+            {
+                PrinterParams? prm = isPatched ? ReadPatched(arm9, o) : ReadOriginal(arm9, o);
                 if (prm is null)
+                {
                     continue;
-                var code = patched ? EmitPatched(o, prm) : EmitOriginal(o, prm);
+                }
+
+                byte[] code = isPatched ? EmitPatched(o, prm) : EmitOriginal(o, prm);
                 if (!arm9.AsSpan(o, PrinterSize).SequenceEqual(code))
+                {
                     continue;
+                }
+
                 if (printer is not null)
+                {
                     return null; // ambiguous: touch nothing
-                printer = (o, prm, patched);
+                }
+
+                printer = (o, prm, isPatched);
             }
         }
+
         if (printer is not { } pr)
+        {
             return null;
+        }
+
         int d = delays[0];
-        return new Gen4Sites(d, arm9[d + 10] == 1, pr.Offset, pr.Params, pr.Patched);
+        return new Gen4Sites(d, arm9[d + 10] == 1, pr.Offset, pr.Params, pr.IsPatched);
     }
 
     private static PrinterParams? ReadOriginal(byte[] a, int o) => Read(a, o,
@@ -195,7 +236,10 @@ public static class InstantText
     {
         if (Thumb.BlTarget(a, o + gen) is not { } g || Thumb.BlTarget(a, o + render) is not { } r
             || Thumb.BlTarget(a, o + copy) is not { } c || Thumb.BlTarget(a, o + destroy) is not { } d)
+        {
             return null;
+        }
+
         int Imm5(int at) => (Thumb.U16(a, o + at) >> 6) & 0x1F;
         return new PrinterParams(
             LiteralImm: a[o + 2],
@@ -347,7 +391,10 @@ public static class InstantText
         {
             int delta = (target - (_pos + 4)) / 2;
             if (delta is < -128 or > 127)
+            {
                 throw new InvalidOperationException("Branchement hors de portée.");
+            }
+
             Op(high << 8 | delta & 0xFF);
         }
 
@@ -356,7 +403,7 @@ public static class InstantText
         /// <summary><c>bl</c> to an absolute offset in the ARM9.</summary>
         public void Bl(int target)
         {
-            var (h1, h2) = Thumb.EncodeBl(at + _pos, target);
+            (int h1, int h2) = Thumb.EncodeBl(at + _pos, target);
             Op(h1);
             Op(h2);
         }

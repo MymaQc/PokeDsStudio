@@ -1,5 +1,5 @@
-using System.Buffers.Binary;
 using PokeDsStudio.Core.Games;
+using PokeDsStudio.Nds.Archives;
 
 namespace PokeDsStudio.Core.Maps;
 
@@ -20,8 +20,10 @@ public sealed partial class MapWorld
     /// <summary>Warps whose tile must become a panel (Gen 4).</summary>
     private readonly HashSet<MapEvent> _panels = [];
     private readonly Dictionary<MapEvent, int> _panelFiles = [];
+
     /// <summary>Warps created as a pair since the editor was opened.</summary>
     private readonly HashSet<MapEvent> _created = [];
+
     /// <summary>Terrains touched by a panel, as they were before the editor was opened.</summary>
     private readonly Dictionary<int, byte[]> _landOriginals = [];
 
@@ -31,23 +33,36 @@ public sealed partial class MapWorld
     /// </summary>
     public (MapEvent From, MapEvent To) CreatePassage(MapHeader from, int x1, int y1, MapHeader to, int x2, int y2)
     {
-        foreach (var (h, x, y) in new[] { (from, x1, y1), (to, x2, y2) })
+        foreach ((MapHeader h, int x, int y) in new[] { (from, x1, y1), (to, x2, y2) })
         {
             if (GetEvents(h.EventFile) is not { IsParsed: true } ev)
+            {
                 throw new InvalidOperationException($"{LocationName(h)} : événements illisibles.");
+            }
+
             if (ev.OfKind(MapEventKind.Warp).Any(w => w.CanMove && w.X == x && w.Y == y))
+            {
                 throw new InvalidOperationException($"{LocationName(h)} : il y a déjà un téléporteur en ({x}, {y}).");
+            }
+
             if (Generation == 4 && LandTile(h, x, y) is null)
+            {
                 throw new InvalidOperationException($"{LocationName(h)} : la case ({x}, {y}) n'a pas de terrain.");
+            }
         }
+
         int extra = from.EventFile == to.EventFile ? 1 : 0;
-        foreach (var h in new[] { from, to })
+        foreach (MapHeader h in new[] { from, to })
+        {
             if (GetEvents(h.EventFile)!.OfKind(MapEventKind.Warp).Count() + extra >= MaxPerMap(MapEventKind.Warp))
+            {
                 throw new InvalidOperationException(
                     $"{LocationName(h)} : pas plus de {MaxPerMap(MapEventKind.Warp)} téléporteurs par carte (limite du jeu d'origine).");
+            }
+        }
 
-        var a = AddWarp(from.EventFile, x1, y1);
-        var b = AddWarp(to.EventFile, x2, y2);
+        MapEvent a = AddWarp(from.EventFile, x1, y1);
+        MapEvent b = AddWarp(to.EventFile, x2, y2);
         (a.DestinationHeader, a.DestinationWarp) = (to.Index, b.Index);
         (b.DestinationHeader, b.DestinationWarp) = (from.Index, a.Index);
         _created.UnionWith([a, b]);
@@ -56,24 +71,31 @@ public sealed partial class MapWorld
 
     private MapEvent AddWarp(int file, int x, int y)
     {
-        var ev = GetEvents(file)!;
-        var raw = new byte[MapEventFile.EntrySize(Generation, MapEventKind.Warp)];
+        MapEventFile ev = GetEvents(file)!;
+        byte[] raw = new byte[MapEventFile.EntrySize(Generation, MapEventKind.Warp)];
         if (Generation == 5)
         {
             // Direction 0 (any), transition 6 (panel); height of the nearest warp; 1×1 tile.
             raw[5] = 6;
-            var near = ev.OfKind(MapEventKind.Warp).Where(w => w.CanMove).OrderBy(w => Math.Abs(w.X - x) + Math.Abs(w.Y - y)).FirstOrDefault();
+            MapEvent? near = ev.OfKind(MapEventKind.Warp).Where(w => w.CanMove).OrderBy(w => Math.Abs(w.X - x) + Math.Abs(w.Y - y)).FirstOrDefault();
             near?.Raw.AsSpan(10, 2).CopyTo(raw.AsSpan(10));
             foreach (int o in new[] { 8, 12 })
+            {
                 raw[o] = 8;
+            }
+
             raw[14] = raw[16] = 1;
             raw[18] = near?.Raw[18] ?? 0;
             raw[19] = near?.Raw[19] ?? 0;
         }
+
         var warp = new MapEvent(MapEventKind.Warp, Generation, 0, raw) { X = x, Y = y };
         ev.Add(warp);
         if (Generation == 4)
+        {
             SetPanel(file, warp);
+        }
+
         return warp;
     }
 
@@ -89,7 +111,10 @@ public sealed partial class MapWorld
     public bool IsWarpActive(int file, MapEvent warp)
     {
         if (Generation == 5 || _panels.Contains(warp))
+        {
             return true;
+        }
+
         return Tile(file, warp) is not { } t || GetTerrain(t.Land) is not { } terrain
                || terrain.KindAt(t.X, t.Y) == TileKind.Door;
     }
@@ -98,7 +123,10 @@ public sealed partial class MapWorld
     public void SetPanel(int file, MapEvent warp)
     {
         if (Generation != 4 || warp.Kind != MapEventKind.Warp)
+        {
             return;
+        }
+
         _panels.Add(warp);
         _panelFiles[warp] = file;
     }
@@ -115,7 +143,10 @@ public sealed partial class MapWorld
     private (int Land, int X, int Y)? LandTile(MapHeader h, int x, int y)
     {
         if (x < 0 || y < 0 || GetMatrix(h.Matrix) is not { } m || x / MapLayout.BlockSize >= m.Width || y / MapLayout.BlockSize >= m.Height)
+        {
             return null;
+        }
+
         int land = m.MapAt(x / MapLayout.BlockSize, y / MapLayout.BlockSize);
         return land >= 0 && GetTerrain(land) is not null ? (land, x % MapLayout.BlockSize, y % MapLayout.BlockSize) : null;
     }
@@ -125,25 +156,41 @@ public sealed partial class MapWorld
     private int SavePanels()
     {
         if (_panels.Count == 0 && _landOriginals.Count == 0)
+        {
             return 0;
-        var narc = _project.GetNarc(GameFile.MapLand);
-        var wanted = _panels.Select(w => Tile(_panelFiles[w], w)).OfType<(int Land, int X, int Y)>().ToLookup(t => t.Land);
+        }
+
+        Narc narc = _project.GetNarc(GameFile.MapLand);
+        ILookup<int, (int Land, int X, int Y)> wanted = _panels.Select(w => Tile(_panelFiles[w], w)).OfType<(int Land, int X, int Y)>().ToLookup(t => t.Land);
         int changed = 0;
         foreach (int land in wanted.Select(g => g.Key).Union(_landOriginals.Keys).ToList())
         {
-            if (!_landOriginals.TryGetValue(land, out var original))
+            if (!_landOriginals.TryGetValue(land, out byte[]? original))
+            {
                 _landOriginals[land] = original = narc[land].ToArray();
-            var data = original.ToArray();
-            foreach (var (_, x, y) in wanted[land])
+            }
+
+            byte[] data = original.ToArray();
+            foreach ((int _, int x, int y) in wanted[land])
+            {
                 MapTerrain.SetBehavior(data, x, y, WarpPanel);
+            }
+
             if (data.AsSpan().SequenceEqual(narc[land]))
+            {
                 continue;
+            }
+
             narc[land] = data;
             _terrain.Remove(land);
             changed++;
         }
+
         if (changed > 0)
+        {
             _project.MarkDirty(GameFile.MapLand);
+        }
+
         return changed;
     }
 }

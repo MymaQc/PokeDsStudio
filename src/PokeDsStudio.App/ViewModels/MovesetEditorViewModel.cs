@@ -26,6 +26,7 @@ public partial class MovesetEditorViewModel : ObservableObject
     public IReadOnlyList<string> MoveNames { get; }
     public IReadOnlyList<string> ItemNames { get; }
     public IReadOnlyList<string> SpeciesNames { get; }
+
     /// <summary>Labels of the evolution methods, indexed by the game's code.</summary>
     public IReadOnlyList<string> MethodLabels { get; }
     public int Generation => _project.Game.Generation;
@@ -44,11 +45,11 @@ public partial class MovesetEditorViewModel : ObservableObject
 
         _learnsets = project.LoadLearnsets();
         _evolutions = project.LoadEvolutions();
-        var loc = project.FindEggMoves();
+        MovesetData.EggMoveLocation? loc = project.FindEggMoves();
         _eggs = loc is null ? null : project.LoadEggMoves();
         EggMovesLocation = loc?.Description ?? "introuvables";
 
-        var names = SpeciesNames;
+        IReadOnlyList<string> names = SpeciesNames;
         int count = Math.Min(_learnsets.Count, _evolutions.Count);
         _all = Enumerable.Range(1, Math.Max(0, count - 1))
             .Select(i => new MovesetSpeciesViewModel(this, i,
@@ -65,13 +66,24 @@ public partial class MovesetEditorViewModel : ObservableObject
     internal Bitmap? SpriteOf(int species)
     {
         if (!_sprites.IsSupported || species <= 0)
-            return null;
-        if (!_spriteCache.TryGetValue(species, out var bmp))
         {
-            try { bmp = Imaging.ToBitmap(_sprites.GetFront(species)); }
-            catch { bmp = null; }
+            return null;
+        }
+
+        if (!_spriteCache.TryGetValue(species, out Bitmap? bmp))
+        {
+            try
+            {
+                bmp = Imaging.ToBitmap(_sprites.GetFront(species));
+            }
+            catch
+            {
+                bmp = null;
+            }
+
             _spriteCache[species] = bmp;
         }
+
         return bmp;
     }
 
@@ -90,20 +102,23 @@ public partial class MovesetEditorViewModel : ObservableObject
         get
         {
             if (_eggs?.MaxGen4Bytes is not { } max)
+            {
                 return "";
+            }
+
             int used = 2 + _all.Sum(e => e.EggBytes);
             return $"Place utilisée par les capacités Œuf : {used} / {max} octets";
         }
     }
 
-    public bool EggSpaceExceeded =>
+    public bool IsEggSpaceExceeded =>
         _eggs?.MaxGen4Bytes is { } max && 2 + _all.Sum(e => e.EggBytes) > max;
 
     internal void NotifyModified()
     {
         OnPropertyChanged(nameof(ModifiedCount));
         OnPropertyChanged(nameof(EggSpaceText));
-        OnPropertyChanged(nameof(EggSpaceExceeded));
+        OnPropertyChanged(nameof(IsEggSpaceExceeded));
     }
 
     /// <summary>Writes the changes into the project (the ROM is only really written on save).</summary>
@@ -111,36 +126,51 @@ public partial class MovesetEditorViewModel : ObservableObject
     {
         var modified = _all.Where(e => e.IsModified).ToList();
         if (modified.Count == 0)
+        {
             return;
-        if (EggSpaceExceeded)
+        }
+
+        if (IsEggSpaceExceeded)
+        {
             throw new InvalidOperationException(
                 "Trop de capacités Œuf pour la place disponible dans ce jeu : retirez-en quelques-unes avant d'enregistrer.");
+        }
 
-        var learnsets = modified.Where(e => e.LearnsetModified).Select(e => e.BuildLearnset()).ToList();
+        var learnsets = modified.Where(e => e.IsLearnsetModified).Select(e => e.BuildLearnset()).ToList();
         if (learnsets.Count > 0)
         {
             _project.SaveLearnsets(learnsets);
-            foreach (var l in learnsets)
+            foreach (Learnset l in learnsets)
+            {
                 _learnsets[l.Index] = l;
+            }
         }
 
-        var evolutions = modified.Where(e => e.EvolutionsModified).Select(e => e.BuildEvolutions()).ToList();
+        var evolutions = modified.Where(e => e.AreEvolutionsModified).Select(e => e.BuildEvolutions()).ToList();
         if (evolutions.Count > 0)
+        {
             _project.SaveEvolutions(evolutions);
+        }
 
         if (_eggs is not null)
         {
-            var eggs = modified.Where(e => e.EggMovesModified).ToList();
+            var eggs = modified.Where(e => e.AreEggMovesModified).ToList();
             if (eggs.Count > 0)
             {
-                foreach (var e in eggs)
+                foreach (MovesetSpeciesViewModel e in eggs)
+                {
                     _eggs.Set(e.Index, e.EggMoves.Select(m => m.Move));
+                }
+
                 _project.SaveEggMoves(_eggs);
             }
         }
 
-        foreach (var e in modified)
+        foreach (MovesetSpeciesViewModel e in modified)
+        {
             e.ClearModified();
+        }
+
         NotifyModified();
     }
 }
@@ -152,16 +182,16 @@ public partial class MovesetSpeciesViewModel : ObservableObject
     private ObservableCollection<EvolutionViewModel>? _evolutions;
     private ObservableCollection<EggMoveViewModel>? _eggMoves;
     private Bitmap? _sprite;
-    private bool _spriteLoaded;
+    private bool _isSpriteLoaded;
 
     public MovesetEditorViewModel Owner => _owner;
     public int Index { get; }
     public string Name { get; }
     public string Number => $"#{Index:D3}";
-    public bool LearnsetModified { get; private set; }
-    public bool EvolutionsModified { get; private set; }
-    public bool EggMovesModified { get; private set; }
-    public bool IsModified => LearnsetModified || EvolutionsModified || EggMovesModified;
+    public bool IsLearnsetModified { get; private set; }
+    public bool AreEvolutionsModified { get; private set; }
+    public bool AreEggMovesModified { get; private set; }
+    public bool IsModified => IsLearnsetModified || AreEvolutionsModified || AreEggMovesModified;
 
     public MovesetSpeciesViewModel(MovesetEditorViewModel owner, int index, string name)
     {
@@ -179,11 +209,12 @@ public partial class MovesetSpeciesViewModel : ObservableObject
     {
         get
         {
-            if (!_spriteLoaded)
+            if (!_isSpriteLoaded)
             {
                 _sprite = _owner.SpriteOf(Index);
-                _spriteLoaded = true;
+                _isSpriteLoaded = true;
             }
+
             return _sprite;
         }
     }
@@ -205,7 +236,9 @@ public partial class MovesetSpeciesViewModel : ObservableObject
     private void RemoveLevelMove(LevelMoveViewModel? item)
     {
         if (item is not null && LevelMoves.Remove(item))
+        {
             LearnsetChanged();
+        }
     }
 
     [RelayCommand]
@@ -213,22 +246,28 @@ public partial class MovesetSpeciesViewModel : ObservableObject
     {
         var sorted = LevelMoves.OrderBy(m => m.Level).ToList();
         if (sorted.SequenceEqual(LevelMoves))
+        {
             return;
+        }
+
         LevelMoves.Clear();
-        foreach (var m in sorted)
+        foreach (LevelMoveViewModel m in sorted)
+        {
             LevelMoves.Add(m);
+        }
+
         LearnsetChanged();
     }
 
     internal void LearnsetChanged()
     {
-        LearnsetModified = true;
+        IsLearnsetModified = true;
         _owner.NotifyModified();
     }
 
     public Learnset BuildLearnset()
     {
-        var original = _owner.LearnsetOf(Index);
+        Learnset original = _owner.LearnsetOf(Index);
         return new Learnset(original.Generation, Index, LevelMoves.Select(m => new LearnsetEntry(m.Level, m.Move)).ToList());
     }
 
@@ -243,7 +282,10 @@ public partial class MovesetSpeciesViewModel : ObservableObject
     private void AddEvolution()
     {
         if (!CanAddEvolution)
+        {
             return;
+        }
+
         int level = EvolutionMethods.ToCode(_owner.Generation, EvolutionMethod.Level);
         Evolutions.Add(new EvolutionViewModel(this, level, 16, Math.Min(Index + 1, _owner.SpeciesNames.Count - 1)));
         EvolutionsChanged();
@@ -253,19 +295,21 @@ public partial class MovesetSpeciesViewModel : ObservableObject
     private void RemoveEvolution(EvolutionViewModel? item)
     {
         if (item is not null && Evolutions.Remove(item))
+        {
             EvolutionsChanged();
+        }
     }
 
     internal void EvolutionsChanged()
     {
-        EvolutionsModified = true;
+        AreEvolutionsModified = true;
         OnPropertyChanged(nameof(CanAddEvolution));
         _owner.NotifyModified();
     }
 
     public EvolutionSet BuildEvolutions()
     {
-        var set = _owner.EvolutionsOf(Index);
+        EvolutionSet set = _owner.EvolutionsOf(Index);
         set.Evolutions.Clear();
         set.Evolutions.AddRange(Evolutions.Select(e => new Evolution(e.MethodCode, e.Parameter, e.Target)));
         return set;
@@ -297,18 +341,20 @@ public partial class MovesetSpeciesViewModel : ObservableObject
     private void RemoveEggMove(EggMoveViewModel? item)
     {
         if (item is not null && EggMoves.Remove(item))
+        {
             EggMovesChanged();
+        }
     }
 
     internal void EggMovesChanged()
     {
-        EggMovesModified = true;
+        AreEggMovesModified = true;
         _owner.NotifyModified();
     }
 
     internal void ClearModified()
     {
-        LearnsetModified = EvolutionsModified = EggMovesModified = false;
+        IsLearnsetModified = AreEvolutionsModified = AreEggMovesModified = false;
     }
 }
 
@@ -332,7 +378,9 @@ public partial class LevelMoveViewModel : ObservableObject
         {
             value = Math.Clamp(value, 1, 100);
             if (SetProperty(ref _level, value))
+            {
                 _owner.LearnsetChanged();
+            }
         }
     }
 
@@ -343,7 +391,9 @@ public partial class LevelMoveViewModel : ObservableObject
         set
         {
             if (value >= 0 && SetProperty(ref _move, value))
+            {
                 _owner.LearnsetChanged();
+            }
         }
     }
 }
@@ -365,7 +415,9 @@ public partial class EggMoveViewModel : ObservableObject
         set
         {
             if (value > 0 && SetProperty(ref _move, value))
+            {
                 _owner.EggMovesChanged();
+            }
         }
     }
 }
@@ -381,7 +433,7 @@ public partial class EvolutionViewModel : ObservableObject
     private int _parameter;
     private int _target;
     private Bitmap? _targetSprite;
-    private bool _targetSpriteLoaded;
+    private bool _isTargetSpriteLoaded;
 
     public EvolutionViewModel(MovesetSpeciesViewModel owner, int methodCode, int parameter, int target)
     {
@@ -401,11 +453,17 @@ public partial class EvolutionViewModel : ObservableObject
         set
         {
             if (value < 0 || value == _methodCode)
+            {
                 return;
-            var oldKind = Kind;
+            }
+
+            EvolutionParameterKind oldKind = Kind;
             _methodCode = value;
             if (Kind != oldKind)
+            {
                 _parameter = Kind == EvolutionParameterKind.Level ? 16 : 0;
+            }
+
             OnPropertyChanged();
             NotifyParameter();
             _owner.EvolutionsChanged();
@@ -416,19 +474,24 @@ public partial class EvolutionViewModel : ObservableObject
 
     private void NotifyParameter()
     {
-        foreach (var p in new[]
+        foreach (string p in new[]
                  {
                      nameof(Method), nameof(Kind), nameof(IsLevel), nameof(IsItem), nameof(IsMove), nameof(IsSpecies),
                      nameof(IsValue), nameof(LevelParameter), nameof(ItemParameter), nameof(MoveParameter),
                      nameof(SpeciesParameter), nameof(ValueParameter), nameof(Parameter),
                  })
+        {
             OnPropertyChanged(p);
+        }
     }
 
     private void SetParameter(EvolutionParameterKind kind, int value)
     {
         if (Kind != kind || value < 0 || value == _parameter)
+        {
             return;
+        }
+
         _parameter = value;
         NotifyParameter();
         _owner.EvolutionsChanged();
@@ -440,11 +503,35 @@ public partial class EvolutionViewModel : ObservableObject
     public bool IsSpecies => Kind == EvolutionParameterKind.Species;
     public bool IsValue => Kind == EvolutionParameterKind.Value;
 
-    public int LevelParameter { get => IsLevel ? Math.Clamp(_parameter, 0, 100) : 1; set => SetParameter(EvolutionParameterKind.Level, Math.Clamp(value, 1, 100)); }
-    public int ItemParameter { get => IsItem ? _parameter : -1; set => SetParameter(EvolutionParameterKind.Item, value); }
-    public int MoveParameter { get => IsMove ? _parameter : -1; set => SetParameter(EvolutionParameterKind.Move, value); }
-    public int SpeciesParameter { get => IsSpecies ? _parameter : -1; set => SetParameter(EvolutionParameterKind.Species, value); }
-    public int ValueParameter { get => IsValue ? _parameter : 0; set => SetParameter(EvolutionParameterKind.Value, Math.Clamp(value, 0, 65535)); }
+    public int LevelParameter
+    {
+        get => IsLevel ? Math.Clamp(_parameter, 0, 100) : 1;
+        set => SetParameter(EvolutionParameterKind.Level, Math.Clamp(value, 1, 100));
+    }
+
+    public int ItemParameter
+    {
+        get => IsItem ? _parameter : -1;
+        set => SetParameter(EvolutionParameterKind.Item, value);
+    }
+
+    public int MoveParameter
+    {
+        get => IsMove ? _parameter : -1;
+        set => SetParameter(EvolutionParameterKind.Move, value);
+    }
+
+    public int SpeciesParameter
+    {
+        get => IsSpecies ? _parameter : -1;
+        set => SetParameter(EvolutionParameterKind.Species, value);
+    }
+
+    public int ValueParameter
+    {
+        get => IsValue ? _parameter : 0;
+        set => SetParameter(EvolutionParameterKind.Value, Math.Clamp(value, 0, 65535));
+    }
 
     public int Target
     {
@@ -452,8 +539,11 @@ public partial class EvolutionViewModel : ObservableObject
         set
         {
             if (value <= 0 || !SetProperty(ref _target, value))
+            {
                 return;
-            _targetSpriteLoaded = false;
+            }
+
+            _isTargetSpriteLoaded = false;
             OnPropertyChanged(nameof(TargetSprite));
             _owner.EvolutionsChanged();
         }
@@ -463,11 +553,12 @@ public partial class EvolutionViewModel : ObservableObject
     {
         get
         {
-            if (!_targetSpriteLoaded)
+            if (!_isTargetSpriteLoaded)
             {
                 _targetSprite = _owner.Owner.SpriteOf(_target);
-                _targetSpriteLoaded = true;
+                _isTargetSpriteLoaded = true;
             }
+
             return _targetSprite;
         }
     }

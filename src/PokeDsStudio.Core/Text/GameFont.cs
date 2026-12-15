@@ -3,6 +3,7 @@ using System.Text;
 using PokeDsStudio.Core.Games;
 using PokeDsStudio.Nds.Archives;
 using PokeDsStudio.Nds.Graphics;
+using PokeDsStudio.Nds.Rom;
 
 namespace PokeDsStudio.Core.Text;
 
@@ -43,14 +44,14 @@ public sealed class GameFont
 
     // Gen 4 dialogue colors (DP graphic/font.narc palette no. 7: 1 = text, 2 = shadow, 15 = background).
     // With no palette identified in Gen 5, the same colors are used there (approximation).
-    private static readonly byte[] TextColor = [0x50, 0x50, 0x58, 0xFF];
-    private static readonly byte[] ShadowColor = [0xA0, 0xA0, 0xA8, 0xFF];
-    private static readonly byte[] BoxColor = [0xF8, 0xF8, 0xF8, 0xFF];
-    private static readonly byte[] FrameColor = [0x48, 0x58, 0x70, 0xFF];
-    private static readonly byte[] VariableColor = [0xB8, 0xD8, 0xF8, 0xFF];
-    private static readonly byte[] OverflowTextColor = [0xD0, 0x20, 0x20, 0xFF];
-    private static readonly byte[] OverflowShadowColor = [0xF0, 0xA0, 0xA0, 0xFF];
-    private static readonly byte[] LimitColor = [0xE0, 0x40, 0x40, 0xFF];
+    private static readonly byte[] s_textColor = [0x50, 0x50, 0x58, 0xFF];
+    private static readonly byte[] s_shadowColor = [0xA0, 0xA0, 0xA8, 0xFF];
+    private static readonly byte[] s_boxColor = [0xF8, 0xF8, 0xF8, 0xFF];
+    private static readonly byte[] s_frameColor = [0x48, 0x58, 0x70, 0xFF];
+    private static readonly byte[] s_variableColor = [0xB8, 0xD8, 0xF8, 0xFF];
+    private static readonly byte[] s_overflowTextColor = [0xD0, 0x20, 0x20, 0xFF];
+    private static readonly byte[] s_overflowShadowColor = [0xF0, 0xA0, 0xA0, 0xFF];
+    private static readonly byte[] s_limitColor = [0xE0, 0x40, 0x40, 0xFF];
     private const int Padding = 8;
     private const int PageGap = 4;
 
@@ -113,23 +114,31 @@ public sealed class GameFont
                     GameFamily.Platinum => ["graphic/pl_font.narc", "graphic/font.narc"],
                     _ => ["a/0/1/6"],
                 };
-                foreach (var path in paths.Where(p.Rom.FileExists))
+                foreach (string path in paths.Where(p.Rom.FileExists))
                 {
                     var narc = Narc.Parse(p.Rom.GetFile(path));
                     foreach (int index in new[] { 1, 0 })
+                    {
                         if (index < narc.Count && TryGen4(narc[index], $"{path}[{index}]", maxWidth) is { } font)
+                        {
                             return font;
+                        }
+                    }
                 }
+
                 return Scan(p, data => TryGen4(data.Data, data.Name, maxWidth));
             }
 
-            const string gen5Path = "a/0/2/3";
-            if (p.Rom.FileExists(gen5Path))
+            const string Gen5Path = "a/0/2/3";
+            if (p.Rom.FileExists(Gen5Path))
             {
-                var narc = Narc.Parse(p.Rom.GetFile(gen5Path));
-                if (narc.Count > 0 && TryNftr(narc[0], $"{gen5Path}[0]", maxWidth) is { } font)
+                var narc = Narc.Parse(p.Rom.GetFile(Gen5Path));
+                if (narc.Count > 0 && TryNftr(narc[0], $"{Gen5Path}[0]", maxWidth) is { } font)
+                {
                     return font;
+                }
             }
+
             return Scan(p, data => TryNftr(data.Data, data.Name, maxWidth));
         }
         catch (Exception ex) when (ex is InvalidDataException or ArgumentException or IndexOutOfRangeException)
@@ -141,52 +150,74 @@ public sealed class GameFont
     /// <summary>Fallback search in all the ROM's NARCs (unexpected version).</summary>
     private static GameFont? Scan(RomProject p, Func<(byte[] Data, string Name), GameFont?> tryLoad)
     {
-        foreach (var file in p.Rom.FileSystem.AllFiles)
+        foreach (NitroFile file in p.Rom.FileSystem.AllFiles)
         {
-            var data = p.Rom.GetFile(file.Id);
+            byte[] data = p.Rom.GetFile(file.Id);
             if (!Narc.IsNarc(data))
+            {
                 continue;
+            }
+
             Narc narc;
-            try { narc = Narc.Parse(data); }
-            catch (Exception ex) when (ex is InvalidDataException or ArgumentException) { continue; }
+            try
+            {
+                narc = Narc.Parse(data);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or ArgumentException)
+            {
+                continue;
+            }
             // The dialogue font is the largest in its archive (many glyphs).
             for (int i = 0; i < narc.Count; i++)
             {
                 try
                 {
                     if (tryLoad((narc[i], $"{file.Path}[{i}]")) is { } font && font._glyphCount >= 400)
+                    {
                         return font;
+                    }
                 }
                 catch (Exception ex) when (ex is InvalidDataException or ArgumentException or IndexOutOfRangeException) { }
             }
         }
+
         return null;
     }
 
     private static GameFont? TryGen4(byte[] d, string source, int maxWidth)
     {
         if (d.Length < 16)
+        {
             return null;
+        }
+
         int headerSize = (int)BinaryPrimitives.ReadUInt32LittleEndian(d);
         int widthOffset = (int)BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(4));
         int count = (int)BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(8));
-        int tilesW = d[14], tilesH = d[15];
+        int tilesW = d[14];
+        int tilesH = d[15];
         if (headerSize != 0x10 || count is <= 0 or > 0x10000 || tilesW == 0 || tilesH == 0 ||
             widthOffset != headerSize + count * tilesW * tilesH * 16 || d.Length < widthOffset + count)
+        {
             return null;
+        }
 
         return new GameFont(4, source, d, count, tilesH * 8, maxWidth, (font, i) =>
         {
-            int w = tilesW * 8, h = tilesH * 8;
-            var px = new byte[w * h];
+            int w = tilesW * 8;
+            int h = tilesH * 8;
+            byte[] px = new byte[w * h];
             int baseOffset = headerSize + i * tilesW * tilesH * 16;
             for (int y = 0; y < h; y++)
+            {
                 for (int x = 0; x < w; x++)
                 {
                     int tile = (y / 8) * tilesW + x / 8;
                     int row = BinaryPrimitives.ReadUInt16LittleEndian(font._data.AsSpan(baseOffset + tile * 16 + (y % 8) * 2));
                     px[y * w + x] = (byte)((row >> (14 - (x % 8) * 2)) & 3);
                 }
+            }
+
             return new Glyph(0, font._data[widthOffset + i], w, h, px);
         }, null);
     }
@@ -194,39 +225,56 @@ public sealed class GameFont
     private static GameFont? TryNftr(byte[] d, string source, int maxWidth)
     {
         if (d.Length < 0x30 || !d.AsSpan(0, 4).SequenceEqual("RTFN"u8))
+        {
             return null;
+        }
+
         int finf = BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(0x0C));
         if (!d.AsSpan(finf, 4).SequenceEqual("FNIF"u8))
+        {
             return null;
+        }
+
         int cglp = (int)BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(finf + 0x10));
         int cwdh = (int)BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(finf + 0x14));
         int cmapOffset = (int)BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(finf + 0x18));
         if (cglp < 8 || cglp + 8 > d.Length || !d.AsSpan(cglp - 8, 4).SequenceEqual("PLGC"u8))
+        {
             return null;
+        }
 
-        int cellW = d[cglp], cellH = d[cglp + 1];
+        int cellW = d[cglp];
+        int cellH = d[cglp + 1];
         int cellSize = BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(cglp + 2));
         int bpp = d[cglp + 6];
         int sectionSize = (int)BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(cglp - 4));
         int count = (sectionSize - 16) / Math.Max(1, cellSize);
         int bitmapBytes = (cellW * cellH * bpp + 7) / 8;
         if (bpp is not (1 or 2 or 4) || cellSize == 0 || count <= 0)
+        {
             return null;
+        }
 
         // BW, B2W2: 3 width bytes at the start of each glyph. Otherwise (standard NFTR): CWDH table.
-        bool inlineWidths = cellSize == bitmapBytes + 3;
+        bool hasInlineWidths = cellSize == bitmapBytes + 3;
         Dictionary<int, (int Left, int Width, int Advance)> widths = [];
-        if (!inlineWidths && cwdh >= 8 && cwdh + 8 <= d.Length && d.AsSpan(cwdh - 8, 4).SequenceEqual("HDWC"u8))
+        if (!hasInlineWidths && cwdh >= 8 && cwdh + 8 <= d.Length && d.AsSpan(cwdh - 8, 4).SequenceEqual("HDWC"u8))
         {
             for (int block = cwdh; block >= 8 && block + 8 <= d.Length;)
             {
                 int first = BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(block));
                 int last = BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(block + 2));
                 for (int g = first, e = block + 8; g <= last && e + 3 <= d.Length; g++, e += 3)
+                {
                     widths[g] = ((sbyte)d[e], d[e + 1], d[e + 2]);
+                }
+
                 int next = (int)BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(block + 4));
                 if (next <= block)
+                {
                     break;
+                }
+
                 block = next;
             }
         }
@@ -245,7 +293,10 @@ public sealed class GameFont
                 {
                     int offset = BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(map));
                     for (int code = begin; code <= end; code++)
+                    {
                         cmap.TryAdd((ushort)code, offset + code - begin);
+                    }
+
                     break;
                 }
                 case 1:
@@ -253,49 +304,66 @@ public sealed class GameFont
                     {
                         int g = BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(map + (code - begin) * 2));
                         if (g != 0xFFFF)
+                        {
                             cmap.TryAdd((ushort)code, g);
+                        }
                     }
+
                     break;
                 case 2:
                 {
                     int n = BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(map));
                     for (int k = 0; k < n && map + 2 + k * 4 + 4 <= d.Length; k++)
+                    {
                         cmap.TryAdd(BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(map + 2 + k * 4)),
                             BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(map + 4 + k * 4)));
+                    }
+
                     break;
                 }
             }
+
             if (next <= c || next >= d.Length)
+            {
                 break;
+            }
+
             c = next;
         }
+
         if (cmap.Count == 0)
+        {
             return null;
+        }
 
         // Line height: 16 pixels as in Gen 4 (two lines in a box 4 tiles tall).
         int height = Math.Max(16, (int)d[finf + 9]);
         return new GameFont(5, source, d, count, height, maxWidth, (font, i) =>
         {
             int start = cglp + 8 + i * cellSize;
-            int left = 0, width = cellW, advance = cellW;
-            if (inlineWidths)
+            int left = 0;
+            int width = cellW;
+            int advance = cellW;
+            if (hasInlineWidths)
             {
                 left = (sbyte)font._data[start];
                 width = font._data[start + 1];
                 advance = font._data[start + 2];
                 start += 3;
             }
-            else if (widths.TryGetValue(i, out var w))
+            else if (widths.TryGetValue(i, out (int Left, int Width, int Advance) w))
             {
                 (left, width, advance) = w;
             }
-            var px = new byte[cellW * cellH];
+
+            byte[] px = new byte[cellW * cellH];
             int mask = (1 << bpp) - 1;
             for (int p = 0; p < px.Length; p++)
             {
                 int bit = p * bpp;
                 px[p] = (byte)((font._data[start + bit / 8] >> (8 - bpp - bit % 8)) & mask);
             }
+
             return new Glyph(left, advance, cellW, cellH, px);
         }, cmap);
     }
@@ -313,9 +381,15 @@ public sealed class GameFont
     private Glyph GetGlyph(int index)
     {
         if (index < 0 || index >= _glyphCount)
+        {
             index = _fallbackGlyph;
-        if (!_glyphs.TryGetValue(index, out var glyph))
+        }
+
+        if (!_glyphs.TryGetValue(index, out Glyph? glyph))
+        {
             _glyphs[index] = glyph = _decode(index);
+        }
+
         return glyph;
     }
 
@@ -323,14 +397,19 @@ public sealed class GameFont
     private int GlyphOf(char c)
     {
         if (_charGlyphs.TryGetValue(c, out int g))
+        {
             return g;
+        }
+
         g = -1;
         if (_cmap is not null)
         {
             // ♂ and ♀ are stored under game-specific codes (see Gen5TextCodec).
             ushort code = c switch { '♂' => 0x246D, '♀' => 0x246E, _ => c };
             if (_cmap.TryGetValue(code, out int i) || _cmap.TryGetValue(c, out i))
+            {
                 g = i;
+            }
         }
         else
         {
@@ -338,12 +417,15 @@ public sealed class GameFont
             TextSyntax.AppendChar(sb, c);
             try
             {
-                var codes = Gen4TextCodec.Instance.StringToChars(sb.ToString());
+                ushort[] codes = Gen4TextCodec.Instance.StringToChars(sb.ToString());
                 if (codes.Length >= 1 && codes[0] >= 1 && codes[0] <= _glyphCount)
+                {
                     g = codes[0] - 1;
+                }
             }
             catch (FormatException) { }
         }
+
         _charGlyphs[c] = g;
         return g;
     }
@@ -351,7 +433,10 @@ public sealed class GameFont
     private int GlyphOfRaw(ushort code)
     {
         if (_cmap is not null)
+        {
             return _cmap.TryGetValue(code, out int g) ? g : -1;
+        }
+
         return code >= 1 && code <= _glyphCount ? code - 1 : -1;
     }
 
@@ -362,7 +447,11 @@ public sealed class GameFont
 
     // ------------------------------------------------------------------ Layout
 
-    private enum ItemKind { Glyph, Variable }
+    private enum ItemKind
+    {
+        Glyph,
+        Variable,
+    }
 
     private readonly record struct Item(ItemKind Kind, int X, int Width, Glyph? Glyph);
 
@@ -376,11 +465,18 @@ public sealed class GameFont
         if (_generation == 4)
         {
             if (id is >= 0x0132 and <= 0x0139)
+            {
                 return (id - 0x0131) * digit;            // number: 0x0132 = 1 digit … 0x0139 = 8 digits
+            }
+
             return id is >= 0x0100 and <= 0x01FF ? PlaceholderWidth : 0;
         }
+
         if (id is >= 0x0200 and <= 0x02FF)
+        {
             return Math.Min(id - 0x01FF, 10) * digit;    // number: 0x0200 = 1 digit … 0x0206 = 7 digits
+        }
+
         return id is >= 0x0100 and <= 0x01FF ? PlaceholderWidth : 0;
     }
 
@@ -393,18 +489,26 @@ public sealed class GameFont
     private LaidLine LayoutLine(string line)
     {
         var items = new List<Item>();
-        int x = 0, right = 0;
+        int x = 0;
+        int right = 0;
         IEnumerable<TextSyntax.Token> tokens;
-        try { tokens = TextSyntax.Parse(line).ToList(); }
-        catch (FormatException) { tokens = line.Select(c => (TextSyntax.Token)new TextSyntax.CharToken(c)); }
-        foreach (var token in tokens)
+        try
+        {
+            tokens = TextSyntax.Parse(line).ToList();
+        }
+        catch (FormatException)
+        {
+            tokens = line.Select(c => (TextSyntax.Token)new TextSyntax.CharToken(c));
+        }
+
+        foreach (TextSyntax.Token token in tokens)
         {
             switch (token)
             {
                 case TextSyntax.CharToken(var c):
                 {
                     int g = GlyphOf(c);
-                    var glyph = GetGlyph(g >= 0 ? g : _fallbackGlyph);
+                    Glyph glyph = GetGlyph(g >= 0 ? g : _fallbackGlyph);
                     items.Add(new Item(ItemKind.Glyph, x, glyph.Advance, glyph));
                     x += glyph.Advance;
                     break;
@@ -413,8 +517,11 @@ public sealed class GameFont
                 {
                     int g = GlyphOfRaw(code);
                     if (g < 0)
+                    {
                         break;   // unknown control code: nothing displayed
-                    var glyph = GetGlyph(g);
+                    }
+
+                    Glyph glyph = GetGlyph(g);
                     items.Add(new Item(ItemKind.Glyph, x, glyph.Advance, glyph));
                     x += glyph.Advance;
                     break;
@@ -426,17 +533,21 @@ public sealed class GameFont
                         x = newX;
                         break;
                     }
+
                     int w = CommandWidth(cmd);
                     if (w > 0)
                     {
                         items.Add(new Item(ItemKind.Variable, x, w, null));
                         x += w;
                     }
+
                     break;
                 }
             }
+
             right = Math.Max(right, x);
         }
+
         return new LaidLine(items, right);
     }
 
@@ -475,11 +586,13 @@ public sealed class GameFont
                 i = end;
                 continue;
             }
+
             if (c != '\\' || i + 1 >= text.Length)
             {
                 current.Append(c);
                 continue;
             }
+
             char n = text[i + 1];
             if (n is not ('n' or 'r' or 'f'))
             {
@@ -487,14 +600,20 @@ public sealed class GameFont
                 i++;
                 continue;
             }
+
             i++;
             page.Add(current.ToString());
             current.Clear();
             if (n == 'n')
+            {
                 continue;
+            }
             // \r or \f: new box; in Gen 5, the \n that follows is part of the same break.
             if (i + 2 < text.Length && text[i + 1] == '\\' && text[i + 2] == 'n')
+            {
                 i += 2;
+            }
+
             pages.Add(page);
             page = [];
         }
@@ -504,8 +623,12 @@ public sealed class GameFont
             page.Add(current.ToString());
             pages.Add(page);
         }
+
         if (pages.Count == 0)
+        {
             pages.Add([""]);
+        }
+
         return pages;
     }
 
@@ -520,12 +643,14 @@ public sealed class GameFont
     {
         for (int i = 0; i < bank.Count; i++)
         {
-            var lines = SplitLines(bank[i]);
+            List<string> lines = SplitLines(bank[i]);
             for (int l = 0; l < lines.Count; l++)
             {
                 int w = LayoutLine(lines[l].TrimEnd(' ', '　')).Width;
                 if (w > maxWidth)
+                {
                     yield return new TextOverflow(i, l, w, lines[l]);
+                }
             }
         }
     }
@@ -546,12 +671,15 @@ public sealed class GameFont
         int boxW = innerW + Padding * 2;
         var boxHeights = pages.Select(p => Math.Max(LinesPerBox, p.Count) * Height + Padding * 2).ToList();
         int imgH = boxHeights.Sum() + PageGap * (pages.Count - 1);
-        var px = new byte[boxW * imgH * 4];
+        byte[] px = new byte[boxW * imgH * 4];
 
         void Set(int x, int y, byte[] color)
         {
             if (x < 0 || y < 0 || x >= boxW || y >= imgH)
+            {
                 return;
+            }
+
             color.CopyTo(px, (y * boxW + x) * 4);
         }
 
@@ -560,43 +688,64 @@ public sealed class GameFont
         {
             int h = boxHeights[pi];
             for (int y = 0; y < h; y++)
+            {
                 for (int x = 0; x < boxW; x++)
                 {
-                    bool frame = x < 2 || y < 2 || x >= boxW - 2 || y >= h - 2;
-                    Set(x, top + y, frame ? FrameColor : BoxColor);
+                    bool isFrame = x < 2 || y < 2 || x >= boxW - 2 || y >= h - 2;
+                    Set(x, top + y, isFrame ? s_frameColor : s_boxColor);
                 }
+            }
+
             if (widest > MaxLineWidth)
+            {
                 for (int y = 2; y < h - 2; y++)
-                    Set(Padding + MaxLineWidth, top + y, LimitColor);
+                {
+                    Set(Padding + MaxLineWidth, top + y, s_limitColor);
+                }
+            }
 
             for (int li = 0; li < pages[pi].Count; li++)
             {
-                int ox = Padding, oy = top + Padding + li * Height;
-                foreach (var item in pages[pi][li].Items)
+                int ox = Padding;
+                int oy = top + Padding + li * Height;
+                foreach (Item item in pages[pi][li].Items)
                 {
                     if (item.Kind == ItemKind.Variable)
                     {
                         for (int y = 3; y < Height - 3; y++)
+                        {
                             for (int x = 0; x < item.Width - 1; x++)
-                                Set(ox + item.X + x, oy + y, VariableColor);
+                            {
+                                Set(ox + item.X + x, oy + y, s_variableColor);
+                            }
+                        }
+
                         continue;
                     }
-                    var g = item.Glyph!;
+
+                    Glyph g = item.Glyph!;
                     for (int y = 0; y < g.Height; y++)
+                    {
                         for (int x = 0; x < g.Width; x++)
                         {
                             int v = g.Pixels[y * g.Width + x];
                             if (v is not (1 or 2))
+                            {
                                 continue;
+                            }
+
                             int dx = item.X + g.Left + x;
-                            bool over = dx >= MaxLineWidth;
-                            Set(ox + dx, oy + y, v == 1 ? (over ? OverflowTextColor : TextColor)
-                                                        : (over ? OverflowShadowColor : ShadowColor));
+                            bool isOverflowing = dx >= MaxLineWidth;
+                            Set(ox + dx, oy + y, v == 1 ? (isOverflowing ? s_overflowTextColor : s_textColor)
+                                                        : (isOverflowing ? s_overflowShadowColor : s_shadowColor));
                         }
+                    }
                 }
             }
+
             top += h + PageGap;
         }
+
         return new RgbaImage(boxW, imgH, px);
     }
 }

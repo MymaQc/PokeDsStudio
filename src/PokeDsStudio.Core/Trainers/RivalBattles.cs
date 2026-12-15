@@ -20,20 +20,24 @@ public sealed record RivalGroup(string Name, int TrainerClass, IReadOnlyList<int
 public static class RivalBattles
 {
     // Weak table: the cache does not keep the project (and its ROM) alive once it is no longer used.
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<RomProject, List<RivalGroup>> Cache = new();
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<RomProject, List<RivalGroup>> s_cache = new();
 
     /// <summary>Original line of each starter (the Gen 4/5 starters and their evolutions follow one another).</summary>
     public static int[][] OriginalLines(GameFamily family) =>
         [.. Starters.Originals(family).Select(s => new[] { s, s + 1, s + 2 })];
 
+    /// <summary>Returns the detected rival groups of the ROM, cached per project.</summary>
     public static IReadOnlyList<RivalGroup> Find(RomProject p)
     {
-        lock (Cache)
+        lock (s_cache)
         {
-            if (Cache.TryGetValue(p, out var known))
+            if (s_cache.TryGetValue(p, out List<RivalGroup>? known))
+            {
                 return known;
-            var result = Analyse(p);
-            Cache.AddOrUpdate(p, result);
+            }
+
+            List<RivalGroup> result = Analyse(p);
+            s_cache.AddOrUpdate(p, result);
             return result;
         }
     }
@@ -41,38 +45,67 @@ public static class RivalBattles
     private static List<RivalGroup> Analyse(RomProject p)
     {
         if (!p.Has(GameFile.TrainerData) || !p.Has(GameFile.TrainerPokemon))
+        {
             return [];
+        }
+
         var data = Narc.Parse(p.Rom.GetFile(p.Paths[GameFile.TrainerData]));
         var teams = Narc.Parse(p.Rom.GetFile(p.Paths[GameFile.TrainerPokemon]));
         IReadOnlyList<string> names;
-        try { names = p.TrainerNames().Lines; }
-        catch (Exception) { names = []; }
+        try
+        {
+            names = p.TrainerNames().Lines;
+        }
+        catch (Exception)
+        {
+            names = [];
+        }
 
         var lineOf = new Dictionary<int, (int Starter, int Stage)>();
-        var lines = OriginalLines(p.Game.Family);
+        int[][] lines = OriginalLines(p.Game.Family);
         for (int i = 0; i < lines.Length; i++)
+        {
             for (int k = 0; k < lines[i].Length; k++)
+            {
                 lineOf[lines[i][k]] = (i, k);
+            }
+        }
 
         var byRival = new Dictionary<(int Class, string Name), List<RivalSlot>>();
         var trainersOf = new Dictionary<(int, string), List<int>>();
         for (int t = 0; t < Math.Min(data.Count, teams.Count); t++)
         {
             Trainer trainer;
-            try { trainer = Trainer.Read(p.Game, t, data[t], teams[t]); }
-            catch (Exception) { continue; }
+            try
+            {
+                trainer = Trainer.Read(p.Game, t, data[t], teams[t]);
+            }
+            catch (Exception)
+            {
+                continue;
+            }
+
             var slots = new List<RivalSlot>();
             for (int s = 0; s < trainer.Team.Count; s++)
-                if (lineOf.TryGetValue(trainer.Team[s].Species, out var l))
+            {
+                if (lineOf.TryGetValue(trainer.Team[s].Species, out (int Starter, int Stage) l))
+                {
                     slots.Add(new RivalSlot(t, s, l.Starter, l.Stage));
+                }
+            }
+
             if (slots.Count == 0)
+            {
                 continue;
-            var key = ((int)trainer.Class, names.ElementAtOrDefault(t)?.Trim() ?? "");
-            if (!byRival.TryGetValue(key, out var list))
+            }
+
+            (int, string) key = ((int)trainer.Class, names.ElementAtOrDefault(t)?.Trim() ?? "");
+            if (!byRival.TryGetValue(key, out List<RivalSlot>? list))
             {
                 byRival[key] = list = [];
                 trainersOf[key] = [];
             }
+
             list.AddRange(slots);
             trainersOf[key].Add(t);
         }
@@ -89,11 +122,17 @@ public static class RivalBattles
     public static List<int> LineFrom(int species, IEnumerable<(int From, int To)> evolutionLinks, int maxStages = 3)
     {
         var next = new Dictionary<int, int>();
-        foreach (var (from, to) in evolutionLinks)
+        foreach ((int from, int to) in evolutionLinks)
+        {
             next.TryAdd(from, to);
+        }
+
         var line = new List<int> { species };
         while (line.Count < maxStages && next.TryGetValue(line[^1], out int n) && !line.Contains(n))
+        {
             line.Add(n);
+        }
+
         return line;
     }
 }

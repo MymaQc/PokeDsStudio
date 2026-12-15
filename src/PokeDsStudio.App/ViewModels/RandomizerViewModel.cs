@@ -24,7 +24,7 @@ public partial class RandomizerViewModel : ObservableObject
     public static IReadOnlyList<string> PresetNames { get; } =
         ["Personnalisé", .. RandomizerPresets.All.Select(p => p.Name)];
     [ObservableProperty] private int _selectedPreset;
-    [ObservableProperty] private bool _createReport = true;
+    [ObservableProperty] private bool _shouldCreateReport = true;
 
     public string PresetDescription => SelectedPreset > 0
         ? RandomizerPresets.All[SelectedPreset - 1].Description + " Vous pouvez ensuite ajuster chaque option."
@@ -45,6 +45,7 @@ public partial class RandomizerViewModel : ObservableObject
 
     /// <summary>Extra steps provided by the other modules (trainers, encounters…).</summary>
     public static Func<IEnumerable<IRandomizerStep>>? ExtraSteps { get; set; }
+
     /// <summary>Common preparation (evolution links, TM types…).</summary>
     public static Action<RandomizerContext>? Prepare { get; set; }
 
@@ -77,17 +78,19 @@ public partial class RandomizerViewModel : ObservableObject
     public static IReadOnlyList<string> TradeModes { get; } =
         ["Inchangés", "Pokémon reçu aléatoire", "Pokémon reçu et demandé aléatoires"];
     public static IReadOnlyList<string> TutorMovesModes { get; } = ["Inchangées", "Aléatoires"];
+
     /// <summary>"Inchangé", then the rates of <see cref="ShinyRate.SupportedOdds"/>.</summary>
     public static IReadOnlyList<string> ShinyOddsLabels { get; } = ["Inchangé", .. ShinyRate.SupportedOdds.Select(ShinyRate.Describe)];
+
     /// <summary>"Inchangée", then the multipliers of
     /// <see cref="Core.Tweaks.ExperienceRate.SupportedPercents"/>.</summary>
     public static IReadOnlyList<string> ExperienceLabels { get; } =
         ["Inchangée", .. Core.Tweaks.ExperienceRate.SupportedPercents.Select(Core.Tweaks.ExperienceRate.Describe)];
 
     [ObservableProperty] private int _experienceIndex;
-    [ObservableProperty] private bool _instantText;
-    [ObservableProperty] private bool _reusableTms;
-    [ObservableProperty] private bool _nationalDexAtStart;
+    [ObservableProperty] private bool _hasInstantText;
+    [ObservableProperty] private bool _hasReusableTms;
+    [ObservableProperty] private bool _hasNationalDexAtStart;
     public bool IsGen4Game => !IsGen5Game;
 
     // --- Allowed species ---
@@ -96,16 +99,18 @@ public partial class RandomizerViewModel : ObservableObject
     [ObservableProperty] private bool _allowGen3 = true;
     [ObservableProperty] private bool _allowGen4 = true;
     [ObservableProperty] private bool _allowGen5 = true;
-    /// <summary>0 = none, 1 = random pick, then the types of <see cref="MonotypeTypes"/>.</summary>
+
+    /// <summary>0 = none, 1 = random pick, then the types of <see cref="_monotypeTypes"/>.</summary>
     [ObservableProperty] private int _monotypeIndex;
     public bool IsGen5Game { get; }
+
     /// <summary>Types offered for monotype (without the Gen 4 "???" type).</summary>
-    private readonly List<int> MonotypeTypes;
+    private readonly List<int> _monotypeTypes;
     public IReadOnlyList<string> MonotypeLabels { get; }
 
     private int[] AllowedGenerations()
     {
-        var gens = new[] { AllowGen1, AllowGen2, AllowGen3, AllowGen4, AllowGen5 && IsGen5Game }
+        int[] gens = new[] { AllowGen1, AllowGen2, AllowGen3, AllowGen4, AllowGen5 && IsGen5Game }
             .Select((on, i) => (on, gen: i + 1)).Where(x => x.on).Select(x => x.gen).ToArray();
         int max = IsGen5Game ? 5 : 4;
         // All checked (or none) = no restriction.
@@ -115,24 +120,24 @@ public partial class RandomizerViewModel : ObservableObject
     // --- Batch randomization ---
     [ObservableProperty] private int _batchCount = 5;
 
-    [ObservableProperty] private bool _wildCatchEmAll;
+    [ObservableProperty] private bool _shouldMakeAllSpeciesCatchable;
     [ObservableProperty] private int _staticPokemon;
     [ObservableProperty] private int _staticLevelPercent = 100;
-    [ObservableProperty] private bool _rivalCarriesStarter;
+    [ObservableProperty] private bool _shouldRivalCarryStarter;
     [ObservableProperty] private int _inGameTrades;
-    [ObservableProperty] private bool _tradesRandomNicknames = true;
-    [ObservableProperty] private bool _tradesRandomOtNames;
-    [ObservableProperty] private bool _tradesRandomIvs;
-    [ObservableProperty] private bool _tradesRandomItems;
+    [ObservableProperty] private bool _shouldRandomizeTradeNicknames = true;
+    [ObservableProperty] private bool _shouldRandomizeTradeOtNames;
+    [ObservableProperty] private bool _shouldRandomizeTradeIvs;
+    [ObservableProperty] private bool _shouldRandomizeTradeItems;
     [ObservableProperty] private int _tutorMoves;
-    [ObservableProperty] private bool _tutorKeepFieldMoves = true;
+    [ObservableProperty] private bool _shouldKeepTutorFieldMoves = true;
     [ObservableProperty] private int _tutorCompatibility;
     [ObservableProperty] private int _tutorCompatibilityPercent = 50;
     [ObservableProperty] private int _fieldItems;
-    [ObservableProperty] private bool _fieldItemsKeepTms = true;
+    [ObservableProperty] private bool _shouldKeepFieldItemTms = true;
     [ObservableProperty] private int _shopItems;
-    [ObservableProperty] private bool _randomizeWildHeldItems;
-    [ObservableProperty] private bool _randomizeTrainerHeldItems;
+    [ObservableProperty] private bool _shouldRandomizeWildHeldItems;
+    [ObservableProperty] private bool _shouldRandomizeTrainerHeldItems;
     [ObservableProperty] private string _seed = "";
     [ObservableProperty] private int _tmMoves;
     [ObservableProperty] private int _starters;
@@ -140,33 +145,33 @@ public partial class RandomizerViewModel : ObservableObject
     [ObservableProperty] private int _starter2;
     [ObservableProperty] private int _starter3;
     [ObservableProperty] private int _evolutions;
-    [ObservableProperty] private bool _evolutionsNoWeaker = true;
-    [ObservableProperty] private bool _fixImpossibleEvolutions;
+    [ObservableProperty] private bool _shouldAvoidWeakerEvolutions = true;
+    [ObservableProperty] private bool _shouldFixImpossibleEvolutions;
     [ObservableProperty] private int _movesets;
-    [ObservableProperty] private bool _movesetsGuaranteeDamagingStart = true;
+    [ObservableProperty] private bool _shouldGuaranteeDamagingStart = true;
     [ObservableProperty] private int _trainerPokemon;
-    [ObservableProperty] private bool _trainerSimilarStrength = true;
-    [ObservableProperty] private bool _trainerNoLegendaries = true;
+    [ObservableProperty] private bool _shouldTrainersKeepSimilarStrength = true;
+    [ObservableProperty] private bool _shouldExcludeTrainerLegendaries = true;
     [ObservableProperty] private int _trainerLevelPercent = 100;
     [ObservableProperty] private int _wildPokemon;
-    [ObservableProperty] private bool _wildSimilarStrength = true;
-    [ObservableProperty] private bool _wildNoLegendaries = true;
+    [ObservableProperty] private bool _shouldWildPokemonKeepSimilarStrength = true;
+    [ObservableProperty] private bool _shouldExcludeWildLegendaries = true;
     [ObservableProperty] private int _wildLevelPercent = 100;
     [ObservableProperty] private int _baseStats;
-    [ObservableProperty] private bool _baseStatsFollowEvolutions = true;
+    [ObservableProperty] private bool _shouldBaseStatsFollowEvolutions = true;
     [ObservableProperty] private int _types;
-    [ObservableProperty] private bool _typesFollowEvolutions = true;
+    [ObservableProperty] private bool _shouldTypesFollowEvolutions = true;
     [ObservableProperty] private int _dualTypePercent = 50;
     [ObservableProperty] private int _abilities;
-    [ObservableProperty] private bool _abilitiesFollowEvolutions = true;
-    [ObservableProperty] private bool _banWonderGuard = true;
-    [ObservableProperty] private bool _banTrappingAbilities = true;
-    [ObservableProperty] private bool _banNegativeAbilities = true;
+    [ObservableProperty] private bool _shouldAbilitiesFollowEvolutions = true;
+    [ObservableProperty] private bool _shouldBanWonderGuard = true;
+    [ObservableProperty] private bool _shouldBanTrappingAbilities = true;
+    [ObservableProperty] private bool _shouldBanNegativeAbilities = true;
     [ObservableProperty] private int _tmCompatibility;
     [ObservableProperty] private int _tmCompatibilityPercent = 50;
     [ObservableProperty] private int _minimumCatchRate;
     [ObservableProperty] private int _shinyOddsIndex;
-    [ObservableProperty] private bool _createPatch = true;
+    [ObservableProperty] private bool _shouldCreatePatch = true;
 
     [ObservableProperty] private string _shareCode = "";
     [ObservableProperty] private string _shareCodeInput = "";
@@ -175,7 +180,7 @@ public partial class RandomizerViewModel : ObservableObject
     [ObservableProperty] private bool _isBusy;
 
     public IReadOnlyList<string> PokemonNames { get; }
-    public bool StartersSupported { get; }
+    public bool AreStartersSupported { get; }
     public bool ShowCustomStarters => Starters == (int)StartersMode.Custom;
 
     partial void OnStartersChanged(int value) => OnPropertyChanged(nameof(ShowCustomStarters));
@@ -184,15 +189,18 @@ public partial class RandomizerViewModel : ObservableObject
     {
         _project = project;
         IsGen5Game = project.Game.Generation == 5;
-        MonotypeTypes = project.Game.Generation == 4
+        _monotypeTypes = project.Game.Generation == 4
             ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17]
             : Enumerable.Range(0, 17).ToList();
         MonotypeLabels = ["Aucun", "Tiré au sort (selon la graine)",
-            .. MonotypeTypes.Select(t => project.TypeNames.ElementAtOrDefault(t) ?? $"Type {t}")];
+            .. _monotypeTypes.Select(t => project.TypeNames.ElementAtOrDefault(t) ?? $"Type {t}")];
         PokemonNames = project.PokemonNames.Take(Core.Games.GameFiles.SpeciesCount(project.Game) + 1).ToList();
-        StartersSupported = Core.Pokemon.Starters.IsSupported(project);
+        AreStartersSupported = Core.Pokemon.Starters.IsSupported(project);
         if (Core.Pokemon.Starters.Load(project) is { } current)
+        {
             (_starter1, _starter2, _starter3) = (current[0], current[1], current[2]);
+        }
+
         Load(new RandomizerSettings());
     }
 
@@ -203,11 +211,17 @@ public partial class RandomizerViewModel : ObservableObject
     {
         base.OnPropertyChanged(e);
         if (e.PropertyName is not (nameof(ShareCode) or nameof(ShareCodeInput) or nameof(Log)
-            or nameof(Message) or nameof(IsBusy) or nameof(CreatePatch) or nameof(CreateReport)
+            or nameof(Message) or nameof(IsBusy) or nameof(ShouldCreatePatch) or nameof(ShouldCreateReport)
             or nameof(SelectedPreset) or nameof(PresetDescription)))
         {
-            try { ShareCode = Build().ToShareCode(); }
-            catch (FormatException) { ShareCode = "(graine invalide)"; }
+            try
+            {
+                ShareCode = Build().ToShareCode();
+            }
+            catch (FormatException)
+            {
+                ShareCode = "(graine invalide)";
+            }
         }
     }
 
@@ -215,62 +229,62 @@ public partial class RandomizerViewModel : ObservableObject
     {
         Seed = long.TryParse(Seed.Trim(), out long s) ? s : throw new FormatException("La graine doit être un nombre."),
         BaseStats = (BaseStatsMode)BaseStats,
-        BaseStatsFollowEvolutions = BaseStatsFollowEvolutions,
+        ShouldBaseStatsFollowEvolutions = ShouldBaseStatsFollowEvolutions,
         Types = (TypesMode)Types,
-        TypesFollowEvolutions = TypesFollowEvolutions,
+        ShouldTypesFollowEvolutions = ShouldTypesFollowEvolutions,
         DualTypePercent = DualTypePercent,
         Abilities = (AbilitiesMode)Abilities,
-        AbilitiesFollowEvolutions = AbilitiesFollowEvolutions,
-        BanWonderGuard = BanWonderGuard,
-        BanTrappingAbilities = BanTrappingAbilities,
-        BanNegativeAbilities = BanNegativeAbilities,
+        ShouldAbilitiesFollowEvolutions = ShouldAbilitiesFollowEvolutions,
+        ShouldBanWonderGuard = ShouldBanWonderGuard,
+        ShouldBanTrappingAbilities = ShouldBanTrappingAbilities,
+        ShouldBanNegativeAbilities = ShouldBanNegativeAbilities,
         TmCompatibility = (TmCompatibilityMode)TmCompatibility,
         TmCompatibilityPercent = TmCompatibilityPercent,
         MinimumCatchRate = MinimumCatchRate,
         ShinyOdds = ShinyOddsIndex <= 0 ? 0 : ShinyRate.SupportedOdds[ShinyOddsIndex - 1],
         ExperiencePercent = ExperienceIndex <= 0 ? 0 : Core.Tweaks.ExperienceRate.SupportedPercents[ExperienceIndex - 1],
         AllowedGenerations = AllowedGenerations(),
-        InstantText = InstantText,
-        ReusableTms = ReusableTms,
-        NationalDexAtStart = NationalDexAtStart,
+        HasInstantText = HasInstantText,
+        HasReusableTms = HasReusableTms,
+        HasNationalDexAtStart = HasNationalDexAtStart,
         MonotypeType = MonotypeIndex switch
         {
             <= 0 => -1,
             1 => RandomizerSettings.RandomMonotype,
-            int i => MonotypeTypes[Math.Min(i - 2, MonotypeTypes.Count - 1)],
+            int i => _monotypeTypes[Math.Min(i - 2, _monotypeTypes.Count - 1)],
         },
         TmMoves = (TmMovesMode)TmMoves,
         Starters = (StartersMode)Starters,
         CustomStarters = Starters == (int)StartersMode.Custom ? [Starter1, Starter2, Starter3] : [],
         Evolutions = (EvolutionsMode)Evolutions,
-        EvolutionsNoWeaker = EvolutionsNoWeaker,
-        FixImpossibleEvolutions = FixImpossibleEvolutions,
+        ShouldAvoidWeakerEvolutions = ShouldAvoidWeakerEvolutions,
+        ShouldFixImpossibleEvolutions = ShouldFixImpossibleEvolutions,
         Movesets = (MovesetsMode)Movesets,
-        MovesetsGuaranteeDamagingStart = MovesetsGuaranteeDamagingStart,
+        ShouldGuaranteeDamagingStart = ShouldGuaranteeDamagingStart,
         TrainerPokemon = (TrainerPokemonMode)TrainerPokemon,
-        TrainerSimilarStrength = TrainerSimilarStrength,
-        TrainerNoLegendaries = TrainerNoLegendaries,
+        ShouldTrainersKeepSimilarStrength = ShouldTrainersKeepSimilarStrength,
+        ShouldExcludeTrainerLegendaries = ShouldExcludeTrainerLegendaries,
         TrainerLevelPercent = TrainerLevelPercent,
         WildPokemon = (WildPokemonMode)WildPokemon,
-        WildSimilarStrength = WildSimilarStrength,
-        WildNoLegendaries = WildNoLegendaries,
+        ShouldWildPokemonKeepSimilarStrength = ShouldWildPokemonKeepSimilarStrength,
+        ShouldExcludeWildLegendaries = ShouldExcludeWildLegendaries,
         WildLevelPercent = WildLevelPercent,
         FieldItems = (FieldItemsMode)FieldItems,
-        FieldItemsKeepTms = FieldItemsKeepTms,
+        ShouldKeepFieldItemTms = ShouldKeepFieldItemTms,
         ShopItems = (ShopItemsMode)ShopItems,
-        RandomizeWildHeldItems = RandomizeWildHeldItems,
-        RandomizeTrainerHeldItems = RandomizeTrainerHeldItems,
-        WildCatchEmAll = WildCatchEmAll,
+        ShouldRandomizeWildHeldItems = ShouldRandomizeWildHeldItems,
+        ShouldRandomizeTrainerHeldItems = ShouldRandomizeTrainerHeldItems,
+        ShouldMakeAllSpeciesCatchable = ShouldMakeAllSpeciesCatchable,
         StaticPokemon = (StaticPokemonMode)StaticPokemon,
         StaticLevelPercent = StaticLevelPercent,
-        RivalCarriesStarter = RivalCarriesStarter,
+        ShouldRivalCarryStarter = ShouldRivalCarryStarter,
         InGameTrades = (InGameTradesMode)InGameTrades,
-        TradesRandomNicknames = TradesRandomNicknames,
-        TradesRandomOtNames = TradesRandomOtNames,
-        TradesRandomIvs = TradesRandomIvs,
-        TradesRandomItems = TradesRandomItems,
+        ShouldRandomizeTradeNicknames = ShouldRandomizeTradeNicknames,
+        ShouldRandomizeTradeOtNames = ShouldRandomizeTradeOtNames,
+        ShouldRandomizeTradeIvs = ShouldRandomizeTradeIvs,
+        ShouldRandomizeTradeItems = ShouldRandomizeTradeItems,
         TutorMoves = (TutorMovesMode)TutorMoves,
-        TutorKeepFieldMoves = TutorKeepFieldMoves,
+        ShouldKeepTutorFieldMoves = ShouldKeepTutorFieldMoves,
         TutorCompatibility = (TmCompatibilityMode)TutorCompatibility,
         TutorCompatibilityPercent = TutorCompatibilityPercent,
     }))))))));
@@ -279,68 +293,71 @@ public partial class RandomizerViewModel : ObservableObject
     {
         Seed = s.Seed.ToString();
         BaseStats = (int)s.BaseStats;
-        BaseStatsFollowEvolutions = s.BaseStatsFollowEvolutions;
+        ShouldBaseStatsFollowEvolutions = s.ShouldBaseStatsFollowEvolutions;
         Types = (int)s.Types;
-        TypesFollowEvolutions = s.TypesFollowEvolutions;
+        ShouldTypesFollowEvolutions = s.ShouldTypesFollowEvolutions;
         DualTypePercent = s.DualTypePercent;
         Abilities = (int)s.Abilities;
-        AbilitiesFollowEvolutions = s.AbilitiesFollowEvolutions;
-        BanWonderGuard = s.BanWonderGuard;
-        BanTrappingAbilities = s.BanTrappingAbilities;
-        BanNegativeAbilities = s.BanNegativeAbilities;
+        ShouldAbilitiesFollowEvolutions = s.ShouldAbilitiesFollowEvolutions;
+        ShouldBanWonderGuard = s.ShouldBanWonderGuard;
+        ShouldBanTrappingAbilities = s.ShouldBanTrappingAbilities;
+        ShouldBanNegativeAbilities = s.ShouldBanNegativeAbilities;
         TmCompatibility = (int)s.TmCompatibility;
         TmCompatibilityPercent = s.TmCompatibilityPercent;
         MinimumCatchRate = s.MinimumCatchRate;
         ShinyOddsIndex = s.ShinyOdds <= 0 ? 0 : ShinyRate.SupportedOdds.ToList().IndexOf(s.ShinyOdds) + 1;
         ExperienceIndex = s.ExperiencePercent <= 0 ? 0 : Core.Tweaks.ExperienceRate.SupportedPercents.ToList().IndexOf(s.ExperiencePercent) + 1;
-        InstantText = s.InstantText;
-        ReusableTms = s.ReusableTms;
-        NationalDexAtStart = s.NationalDexAtStart;
-        bool all = s.AllowedGenerations.Length == 0;
-        AllowGen1 = all || s.AllowedGenerations.Contains(1);
-        AllowGen2 = all || s.AllowedGenerations.Contains(2);
-        AllowGen3 = all || s.AllowedGenerations.Contains(3);
-        AllowGen4 = all || s.AllowedGenerations.Contains(4);
-        AllowGen5 = all || s.AllowedGenerations.Contains(5);
+        HasInstantText = s.HasInstantText;
+        HasReusableTms = s.HasReusableTms;
+        HasNationalDexAtStart = s.HasNationalDexAtStart;
+        bool isAll = s.AllowedGenerations.Length == 0;
+        AllowGen1 = isAll || s.AllowedGenerations.Contains(1);
+        AllowGen2 = isAll || s.AllowedGenerations.Contains(2);
+        AllowGen3 = isAll || s.AllowedGenerations.Contains(3);
+        AllowGen4 = isAll || s.AllowedGenerations.Contains(4);
+        AllowGen5 = isAll || s.AllowedGenerations.Contains(5);
         MonotypeIndex = s.MonotypeType switch
         {
             RandomizerSettings.RandomMonotype => 1,
             < 0 => 0,
-            int t => MonotypeTypes.IndexOf(t) is >= 0 and int k ? k + 2 : 0,
+            int t => _monotypeTypes.IndexOf(t) is >= 0 and int k ? k + 2 : 0,
         };
         TmMoves = (int)s.TmMoves;
         Starters = (int)s.Starters;
         if (s.CustomStarters.Length == 3)
+        {
             (Starter1, Starter2, Starter3) = (s.CustomStarters[0], s.CustomStarters[1], s.CustomStarters[2]);
+        }
+
         Evolutions = (int)s.Evolutions;
-        EvolutionsNoWeaker = s.EvolutionsNoWeaker;
-        FixImpossibleEvolutions = s.FixImpossibleEvolutions;
+        ShouldAvoidWeakerEvolutions = s.ShouldAvoidWeakerEvolutions;
+        ShouldFixImpossibleEvolutions = s.ShouldFixImpossibleEvolutions;
         Movesets = (int)s.Movesets;
-        MovesetsGuaranteeDamagingStart = s.MovesetsGuaranteeDamagingStart;
+        ShouldGuaranteeDamagingStart = s.ShouldGuaranteeDamagingStart;
         TrainerPokemon = (int)s.TrainerPokemon;
-        TrainerSimilarStrength = s.TrainerSimilarStrength;
-        TrainerNoLegendaries = s.TrainerNoLegendaries;
+        ShouldTrainersKeepSimilarStrength = s.ShouldTrainersKeepSimilarStrength;
+        ShouldExcludeTrainerLegendaries = s.ShouldExcludeTrainerLegendaries;
         TrainerLevelPercent = s.TrainerLevelPercent;
         WildPokemon = (int)s.WildPokemon;
-        WildSimilarStrength = s.WildSimilarStrength;
-        WildNoLegendaries = s.WildNoLegendaries;
+        ShouldWildPokemonKeepSimilarStrength = s.ShouldWildPokemonKeepSimilarStrength;
+        ShouldExcludeWildLegendaries = s.ShouldExcludeWildLegendaries;
         WildLevelPercent = s.WildLevelPercent;
         FieldItems = (int)s.FieldItems;
-        FieldItemsKeepTms = s.FieldItemsKeepTms;
+        ShouldKeepFieldItemTms = s.ShouldKeepFieldItemTms;
         ShopItems = (int)s.ShopItems;
-        RandomizeWildHeldItems = s.RandomizeWildHeldItems;
-        RandomizeTrainerHeldItems = s.RandomizeTrainerHeldItems;
-        WildCatchEmAll = s.WildCatchEmAll;
+        ShouldRandomizeWildHeldItems = s.ShouldRandomizeWildHeldItems;
+        ShouldRandomizeTrainerHeldItems = s.ShouldRandomizeTrainerHeldItems;
+        ShouldMakeAllSpeciesCatchable = s.ShouldMakeAllSpeciesCatchable;
         StaticPokemon = (int)s.StaticPokemon;
         StaticLevelPercent = s.StaticLevelPercent;
-        RivalCarriesStarter = s.RivalCarriesStarter;
+        ShouldRivalCarryStarter = s.ShouldRivalCarryStarter;
         InGameTrades = (int)s.InGameTrades;
-        TradesRandomNicknames = s.TradesRandomNicknames;
-        TradesRandomOtNames = s.TradesRandomOtNames;
-        TradesRandomIvs = s.TradesRandomIvs;
-        TradesRandomItems = s.TradesRandomItems;
+        ShouldRandomizeTradeNicknames = s.ShouldRandomizeTradeNicknames;
+        ShouldRandomizeTradeOtNames = s.ShouldRandomizeTradeOtNames;
+        ShouldRandomizeTradeIvs = s.ShouldRandomizeTradeIvs;
+        ShouldRandomizeTradeItems = s.ShouldRandomizeTradeItems;
         TutorMoves = (int)s.TutorMoves;
-        TutorKeepFieldMoves = s.TutorKeepFieldMoves;
+        ShouldKeepTutorFieldMoves = s.ShouldKeepTutorFieldMoves;
         TutorCompatibility = (int)s.TutorCompatibility;
         TutorCompatibilityPercent = s.TutorCompatibilityPercent;
         LoadMoveData(s);
@@ -398,8 +415,16 @@ public partial class RandomizerViewModel : ObservableObject
     public async Task RandomizeAsync(string outputPath)
     {
         RandomizerSettings settings;
-        try { settings = Build(); }
-        catch (FormatException ex) { Message = ex.Message; return; }
+        try
+        {
+            settings = Build();
+        }
+        catch (FormatException ex)
+        {
+            Message = ex.Message;
+            return;
+        }
+
         if (string.Equals(Path.GetFullPath(outputPath), Path.GetFullPath(_project.SourcePath), StringComparison.OrdinalIgnoreCase))
         {
             Message = "Par sécurité, choisissez un autre fichier que la ROM d'origine.";
@@ -410,11 +435,11 @@ public partial class RandomizerViewModel : ObservableObject
         Message = "Randomisation en cours…";
         try
         {
-            var (log, warnings, patchPath) = await Task.Run(() => RandomizeTo(settings, outputPath));
+            (string log, List<string> warnings, string? patchPath) = await Task.Run(() => RandomizeTo(settings, outputPath));
 
             Log = log;
             Message = $"ROM randomisée enregistrée : {Path.GetFileName(outputPath)} (journal : .log.md"
-                + (CreateReport ? ", rapport : .html" : "")
+                + (ShouldCreateReport ? ", rapport : .html" : "")
                 + (patchPath is null ? ")" : ", patch : .bps)")
                 + (warnings.Count > 0 ? $" — {warnings.Count} avertissement(s), voir le journal." : ".");
         }
@@ -434,27 +459,30 @@ public partial class RandomizerViewModel : ObservableObject
     {
         var fresh = RomProject.Open(_project.SourcePath);
         var randomizer = new Randomizer(ExtraSteps?.Invoke()) { Prepare = Prepare };
-        var result = randomizer.Run(fresh, settings);
+        RandomizerResult result = randomizer.Run(fresh, settings);
         fresh.Save(outputPath);
 
-        var text = result.Log.ToString();
+        string text = result.Log.ToString();
         File.WriteAllText(Path.ChangeExtension(outputPath, ".log.md"), text);
 
-        if (CreateReport)
+        if (ShouldCreateReport)
+        {
             File.WriteAllText(Path.ChangeExtension(outputPath, ".html"), RomReport.Generate(fresh, new RomReportOptions
             {
                 Title = Path.GetFileNameWithoutExtension(outputPath),
                 Summary = $"Graine {settings.Seed} — code de partage : {settings.ToShareCode()}",
                 Appendix = text,
             }));
+        }
 
         string? bps = null;
-        if (CreatePatch)
+        if (ShouldCreatePatch)
         {
             bps = Path.ChangeExtension(outputPath, ".bps");
             File.WriteAllBytes(bps, BpsPatch.Create(File.ReadAllBytes(_project.SourcePath),
                 File.ReadAllBytes(outputPath), $"PokeDsStudio {settings.ToShareCode()}"));
         }
+
         return (text, result.Log.Warnings.ToList(), bps);
     }
 
@@ -466,8 +494,16 @@ public partial class RandomizerViewModel : ObservableObject
     public async Task RandomizeBatchAsync(string folder)
     {
         RandomizerSettings settings;
-        try { settings = Build(); }
-        catch (FormatException ex) { Message = ex.Message; return; }
+        try
+        {
+            settings = Build();
+        }
+        catch (FormatException ex)
+        {
+            Message = ex.Message;
+            return;
+        }
+
         int count = Math.Clamp(BatchCount, 1, 100);
         string baseName = Path.GetFileNameWithoutExtension(_project.SourcePath);
 
@@ -475,18 +511,22 @@ public partial class RandomizerViewModel : ObservableObject
         int warnings = 0;
         try
         {
-            var seeds = RandomizerSettings.BatchSeeds(settings.Seed, count);
+            long[] seeds = RandomizerSettings.BatchSeeds(settings.Seed, count);
             for (int i = 0; i < count; i++)
             {
                 Message = $"Randomisation par lots : ROM {i + 1} sur {count}…";
-                var s = settings with { Seed = seeds[i] };
+                RandomizerSettings s = settings with { Seed = seeds[i] };
                 string output = Path.Combine(folder, $"{baseName} (randomisée {i + 1:00} - graine {seeds[i]}).nds");
                 if (string.Equals(Path.GetFullPath(output), Path.GetFullPath(_project.SourcePath), StringComparison.OrdinalIgnoreCase))
+                {
                     continue;
-                var (log, w, _) = await Task.Run(() => RandomizeTo(s, output));
+                }
+
+                (string log, List<string> w, _) = await Task.Run(() => RandomizeTo(s, output));
                 warnings += w.Count;
                 Log = log;
             }
+
             Message = $"{count} ROM randomisées dans {folder}" + (warnings > 0 ? $" — {warnings} avertissement(s) au total, voir les journaux." : ".");
         }
         catch (Exception ex)
@@ -504,16 +544,26 @@ public partial class RandomizerViewModel : ObservableObject
     public async Task RandomizeProjectAsync()
     {
         if (ApplyToProject is null)
+        {
             return;
+        }
+
         RandomizerSettings settings;
-        try { settings = Build(); }
-        catch (FormatException ex) { Message = ex.Message; return; }
+        try
+        {
+            settings = Build();
+        }
+        catch (FormatException ex)
+        {
+            Message = ex.Message;
+            return;
+        }
 
         IsBusy = true;
         Message = "Randomisation du projet en cours…";
         try
         {
-            var result = await ApplyToProject(settings);
+            RandomizerResult result = await ApplyToProject(settings);
             Log = result.Log.ToString();
             int warnings = result.Log.Warnings.Count;
             Message = "Projet randomisé. Annulez avec Ctrl+Z si le résultat ne vous plaît pas ; « Exporter la ROM » pour jouer."

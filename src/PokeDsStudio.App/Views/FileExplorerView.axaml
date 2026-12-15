@@ -39,9 +39,9 @@
         <TextBlock Classes="h2" Margin="0" Text="{Binding Title}" TextWrapping="Wrap" />
         <TextBlock Text="{Binding Description}" TextWrapping="Wrap" />
         <WrapPanel ItemSpacing="8" IsVisible="{Binding HasFile}">
-          <Button Content="Extraire…" Click="OnExtract"
+          <Button Content="Extraire…" Click="OnExtractAsync"
                   ToolTip.Tip="Enregistre le fichier (ou le fichier sélectionné de l'archive) sur votre ordinateur." />
-          <Button Content="Remplacer…" Click="OnReplace"
+          <Button Content="Remplacer…" Click="OnReplaceAsync"
                   ToolTip.Tip="Remplace le fichier (ou le fichier sélectionné de l'archive) par un fichier de votre ordinateur. Ctrl+Z pour annuler." />
         </WrapPanel>
         <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasFile}"

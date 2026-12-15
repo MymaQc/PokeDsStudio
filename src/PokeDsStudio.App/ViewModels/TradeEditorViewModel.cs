@@ -61,8 +61,11 @@ public partial class TradeEditorViewModel : ObservableObject
         if (IsAvailable && ModifiedCount > 0)
         {
             _project.SaveTrades(_trades);
-            foreach (var e in Entries)
+            foreach (TradeEntryViewModel e in Entries)
+            {
                 e.MarkSaved();
+            }
+
             NotifyModified();
         }
     }
@@ -71,9 +74,12 @@ public partial class TradeEditorViewModel : ObservableObject
 public partial class TradeEntryViewModel : ObservableObject
 {
     private byte[] _original;
-    private string? _originalNick, _originalOt;
-    private Bitmap? _givenSprite, _requestedSprite;
-    private int _givenSpriteSpecies = -1, _requestedSpriteSpecies = -1;
+    private string? _originalNick;
+    private string? _originalOt;
+    private Bitmap? _givenSprite;
+    private Bitmap? _requestedSprite;
+    private int _givenSpriteSpecies = -1;
+    private int _requestedSpriteSpecies = -1;
 
     public TradeEditorViewModel Owner { get; }
     public InGameTrade Data { get; }
@@ -100,8 +106,11 @@ public partial class TradeEntryViewModel : ObservableObject
 
     private void Changed(params string[] names)
     {
-        foreach (var n in names)
+        foreach (string n in names)
+        {
             OnPropertyChanged(n);
+        }
+
         OnPropertyChanged(nameof(Display));
         OnPropertyChanged(nameof(Summary));
         Owner.NotifyModified();
@@ -124,6 +133,7 @@ public partial class TradeEntryViewModel : ObservableObject
                 _givenSprite = Imaging.ToBitmap(Owner.Sprites.GetFront(Data.GivenSpecies));
                 _givenSpriteSpecies = Data.GivenSpecies;
             }
+
             return _givenSprite;
         }
     }
@@ -137,6 +147,7 @@ public partial class TradeEntryViewModel : ObservableObject
                 _requestedSprite = Imaging.ToBitmap(Owner.Sprites.GetFront(Data.RequestedSpecies));
                 _requestedSpriteSpecies = Data.RequestedSpecies;
             }
+
             return _requestedSprite;
         }
     }
@@ -147,7 +158,10 @@ public partial class TradeEntryViewModel : ObservableObject
         set
         {
             if (value <= 0 || value >= Owner.PokemonNames.Count || value == Data.GivenSpecies)
+            {
                 return;
+            }
+
             Data.GivenSpecies = value;
             Changed(nameof(GivenSpecies), nameof(GivenSprite));
         }
@@ -159,7 +173,10 @@ public partial class TradeEntryViewModel : ObservableObject
         set
         {
             if (value <= 0 || value >= Owner.PokemonNames.Count || value == Data.RequestedSpecies)
+            {
                 return;
+            }
+
             Data.RequestedSpecies = value;
             Changed(nameof(RequestedSpecies), nameof(RequestedSprite));
         }
@@ -171,7 +188,10 @@ public partial class TradeEntryViewModel : ObservableObject
         set
         {
             if (Data.Nickname is null || value == Data.Nickname)
+            {
                 return;
+            }
+
             Data.Nickname = value.Length > TradeData.MaxNicknameLength ? value[..TradeData.MaxNicknameLength] : value;
             Changed(nameof(Nickname));
         }
@@ -183,7 +203,10 @@ public partial class TradeEntryViewModel : ObservableObject
         set
         {
             if (Data.OtName is null || value == Data.OtName)
+            {
                 return;
+            }
+
             Data.OtName = value.Length > TradeData.MaxOtNameLength ? value[..TradeData.MaxOtNameLength] : value;
             Changed(nameof(OtName));
         }
@@ -197,9 +220,12 @@ public partial class TradeEntryViewModel : ObservableObject
         get => Data.OtId;
         set
         {
-            var v = (uint)Math.Clamp(value ?? 0, 0, uint.MaxValue);
+            uint v = (uint)Math.Clamp(value ?? 0, 0, uint.MaxValue);
             if (v == Data.OtId)
+            {
                 return;
+            }
+
             Data.OtId = v;
             Changed(nameof(OtId), nameof(PublicId));
         }
@@ -214,7 +240,10 @@ public partial class TradeEntryViewModel : ObservableObject
         set
         {
             if (value < 0 || value > 1 || value == Data.OtGender)
+            {
                 return;
+            }
+
             Data.OtGender = value;
             Changed(nameof(OtGender));
         }
@@ -226,7 +255,10 @@ public partial class TradeEntryViewModel : ObservableObject
         set
         {
             if (value < 0 || value >= Owner.ItemNames.Count || value == Data.HeldItem)
+            {
                 return;
+            }
+
             Data.HeldItem = value;
             Changed(nameof(HeldItem));
         }
@@ -240,11 +272,19 @@ public partial class TradeEntryViewModel : ObservableObject
         set
         {
             if (value < 0 || value >= Owner.Natures.Count || value == Nature)
+            {
                 return;
+            }
+
             if (Owner.IsGen4)
+            {
                 Data.SetGen4Nature(value);
+            }
             else
+            {
                 Data.Nature = value == 25 ? InGameTrade.Random : value;
+            }
+
             Changed(nameof(Nature), nameof(Pid));
         }
     }
@@ -254,9 +294,12 @@ public partial class TradeEntryViewModel : ObservableObject
         get => Data.Pid;
         set
         {
-            var v = (uint)Math.Clamp(value ?? 0, 0, uint.MaxValue);
+            uint v = (uint)Math.Clamp(value ?? 0, 0, uint.MaxValue);
             if (v == Data.Pid)
+            {
                 return;
+            }
+
             Data.Pid = v;
             Changed(nameof(Pid), nameof(Nature));
         }
@@ -270,7 +313,10 @@ public partial class TradeEntryViewModel : ObservableObject
         {
             int v = (int)Math.Clamp(value ?? 1, 1, 100);
             if (v == Data.Level)
+            {
                 return;
+            }
+
             Data.Level = v;
             Changed(nameof(Level));
         }
@@ -283,7 +329,10 @@ public partial class TradeEntryViewModel : ObservableObject
         {
             int v = (int)Math.Clamp(value ?? 0, 0, 31);
             if (v == Data.Form)
+            {
                 return;
+            }
+
             Data.Form = v;
             Changed(nameof(Form));
         }
@@ -295,7 +344,10 @@ public partial class TradeEntryViewModel : ObservableObject
         set
         {
             if (value < 0 || value > 3 || value == Gender)
+            {
                 return;
+            }
+
             Data.Gender = value == 3 ? InGameTrade.Random : value;
             Changed(nameof(Gender));
         }
@@ -307,7 +359,10 @@ public partial class TradeEntryViewModel : ObservableObject
         set
         {
             if (value < 0 || value > 2 || value == Data.RequestedGender)
+            {
                 return;
+            }
+
             Data.RequestedGender = value;
             Changed(nameof(RequestedGender));
         }
@@ -319,7 +374,10 @@ public partial class TradeEntryViewModel : ObservableObject
         set
         {
             if (value < 0 || value > 2 || value == Data.AbilitySlot)
+            {
                 return;
+            }
+
             Data.AbilitySlot = value;
             Changed(nameof(AbilitySlot));
         }
@@ -333,7 +391,7 @@ public partial class TradeEntryViewModel : ObservableObject
 /// <summary>An IV of a trade (0-31; in Gen 5, "random" is possible).</summary>
 public partial class TradeIvViewModel : ObservableObject
 {
-    private static readonly string[] Labels = ["PV", "Attaque", "Défense", "Vitesse", "Atq. Spé.", "Déf. Spé."];
+    private static readonly string[] s_labels = ["PV", "Attaque", "Défense", "Vitesse", "Atq. Spé.", "Déf. Spé."];
     private readonly TradeEntryViewModel _entry;
     private readonly int _stat;
 
@@ -343,7 +401,7 @@ public partial class TradeIvViewModel : ObservableObject
         _stat = stat;
     }
 
-    public string Label => Labels[_stat];
+    public string Label => s_labels[_stat];
     public bool CanBeRandom => _entry.Owner.IsGen5;
 
     public bool IsRandom
@@ -352,7 +410,10 @@ public partial class TradeIvViewModel : ObservableObject
         set
         {
             if (!CanBeRandom || value == IsRandom)
+            {
                 return;
+            }
+
             _entry.Data.Ivs[_stat] = value ? InGameTrade.Random : 31;
             OnPropertyChanged();
             OnPropertyChanged(nameof(Value));
@@ -366,10 +427,16 @@ public partial class TradeIvViewModel : ObservableObject
         set
         {
             if (value is null || IsRandom)
+            {
                 return;
+            }
+
             int v = (int)Math.Clamp(value.Value, 0, 31);
             if (v == _entry.Data.Ivs[_stat])
+            {
                 return;
+            }
+
             _entry.Data.Ivs[_stat] = v;
             OnPropertyChanged();
             _entry.IvChanged();

@@ -11,6 +11,7 @@ public sealed record CurveRow(string Step, string Count, string Average, string 
 public partial class TrainerEditorViewModel
 {
     private TrainerRoles? _roles;
+
     /// <summary>Levels from before the last adjustment, to undo it.</summary>
     private Dictionary<TrainerPokemon, int>? _levelsBefore;
 
@@ -46,11 +47,14 @@ public partial class TrainerEditorViewModel
     private void RefreshCurve()
     {
         if (!ShowCurve)
+        {
             return;
+        }
+
         _roles ??= TrainerRoles.Analyse(_project);
-        var trainers = AllTrainers;
-        var now = DifficultyCurve.Compute(_project, trainers, roles: _roles);
-        var after = HasAdjustment ? DifficultyCurve.Compute(_project, trainers, CurveStartPercent, CurveEndPercent, _roles) : null;
+        List<Trainer> trainers = AllTrainers;
+        IReadOnlyList<CurveSegment> now = DifficultyCurve.Compute(_project, trainers, roles: _roles);
+        IReadOnlyList<CurveSegment>? after = HasAdjustment ? DifficultyCurve.Compute(_project, trainers, CurveStartPercent, CurveEndPercent, _roles) : null;
         Curve = now;
         CurvePreview = after;
         CurveRows = now.Select((s, i) => new CurveRow(s.Label(now.Count), s.TrainerCount.ToString(),
@@ -66,7 +70,7 @@ public partial class TrainerEditorViewModel
     [RelayCommand(CanExecute = nameof(CanApplyCurve))]
     private void ApplyCurve()
     {
-        var trainers = AllTrainers;
+        List<Trainer> trainers = AllTrainers;
         var before = trainers.SelectMany(t => t.Team).ToDictionary(m => m, m => m.Level);
         int changed = DifficultyCurve.Apply(_project, trainers, CurveStartPercent, CurveEndPercent, _roles);
         _levelsBefore = before;
@@ -82,8 +86,11 @@ public partial class TrainerEditorViewModel
     private void UndoCurve()
     {
         var now = _levelsBefore!.Keys.ToDictionary(m => m, m => m.Level);
-        foreach (var (mon, level) in _levelsBefore)
+        foreach ((TrainerPokemon mon, int level) in _levelsBefore)
+        {
             mon.Level = level;
+        }
+
         _levelsBefore = null;
         NotifyLevels(now);
         CurveMessage = "Ajustement annulé : niveaux précédents rétablis.";
@@ -101,10 +108,13 @@ public partial class TrainerEditorViewModel
     /// <summary>Flags the trainers with a level that differs from <paramref name="previous"/>.</summary>
     private void NotifyLevels(Dictionary<TrainerPokemon, int> previous)
     {
-        _bulk = true;
-        foreach (var e in _all.Where(e => e.Data.Team.Any(m => previous.TryGetValue(m, out int l) && l != m.Level)))
+        _isBulkEditing = true;
+        foreach (TrainerEntryViewModel e in _all.Where(e => e.Data.Team.Any(m => previous.TryGetValue(m, out int l) && l != m.Level)))
+        {
             e.LevelsChanged();
-        _bulk = false;
+        }
+
+        _isBulkEditing = false;
         RefreshAlerts();
     }
 }
@@ -115,8 +125,10 @@ public partial class TrainerEntryViewModel
     internal void LevelsChanged()
     {
         Changed();
-        foreach (var p in _team ?? [])
+        foreach (TrainerPokemonViewModel p in _team ?? [])
+        {
             p.RefreshLevel();
+        }
     }
 }
 

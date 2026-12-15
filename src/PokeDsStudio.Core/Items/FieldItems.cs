@@ -23,6 +23,7 @@ public enum FieldItemStorage
 public sealed class FieldItem
 {
     internal FieldItemStorage Storage { get; init; }
+
     /// <summary>Script file (index in the script archive); -1 for the ARM9 table.</summary>
     internal int File { get; init; }
     internal int ItemOffset { get; init; }
@@ -32,14 +33,26 @@ public sealed class FieldItem
 
     /// <summary>Number in its list (script 7000+n for visible items, 8000+n for hidden ones).</summary>
     public int Index { get; init; }
-    public bool Hidden { get; init; }
+
+    /// <summary>True if the item is a hidden item found with the Itemfinder, false for a visible Poké Ball.</summary>
+    public bool IsHidden { get; init; }
+
+    /// <summary>Item number of the pickable item.</summary>
     public int Item { get; set; }
+
+    /// <summary>Quantity of the item given.</summary>
     public int Quantity { get; set; }
+
     /// <summary>Places where the item is located (deduced from map events; empty if unknown).</summary>
     public List<string> Locations { get; } = [];
 
+    /// <summary>Names of the places where the item is found, or a placeholder text if unknown.</summary>
     public string Location => Locations.Count == 0 ? "Lieu inconnu" : string.Join(", ", Locations);
+
+    /// <summary>True if the item or its quantity differs from the original.</summary>
     public bool IsModified => Item != OriginalItem || Quantity != OriginalQuantity;
+
+    /// <summary>Highest allowed quantity: 99 for the Gen 4 hidden item table, otherwise 999.</summary>
     public int MaxQuantity => Storage == FieldItemStorage.Gen4HiddenTable ? 99 : 999;
 }
 
@@ -64,77 +77,110 @@ public static class FieldItemData
         public int HiddenTableCount;
     }
 
-    private static readonly ConditionalWeakTable<RomProject, Layout> Layouts = new();
+    private static readonly ConditionalWeakTable<RomProject, Layout> s_layouts = new();
 
-    private const ushort Gen4ItemVar = 0x8008, Gen4QuantityVar = 0x8009, Gen4Jump = 0x16;
-    private const ushort Gen5Prefix = 0x2E, Gen5SetVar = 0x28, Gen5HiddenSetVar = 0x2A;
-    private const ushort Gen5ItemVar = 0x800C, Gen5QuantityVar = 0x800D;
-    private const int VisibleScriptBase = 7000, HiddenScriptBase = 8000;
+    private const ushort Gen4ItemVar = 0x8008;
+    private const ushort Gen4QuantityVar = 0x8009;
+    private const ushort Gen4Jump = 0x16;
+    private const ushort Gen5Prefix = 0x2E;
+    private const ushort Gen5SetVar = 0x28;
+    private const ushort Gen5HiddenSetVar = 0x2A;
+    private const ushort Gen5ItemVar = 0x800C;
+    private const ushort Gen5QuantityVar = 0x800D;
+    private const int VisibleScriptBase = 7000;
+    private const int HiddenScriptBase = 8000;
 
+    /// <summary>Returns true if the ROM has scripts and a script file of visible items was identified.</summary>
     public static bool IsSupported(RomProject p) => p.Has(GameFile.Scripts) && GetLayout(p).VisibleFile >= 0;
 
     /// <summary>All found items (visible first, then hidden).</summary>
-    public static List<FieldItem> LoadFieldItems(this RomProject p, bool withLocations = true)
+    public static List<FieldItem> LoadFieldItems(this RomProject p, bool shouldIncludeLocations = true)
     {
         var result = new List<FieldItem>();
         if (!p.Has(GameFile.Scripts))
+        {
             return result;
-        var layout = GetLayout(p);
-        var narc = p.GetNarc(GameFile.Scripts);
-        bool gen4 = p.Game.Generation == 4;
+        }
+
+        Layout layout = GetLayout(p);
+        Narc narc = p.GetNarc(GameFile.Scripts);
+        bool isGen4 = p.Game.Generation == 4;
 
         if (layout.VisibleFile >= 0)
         {
-            var d = narc[layout.VisibleFile];
-            var starts = ScriptStarts(d);
+            byte[] d = narc[layout.VisibleFile];
+            List<int> starts = ScriptStarts(d);
             for (int i = 0; i < starts.Count; i++)
             {
                 int s = starts[i];
-                if (gen4 ? !IsGen4Visible(d, s, SetVarFor(p)) : !IsGen5Visible(d, s))
+                if (isGen4 ? !IsGen4Visible(d, s, SetVarFor(p)) : !IsGen5Visible(d, s))
+                {
                     continue;
-                result.Add(Create(gen4 ? FieldItemStorage.Gen4Script : FieldItemStorage.Gen5Script, layout.VisibleFile, i, false,
-                    gen4 ? s + 4 : s + 6, gen4 ? s + 10 : s + 12, d));
+                }
+
+                result.Add(Create(isGen4 ? FieldItemStorage.Gen4Script : FieldItemStorage.Gen5Script, layout.VisibleFile, i, false,
+                    isGen4 ? s + 4 : s + 6, isGen4 ? s + 10 : s + 12, d));
             }
         }
 
-        if (gen4 && layout.HiddenTableOffset >= 0)
+        if (isGen4 && layout.HiddenTableOffset >= 0)
         {
-            var arm9 = p.GetArm9View();
+            byte[] arm9 = p.GetArm9View();
             for (int i = 0; i < layout.HiddenTableCount; i++)
             {
                 int o = layout.HiddenTableOffset + i * 8;
                 result.Add(new FieldItem
                 {
-                    Storage = FieldItemStorage.Gen4HiddenTable, File = -1, Index = i, Hidden = true,
-                    ItemOffset = o, QuantityOffset = o + 2,
-                    Item = U16(arm9, o), Quantity = arm9[o + 2],
-                    OriginalItem = U16(arm9, o), OriginalQuantity = arm9[o + 2],
+                    Storage = FieldItemStorage.Gen4HiddenTable,
+                    File = -1,
+                    Index = i,
+                    IsHidden = true,
+                    ItemOffset = o,
+                    QuantityOffset = o + 2,
+                    Item = U16(arm9, o),
+                    Quantity = arm9[o + 2],
+                    OriginalItem = U16(arm9, o),
+                    OriginalQuantity = arm9[o + 2],
                 });
             }
         }
-        else if (!gen4 && layout.HiddenFile >= 0)
+        else if (!isGen4 && layout.HiddenFile >= 0)
         {
-            var d = narc[layout.HiddenFile];
-            var starts = ScriptStarts(d);
+            byte[] d = narc[layout.HiddenFile];
+            List<int> starts = ScriptStarts(d);
             for (int i = 0; i < starts.Count; i++)
+            {
                 if (IsGen5Hidden(d, starts[i]))
+                {
                     result.Add(Create(FieldItemStorage.Gen5HiddenScript, layout.HiddenFile, i, true, starts[i] + 6, starts[i] + 12, d));
+                }
+            }
         }
 
-        if (withLocations)
+        if (shouldIncludeLocations)
         {
-            try { ResolveLocations(p, result); }
+            try
+            {
+                ResolveLocations(p, result);
+            }
             catch (Exception) { /* optional locations*/ }
         }
+
         return result;
     }
 
-    private static FieldItem Create(FieldItemStorage storage, int file, int index, bool hidden, int itemOff, int qtyOff, byte[] d) => new()
+    private static FieldItem Create(FieldItemStorage storage, int file, int index, bool isHidden, int itemOff, int qtyOff, byte[] d) => new()
     {
-        Storage = storage, File = file, Index = index, Hidden = hidden,
-        ItemOffset = itemOff, QuantityOffset = qtyOff,
-        Item = U16(d, itemOff), Quantity = U16(d, qtyOff),
-        OriginalItem = U16(d, itemOff), OriginalQuantity = U16(d, qtyOff),
+        Storage = storage,
+        File = file,
+        Index = index,
+        IsHidden = isHidden,
+        ItemOffset = itemOff,
+        QuantityOffset = qtyOff,
+        Item = U16(d, itemOff),
+        Quantity = U16(d, qtyOff),
+        OriginalItem = U16(d, itemOff),
+        OriginalQuantity = U16(d, qtyOff),
     };
 
     /// <summary>Rewrites the modified items; returns their count.</summary>
@@ -142,22 +188,26 @@ public static class FieldItemData
     {
         var modified = items.Where(i => i.IsModified).ToList();
         if (modified.Count == 0)
+        {
             return 0;
+        }
 
         var scripts = modified.Where(i => i.File >= 0).GroupBy(i => i.File).ToList();
         if (scripts.Count > 0)
         {
-            var narc = p.GetNarc(GameFile.Scripts);
-            foreach (var group in scripts)
+            Narc narc = p.GetNarc(GameFile.Scripts);
+            foreach (IGrouping<int, FieldItem> group in scripts)
             {
-                var d = (byte[])narc[group.Key].Clone();
-                foreach (var it in group)
+                byte[] d = (byte[])narc[group.Key].Clone();
+                foreach (FieldItem it in group)
                 {
                     BinaryPrimitives.WriteUInt16LittleEndian(d.AsSpan(it.ItemOffset), (ushort)it.Item);
                     BinaryPrimitives.WriteUInt16LittleEndian(d.AsSpan(it.QuantityOffset), (ushort)Math.Clamp(it.Quantity, 1, it.MaxQuantity));
                 }
+
                 narc[group.Key] = d;
             }
+
             p.MarkDirty(GameFile.Scripts);
         }
 
@@ -166,20 +216,21 @@ public static class FieldItemData
         {
             // Decompresses the ARM9 once and for all (the offsets of the decompressed view remain valid).
             p.Rom.DecompressArm9();
-            var arm9 = p.Rom.Arm9;
-            foreach (var it in table)
+            byte[] arm9 = p.Rom.Arm9;
+            foreach (FieldItem it in table)
             {
                 BinaryPrimitives.WriteUInt16LittleEndian(arm9.AsSpan(it.ItemOffset), (ushort)it.Item);
                 arm9[it.QuantityOffset] = (byte)Math.Clamp(it.Quantity, 1, it.MaxQuantity);
             }
         }
 
-        foreach (var it in modified)
+        foreach (FieldItem it in modified)
         {
             it.Quantity = Math.Clamp(it.Quantity, 1, it.MaxQuantity);
             it.OriginalItem = it.Item;
             it.OriginalQuantity = it.Quantity;
         }
+
         return modified.Count;
     }
 
@@ -189,14 +240,21 @@ public static class FieldItemData
 
     private static Layout GetLayout(RomProject p)
     {
-        lock (Layouts)
+        lock (s_layouts)
         {
-            if (Layouts.TryGetValue(p, out var known))
+            if (s_layouts.TryGetValue(p, out Layout? known))
+            {
                 return known;
+            }
+
             var layout = new Layout();
-            try { Detect(p, layout); }
+            try
+            {
+                Detect(p, layout);
+            }
             catch (Exception) { /* game not recognized: nothing to show*/ }
-            Layouts.Add(p, layout);
+
+            s_layouts.Add(p, layout);
             return layout;
         }
     }
@@ -204,32 +262,43 @@ public static class FieldItemData
     private static void Detect(RomProject p, Layout layout)
     {
         if (!p.Has(GameFile.Scripts))
+        {
             return;
-        var narc = p.GetNarc(GameFile.Scripts);
-        bool gen4 = p.Game.Generation == 4;
+        }
+
+        Narc narc = p.GetNarc(GameFile.Scripts);
+        bool isGen4 = p.Game.Generation == 4;
         ushort setVar = SetVarFor(p);
-        int bestVisible = 0, bestHidden = 0;
+        int bestVisible = 0;
+        int bestHidden = 0;
         for (int f = 0; f < narc.Count; f++)
         {
-            var d = narc[f];
-            var starts = ScriptStarts(d);
+            byte[] d = narc[f];
+            List<int> starts = ScriptStarts(d);
             if (starts.Count < 30)
+            {
                 continue;
-            int visible = starts.Count(s => gen4 ? IsGen4Visible(d, s, setVar) : IsGen5Visible(d, s));
-            int hidden = gen4 ? 0 : starts.Count(s => IsGen5Hidden(d, s));
+            }
+
+            int visible = starts.Count(s => isGen4 ? IsGen4Visible(d, s, setVar) : IsGen5Visible(d, s));
+            int hidden = isGen4 ? 0 : starts.Count(s => IsGen5Hidden(d, s));
             if (visible > bestVisible && visible >= starts.Count / 2)
             {
                 bestVisible = visible;
                 layout.VisibleFile = f;
             }
+
             if (hidden > bestHidden && hidden >= starts.Count / 2)
             {
                 bestHidden = hidden;
                 layout.HiddenFile = f;
             }
         }
-        if (gen4)
+
+        if (isGen4)
+        {
             FindGen4HiddenTable(p.GetArm9View(), p.ItemNames.Count, layout);
+        }
     }
 
     /// <summary>
@@ -242,12 +311,16 @@ public static class FieldItemData
             o + 8 <= a.Length && U16(a, o) is var it && it > 0 && it < itemCount
             && a[o + 2] is >= 1 and <= 99 && U16(a, o + 4) == 0 && U16(a, o + 6) < 2000;
 
-        int best = 0, bestStart = -1;
+        int best = 0;
+        int bestStart = -1;
         for (int s = 0; s + 8 <= a.Length; s += 4)
         {
             int n = 0;
             while (Valid(s + n * 8))
+            {
                 n++;
+            }
+
             if (n >= 100 && n > best)
             {
                 var flags = Enumerable.Range(0, n).Select(i => U16(a, s + i * 8 + 6)).ToHashSet();
@@ -259,6 +332,7 @@ public static class FieldItemData
                 }
             }
         }
+
         layout.HiddenTableOffset = bestStart;
         layout.HiddenTableCount = best;
     }
@@ -270,18 +344,26 @@ public static class FieldItemData
     internal static List<int> ScriptStarts(byte[] d)
     {
         var starts = new List<int>();
-        int o = 0, min = int.MaxValue;
+        int o = 0;
+        int min = int.MaxValue;
         while (o + 4 <= d.Length && o < min && starts.Count < 4000)
         {
             if (U16(d, o) == 0xFD13)
+            {
                 break;
+            }
+
             long abs = o + 4L + BinaryPrimitives.ReadInt32LittleEndian(d.AsSpan(o));
             if (abs < 0 || abs >= d.Length)
+            {
                 return [];
+            }
+
             starts.Add((int)abs);
             min = Math.Min(min, (int)abs);
             o += 4;
         }
+
         return starts;
     }
 
@@ -311,51 +393,84 @@ public static class FieldItemData
 
     private static void ResolveLocations(RomProject p, List<FieldItem> items)
     {
-        var path = EventsPath(p.Game.Family);
+        string? path = EventsPath(p.Game.Family);
         if (path is null || !p.Rom.FileExists(path))
+        {
             return;
-        var names = EncounterLocations.LoadLocationNames(p);
+        }
+
+        IReadOnlyList<string> names = EncounterLocations.LoadLocationNames(p);
         if (names.Count == 0)
+        {
             return;
+        }
+
         var events = Narc.Parse(p.Rom.GetFile(path));
 
         // Event file → names of the places that use it.
         var placeOf = new Dictionary<int, List<string>>();
-        foreach (var (ev, loc) in EventHeaders(p))
+        foreach ((int ev, int loc) in EventHeaders(p))
         {
             if (ev < 0 || ev >= events.Count || loc < 0 || loc >= names.Count)
+            {
                 continue;
-            var name = names[loc].Trim();
+            }
+
+            string name = names[loc].Trim();
             if (name.Length == 0)
+            {
                 continue;
-            if (!placeOf.TryGetValue(ev, out var list))
+            }
+
+            if (!placeOf.TryGetValue(ev, out List<string>? list))
+            {
                 placeOf[ev] = list = [];
+            }
+
             if (!list.Contains(name))
+            {
                 list.Add(name);
+            }
         }
 
-        var visible = items.Where(i => !i.Hidden).ToDictionary(i => i.Index);
-        var hidden = items.Where(i => i.Hidden).ToDictionary(i => i.Index);
-        bool gen5 = p.Game.Generation == 5;
+        var visible = items.Where(i => !i.IsHidden).ToDictionary(i => i.Index);
+        var hidden = items.Where(i => i.IsHidden).ToDictionary(i => i.Index);
+        bool isGen5 = p.Game.Generation == 5;
         for (int f = 0; f < events.Count; f++)
         {
-            if (!placeOf.TryGetValue(f, out var places))
+            if (!placeOf.TryGetValue(f, out List<string>? places))
+            {
                 continue;
-            var (objects, backgrounds) = gen5 ? Gen5EventScripts(events[f]) : Gen4EventScripts(events[f]);
+            }
+
+            (List<int> objects, List<int> backgrounds) = isGen5 ? Gen5EventScripts(events[f]) : Gen4EventScripts(events[f]);
             foreach (int sc in objects)
-                if (visible.TryGetValue(sc - VisibleScriptBase, out var it))
+            {
+                if (visible.TryGetValue(sc - VisibleScriptBase, out FieldItem? it))
+                {
                     AddPlaces(it, places);
+                }
+            }
+
             foreach (int sc in backgrounds)
-                if (hidden.TryGetValue(sc - HiddenScriptBase, out var it))
+            {
+                if (hidden.TryGetValue(sc - HiddenScriptBase, out FieldItem? it))
+                {
                     AddPlaces(it, places);
+                }
+            }
         }
     }
 
     private static void AddPlaces(FieldItem item, List<string> places)
     {
-        foreach (var place in places)
+        foreach (string place in places)
+        {
             if (!item.Locations.Contains(place))
+            {
                 item.Locations.Add(place);
+            }
+        }
     }
 
     /// <summary>(event file index, place name index) for each map header.</summary>
@@ -364,13 +479,16 @@ public static class FieldItemData
         var list = new List<(int, int)>();
         if (p.Game.Generation == 5)
         {
-            var data = Narc.Parse(p.Rom.GetFile("a/0/1/2"))[0];
+            byte[] data = Narc.Parse(p.Rom.GetFile("a/0/1/2"))[0];
             for (int o = 0; o + 48 <= data.Length; o += 48)
+            {
                 list.Add((U16(data, o + 22), data[o + 26]));
+            }
+
             return list;
         }
 
-        var arm9 = EncounterLocations.DecompressedArm9Copy(p.Rom);
+        byte[] arm9 = EncounterLocations.DecompressedArm9Copy(p.Rom);
         int encounters = p.Has(GameFile.WildEncounters) ? p.GetNarc(GameFile.WildEncounters).Count : 0;
         int start = EncounterLocations.FindGen4HeaderTable(arm9, p.Game.Family, encounters, out int count);
         for (int i = 0; i < count; i++)
@@ -379,6 +497,7 @@ public static class FieldItemData
             int loc = p.Game.Family == GameFamily.DiamondPearl ? U16(arm9, o + 18) : arm9[o + 18];
             list.Add((U16(arm9, o + 16), loc));
         }
+
         return list;
     }
 
@@ -388,18 +507,30 @@ public static class FieldItemData
         var objects = new List<int>();
         var bgs = new List<int>();
         if (d.Length < 8)
+        {
             return (objects, bgs);
+        }
+
         int nbg = BinaryPrimitives.ReadInt32LittleEndian(d);
         int o = 4;
         for (int i = 0; i < nbg && o + (i + 1) * 20 <= d.Length; i++)
+        {
             bgs.Add(U16(d, o + i * 20));
+        }
+
         o += Math.Max(0, nbg) * 20;
         if (o + 4 > d.Length)
+        {
             return (objects, bgs);
+        }
+
         int nob = BinaryPrimitives.ReadInt32LittleEndian(d.AsSpan(o));
         o += 4;
         for (int i = 0; i < nob && o + (i + 1) * 32 <= d.Length; i++)
+        {
             objects.Add(U16(d, o + i * 32 + 10));
+        }
+
         return (objects, bgs);
     }
 
@@ -410,14 +541,24 @@ public static class FieldItemData
         var objects = new List<int>();
         var bgs = new List<int>();
         if (d.Length < 8)
+        {
             return (objects, bgs);
-        int nf = d[4], nn = d[5];
+        }
+
+        int nf = d[4];
+        int nn = d[5];
         int o = 8;
         for (int i = 0; i < nf && o + (i + 1) * 20 <= d.Length; i++)
+        {
             bgs.Add(U16(d, o + i * 20));
+        }
+
         o += nf * 20;
         for (int i = 0; i < nn && o + (i + 1) * 36 <= d.Length; i++)
+        {
             objects.Add(U16(d, o + i * 36 + 10));
+        }
+
         return (objects, bgs);
     }
 

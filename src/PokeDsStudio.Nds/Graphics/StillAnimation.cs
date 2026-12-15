@@ -20,28 +20,42 @@ public static class StillAnimation
     {
         var sheet = Ncgr.Parse(current.Sheet);
         if (sheet.Width < width || sheet.Height < height || width != height || width is not (64 or 80 or 96))
+        {
             throw new InvalidDataException("La planche de ce sprite animé ne peut pas recevoir l'image.");
+        }
 
         // Sheet: the image at the top left.
-        var plane = new byte[sheet.Width * sheet.Height];
-        int left = width, right = -1, bottom = -1, top = height;
+        byte[] plane = new byte[sheet.Width * sheet.Height];
+        int left = width;
+        int right = -1;
+        int bottom = -1;
+        int top = height;
         for (int y = 0; y < height; y++)
+        {
             for (int x = 0; x < width; x++)
             {
                 byte c = indices[y * width + x];
                 if (c == 0)
+                {
                     continue;
+                }
+
                 plane[y * sheet.Width + x] = c;
                 (left, right) = (Math.Min(left, x), Math.Max(right, x));
                 (top, bottom) = (Math.Min(top, y), Math.Max(bottom, y));
             }
+        }
+
         if (right < 0)
+        {
             (left, right, top, bottom) = (0, width - 1, 0, height - 1);
-        var newSheet = (byte[])current.Sheet.Clone();
+        }
+
+        byte[] newSheet = (byte[])current.Sheet.Clone();
         NcgrEncoding.PackIndices(sheet, plane).CopyTo(newSheet, sheet.DataOffset);
 
         // Position of the current sprite, at rest.
-        var (oldLeft, oldRight, oldBottom) = Place(current, nmar);
+        (int oldLeft, int oldRight, int oldBottom) = Place(current, nmar);
         int x0 = (int)Math.Round((oldLeft + oldRight - left - right) / 2.0);
         int y0 = oldBottom - bottom;
 
@@ -51,11 +65,17 @@ public static class StillAnimation
         var pieces = new List<(int X, int Y, int W, int H)>();
         int rest = width - 64;
         if (rest == 16)
+        {
             pieces.AddRange([(0, 0, 64, 64), (64, 0, 16, 32), (64, 32, 16, 32), (0, 64, 32, 16), (32, 64, 32, 16), (64, 64, 16, 16)]);
+        }
         else if (rest == 32)
+        {
             pieces.AddRange([(0, 0, 64, 64), (64, 0, 32, 64), (0, 64, 64, 32), (64, 64, 32, 32)]);
+        }
         else
+        {
             pieces.Add((0, 0, 64, 64));
+        }
 
         int count = BinaryPrimitives.ReadUInt16LittleEndian(current.MultiCells.AsSpan(0x18));
         return new AnimatedSpriteFiles(newSheet,
@@ -72,47 +92,66 @@ public static class StillAnimation
     private static (int X, int Y)[] Offsets(int count, byte[] nmar)
     {
         var result = new (int X, int Y)[count];
-        var known = new bool[count];
-        var sequences = Nanr.Parse(nmar).Sequences;
+        bool[] known = new bool[count];
+        List<AnimationSequence> sequences = Nanr.Parse(nmar).Sequences;
         for (int s = 0; s < sequences.Count; s++)
         {
-            var frames = sequences[s].Frames;
+            AnimationFrame[] frames = sequences[s].Frames;
             if (frames.Length == 0)
+            {
                 continue;
-            var rest = s == 0 && sequences[s].PlayMode == 1 ? frames[^1] : frames[0];
+            }
+
+            AnimationFrame rest = s == 0 && sequences[s].PlayMode == 1 ? frames[^1] : frames[0];
             if (rest.Index >= count || known[rest.Index])
+            {
                 continue;
+            }
+
             known[rest.Index] = true;
             result[rest.Index] = (rest.X, rest.Y);
         }
+
         return result;
     }
 
     /// <summary>Bounds (left, right, bottom) of the sprite at rest, relative to its origin.</summary>
     private static (int Left, int Right, int Bottom) Place(AnimatedSpriteFiles files, byte[] nmar)
     {
-        const int size = 384, ox = 192, oy = 256;
-        var opaque = new uint[16];
+        const int Size = 384;
+        const int Ox = 192;
+        const int Oy = 256;
+        uint[] opaque = new uint[16];
         Array.Fill(opaque, 0xFFFFFFFF);
         var sprite = new AnimatedSprite(files.Sheet, files.Cells, files.CellAnimations, files.MultiCells, nmar, opaque);
-        var image = sprite.RenderAtRest(size, size, ox, oy);
-        int left = size, right = -1, bottom = -1;
-        for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-                if (image.Pixels[(y * size + x) * 4 + 3] != 0)
+        RgbaImage image = sprite.RenderAtRest(Size, Size, Ox, Oy);
+        int left = Size;
+        int right = -1;
+        int bottom = -1;
+        for (int y = 0; y < Size; y++)
+        {
+            for (int x = 0; x < Size; x++)
+            {
+                if (image.Pixels[(y * Size + x) * 4 + 3] != 0)
+                {
                     (left, right, bottom) = (Math.Min(left, x), Math.Max(right, x), y);
-        return right < 0 ? (-40, 39, -1) : (left - ox, right - ox, bottom - oy);
+                }
+            }
+        }
+
+        return right < 0 ? (-40, 39, -1) : (left - Ox, right - Ox, bottom - Oy);
     }
 
     /// <summary>Common header: signature, size, a single block.</summary>
     private static byte[] File(string magic, string block, int bodySize)
     {
-        var d = new byte[0x18 + bodySize];
+        byte[] d = new byte[0x18 + bodySize];
         for (int i = 0; i < 4; i++)
         {
             d[i] = (byte)magic[i];
             d[0x10 + i] = (byte)block[i];
         }
+
         BinaryPrimitives.WriteUInt32LittleEndian(d.AsSpan(4), 0x0100FEFF);
         BinaryPrimitives.WriteInt32LittleEndian(d.AsSpan(8), d.Length);
         BinaryPrimitives.WriteUInt16LittleEndian(d.AsSpan(12), 0x10);
@@ -126,7 +165,7 @@ public static class StillAnimation
 
     private static byte[] Cells(List<(int X, int Y, int W, int H)> pieces, int x0, int y0, int tilesWide, int width)
     {
-        var d = File("RECN", "KBEC", (0x18 + 8 + pieces.Count * 6 + 3) & ~3);
+        byte[] d = File("RECN", "KBEC", (0x18 + 8 + pieces.Count * 6 + 3) & ~3);
         U16(d, 0, 1);
         U32(d, 4, 0x18);
         U32(d, 8, 4);
@@ -134,28 +173,36 @@ public static class StillAnimation
         U16(d, 0x1A, width / 6); // cell radius, in quarter pixels
         for (int i = 0; i < pieces.Count; i++)
         {
-            var (x, y, w, h) = pieces[i];
-            var (shape, size) = ShapeOf(w, h);
+            (int x, int y, int w, int h) = pieces[i];
+            (int shape, int size) = ShapeOf(w, h);
             U16(d, 0x20 + i * 6, shape << 14 | ((y0 + y) & 0xFF));
             U16(d, 0x22 + i * 6, size << 14 | ((x0 + x) & 0x1FF));
             U16(d, 0x24 + i * 6, y / 8 * tilesWide + x / 8);
         }
+
         return d;
     }
 
     private static (int Shape, int Size) ShapeOf(int w, int h)
     {
         for (int shape = 0; shape < 3; shape++)
+        {
             for (int size = 0; size < 4; size++)
-                if (Ncer.Sizes[shape, size] == (w, h))
+            {
+                if (Ncer.s_sizes[shape, size] == (w, h))
+                {
                     return (shape, size);
+                }
+            }
+        }
+
         throw new InvalidOperationException("Taille de morceau inconnue.");
     }
 
     /// <summary>A single-frame animation: cell 0, with no transform.</summary>
     private static byte[] OneFrame()
     {
-        var d = File("RNAN", "KNBA", 0x34);
+        byte[] d = File("RNAN", "KNBA", 0x34);
         U16(d, 0, 1);
         U16(d, 2, 1);
         U32(d, 4, 0x18);
@@ -174,7 +221,7 @@ public static class StillAnimation
     {
         int count = places.Length;
         int nodes = 0x14 + count * 8;
-        var d = File("RCMN", "KBCM", nodes + count * 8);
+        byte[] d = File("RCMN", "KBCM", nodes + count * 8);
         U16(d, 0, count);
         U16(d, 2, 0xBEEF);
         U32(d, 4, 0x14);
@@ -188,6 +235,7 @@ public static class StillAnimation
             U16(d, nodes + i * 8 + 4, places[i].Y);
             U16(d, nodes + i * 8 + 6, 0x21);
         }
+
         return d;
     }
 
@@ -198,7 +246,7 @@ public static class StillAnimation
     private static byte[] Quads(byte[] current, int x0, int topUp, int width, int height,
         int left, int right, int bottom, int opaqueWidth, int opaqueHeight)
     {
-        var d = new byte[12 + 48 + 4];
+        byte[] d = new byte[12 + 48 + 4];
         BinaryPrimitives.WriteInt32LittleEndian(d, 1);
         if (current.Length >= 12 && current.AsSpan(4, 4).IndexOfAnyExcept((byte)0) >= 0)
         {
@@ -207,6 +255,7 @@ public static class StillAnimation
             BinaryPrimitives.WriteInt16LittleEndian(d.AsSpan(8), (short)(x0 + (left + right + 1) / 2));
             BinaryPrimitives.WriteInt16LittleEndian(d.AsSpan(10), (short)(bottom + 1));
         }
+
         BinaryPrimitives.WriteInt32LittleEndian(d.AsSpan(12), x0 << 8);
         BinaryPrimitives.WriteInt32LittleEndian(d.AsSpan(16), topUp << 8);
         BinaryPrimitives.WriteInt32LittleEndian(d.AsSpan(20), width << 12);

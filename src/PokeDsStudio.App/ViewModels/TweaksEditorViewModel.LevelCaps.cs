@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using PokeDsStudio.Core.Tweaks;
 
 namespace PokeDsStudio.App.ViewModels;
 
@@ -29,14 +28,14 @@ public partial class LevelCapEntry : ObservableObject
 /// <summary>"Plafonds de niveau" card of the Tweaks tab.</summary>
 public partial class TweaksEditorViewModel
 {
-    public bool LevelCapsSupported { get; private set; }
+    public bool AreLevelCapsSupported { get; private set; }
 
-    [ObservableProperty] private bool _levelCapsEnabled;
+    [ObservableProperty] private bool _areLevelCapsEnabled;
 
     /// <summary>One cap per number of badges (0 to 8, or 0 to 16 for HGSS).</summary>
     public ObservableCollection<LevelCapEntry> LevelCaps { get; } = [];
 
-    public string LevelCapsStatus => !LevelCapsSupported
+    public string LevelCapsStatus => !AreLevelCapsSupported
         ? "Plafonds de niveau non disponibles pour ce jeu (code d'expérience non reconnu). Pris en charge : Diamant, Perle, HeartGold, SoulSilver, Noir, Blanc, Noir 2, Blanc 2 (Platine si le code est reconnu)."
         : LevelCaps.Count > 9
             ? "HeartGold / SoulSilver : le plafond suit le nombre TOTAL de badges (8 de Johto, puis ceux de Kanto)."
@@ -50,14 +49,19 @@ public partial class TweaksEditorViewModel
 
     private void InitLevelCaps()
     {
-        LevelCapsSupported = Safe(() => Core.Tweaks.LevelCaps.IsSupported(_project));
-        if (!LevelCapsSupported)
+        AreLevelCapsSupported = Safe(() => Core.Tweaks.LevelCaps.IsSupported(_project));
+        if (!AreLevelCapsSupported)
+        {
             return;
-        var current = Core.Tweaks.LevelCaps.GetCaps(_project);
-        _levelCapsEnabled = current is not null;
-        var caps = current ?? Core.Tweaks.LevelCaps.DefaultCaps(_project);
+        }
+
+        int[]? current = Core.Tweaks.LevelCaps.GetCaps(_project);
+        AreLevelCapsEnabled = current is not null;
+        int[] caps = current ?? Core.Tweaks.LevelCaps.DefaultCaps(_project);
         for (int i = 0; i < caps.Length; i++)
+        {
             LevelCaps.Add(new LevelCapEntry(i, caps[i]));
+        }
     }
 
     /// <summary>Resets the levels to the suggested defaults (level of the strongest Pokémon of the next Gym
@@ -65,23 +69,34 @@ public partial class TweaksEditorViewModel
     [RelayCommand]
     private void ResetLevelCaps()
     {
-        if (!LevelCapsSupported)
+        if (!AreLevelCapsSupported)
+        {
             return;
-        var caps = Core.Tweaks.LevelCaps.DefaultCaps(_project);
+        }
+
+        int[] caps = Core.Tweaks.LevelCaps.DefaultCaps(_project);
         for (int i = 0; i < caps.Length && i < LevelCaps.Count; i++)
+        {
             LevelCaps[i].Level = caps[i];
+        }
     }
 
     private void ApplyLevelCaps()
     {
-        if (!LevelCapsSupported)
+        if (!AreLevelCapsSupported)
+        {
             return;
-        int[]? wanted = LevelCapsEnabled
+        }
+
+        int[]? wanted = AreLevelCapsEnabled
             ? [.. LevelCaps.Select(c => Math.Clamp(c.Level, 1, Core.Tweaks.LevelCaps.MaxLevel))]
             : null;
-        var current = Core.Tweaks.LevelCaps.GetCaps(_project);
+        int[]? current = Core.Tweaks.LevelCaps.GetCaps(_project);
         if (wanted is null ? current is null : current is not null && current.SequenceEqual(wanted))
+        {
             return;
+        }
+
         Core.Tweaks.LevelCaps.SetCaps(_project, wanted);
     }
 }

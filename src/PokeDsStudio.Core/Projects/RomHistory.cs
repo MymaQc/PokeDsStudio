@@ -19,6 +19,7 @@ public sealed class RomHistory
     private readonly string _sourcePath;
 
     /// <param name="project">Project in its initial state (source ROM, or a project file that was just opened).</param>
+    /// <param name="label">Label of the first point.</param>
     public RomHistory(RomProject project, string label = "Ouverture")
     {
         _sourcePath = project.SourcePath;
@@ -26,15 +27,27 @@ public sealed class RomHistory
         _points.Add((label, Capture(project, null)));
     }
 
+    /// <summary>Position of the current restore point, starting at 0.</summary>
     public int Index { get; private set; }
+
+    /// <summary>Number of restore points.</summary>
     public int Count => _points.Count;
+
+    /// <summary>Labels of all restore points, in order.</summary>
     public IReadOnlyList<string> Labels => _points.Select(p => p.Label).ToList();
+
+    /// <summary>ROM state of the current restore point.</summary>
     public RomState Current => _points[Index].State;
 
+    /// <summary>True if there is an earlier restore point to go back to.</summary>
     public bool CanUndo => Index > 0;
+
+    /// <summary>True if there is a later restore point to go forward to.</summary>
     public bool CanRedo => Index < _points.Count - 1;
+
     /// <summary>What <see cref="Undo"/> would undo (label of the current point).</summary>
     public string? UndoLabel => CanUndo ? _points[Index].Label : null;
+
     /// <summary>What <see cref="Redo"/> would redo.</summary>
     public string? RedoLabel => CanRedo ? _points[Index + 1].Label : null;
 
@@ -48,19 +61,28 @@ public sealed class RomHistory
     public bool Commit(RomProject project, string label)
     {
         project.Flush();
-        var state = Capture(project, Current);
+        RomState state = Capture(project, Current);
         if (state.ContentEquals(Current))
+        {
             return false;
+        }
+
         _points.RemoveRange(Index + 1, _points.Count - Index - 1);
         _points.Add((label, state));
         while (_points.Count > MaxPoints)
+        {
             _points.RemoveAt(0);
+        }
+
         Index = _points.Count - 1;
         Version++;
         return true;
     }
 
+    /// <summary>Goes back one restore point and returns the reloaded project; throws if there is none.</summary>
     public RomProject Undo() => CanUndo ? GoTo(Index - 1) : throw new InvalidOperationException("Rien à annuler.");
+
+    /// <summary>Goes forward one restore point and returns the reloaded project; throws if there is none.</summary>
     public RomProject Redo() => CanRedo ? GoTo(Index + 1) : throw new InvalidOperationException("Rien à rétablir.");
 
     /// <summary>Goes back to point <paramref name="index"/> and returns the matching project.</summary>
@@ -78,7 +100,7 @@ public sealed class RomHistory
     private RomState Capture(RomProject project, RomState? previous)
     {
         // A file that was rewritten but is identical to the source is not a change (compared on disk, on demand).
-        using var source = File.Exists(_sourcePath) ? new SourceRomReader(_sourcePath) : null;
+        using SourceRomReader? source = File.Exists(_sourcePath) ? new SourceRomReader(_sourcePath) : null;
         return RomState.Capture(project.Rom, previous, source is null ? null : source.Read);
     }
 }

@@ -12,7 +12,7 @@
         <TextBlock Classes="muted" Text="{Binding ModifiedCount, StringFormat='{}{0} modifié(s)'}" />
         <ToggleButton Content="Courbe de difficulté" IsChecked="{Binding ShowCurve}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                       ToolTip.Tip="Graphique des niveaux des dresseurs au fil de l'aventure, avec ajustement progressif." />
-        <CheckBox Content="{Binding AlertLabel}" IsChecked="{Binding OnlyAlerts}" IsVisible="{Binding HasAlerts}"
+        <CheckBox Content="{Binding AlertLabel}" IsChecked="{Binding IsAlertFilterOn}" IsVisible="{Binding HasAlerts}"
                   ToolTip.Tip="N'affiche que les dresseurs trop forts ou trop faibles pour leur moment de l'aventure." />
       </StackPanel>
       <ListBox ItemsSource="{Binding Entries}" SelectedItem="{Binding Selected}">
@@ -125,26 +125,26 @@
               <Border Classes="card" DataContext="{Binding Owner}" IsVisible="{Binding CanEditSprites}">
                 <Expander Header="{Binding SpriteTitle}" HorizontalAlignment="Stretch">
                   <Grid ColumnDefinitions="Auto,*">
-                    <Border Width="168" Height="168" CornerRadius="8" Background="#14808080" Margin="0,0,20,0" VerticalAlignment="Top" IsVisible="{Binding !ShowsAnimation}">
+                    <Border Width="168" Height="168" CornerRadius="8" Background="#14808080" Margin="0,0,20,0" VerticalAlignment="Top" IsVisible="{Binding !IsAnimationVisible}">
                       <Image RenderOptions.BitmapInterpolationMode="None" Width="160" Height="160" Source="{Binding EditedSprite}" />
                     </Border>
-                    <Border Width="224" Height="224" CornerRadius="8" Background="#14808080" Margin="0,0,20,0" VerticalAlignment="Top" ClipToBounds="True" IsVisible="{Binding ShowsAnimation}">
+                    <Border Width="224" Height="224" CornerRadius="8" Background="#14808080" Margin="0,0,20,0" VerticalAlignment="Top" ClipToBounds="True" IsVisible="{Binding IsAnimationVisible}">
                       <v:SpriteAnimationView Sprite="{Binding EditedAnimation}" Sequence="{Binding EditedSequence}" />
                     </Border>
                     <StackPanel Grid.Column="1" Spacing="8">
                       <WrapPanel>
-                        <ToggleSwitch OnContent="Dos (héros, partenaires)" OffContent="Face (classe)" IsChecked="{Binding SpriteBack}" Margin="0,0,12,0" />
-                        <ComboBox MinWidth="170" VerticalAlignment="Center" ItemsSource="{Binding BackNames}" SelectedIndex="{Binding BackIndex}" IsVisible="{Binding SpriteBack}" />
+                        <ToggleSwitch OnContent="Dos (héros, partenaires)" OffContent="Face (classe)" IsChecked="{Binding IsSpriteBack}" Margin="0,0,12,0" />
+                        <ComboBox MinWidth="170" VerticalAlignment="Center" ItemsSource="{Binding BackNames}" SelectedIndex="{Binding BackIndex}" IsVisible="{Binding IsSpriteBack}" />
                       </WrapPanel>
                       <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding SpriteUsers}" />
                       <WrapPanel>
                         <Button Content="Exporter PNG…" Click="OnExportSprite" Margin="0,0,8,8" />
-                        <Button Content="Importer PNG…" Click="OnImportSprite" Margin="0,0,8,8" />
+                        <Button Content="Importer PNG…" Click="OnImportSpriteAsync" Margin="0,0,8,8" />
                         <Button Content="Exporter la planche animée…" Click="OnExportSheet" Margin="0,0,0,8" IsVisible="{Binding HasAnimations}"
                                 ToolTip.Tip="Morceaux du sprite (256x128 pixels). Réimportée avec « Importer PNG », elle garde les mouvements d'origine." />
                       </WrapPanel>
                       <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding HasAnimations}">
-                        <CheckBox Content="Aperçu animé" IsChecked="{Binding AnimateSprite}" />
+                        <CheckBox Content="Aperçu animé" IsChecked="{Binding IsSpriteAnimated}" />
                         <CheckBox Content="Garder l'animation d'origine à l'import" IsChecked="{Binding KeepAnimation}"
                                   ToolTip.Tip="Les combats affichent des morceaux animés, pas l'image fixe. Sans cette case, l'image importée remplace l'animation." />
                       </StackPanel>
@@ -178,7 +178,7 @@
                                    Value="{Binding AiFlags}" />
                   </Grid>
                   <StackPanel Orientation="Horizontal" Spacing="16" IsVisible="{Binding Owner.IsGen5}">
-                    <CheckBox Content="Soigne après le combat" IsChecked="{Binding Healer}" />
+                    <CheckBox Content="Soigne après le combat" IsChecked="{Binding IsHealer}" />
                     <TextBlock VerticalAlignment="Center" Text="Argent (×)" />
                     <NumericUpDown Minimum="0" Maximum="255" FormatString="0" Width="120" Value="{Binding Money}" />
                     <TextBlock VerticalAlignment="Center" Text="Objet offert" />

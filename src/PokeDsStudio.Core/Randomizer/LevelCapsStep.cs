@@ -6,28 +6,39 @@ namespace PokeDsStudio.Core.Randomizer;
 /// </summary>
 public sealed class LevelCapsStep : IRandomizerStep
 {
+    /// <inheritdoc />
     public string Name => "Plafonds de niveau";
-    public bool IsEnabled(RandomizerSettings s) => s.LevelCaps;
 
+    /// <inheritdoc />
+    public bool IsEnabled(RandomizerSettings s) => s.HasLevelCaps;
+
+    /// <inheritdoc />
     public void Apply(RandomizerContext ctx)
     {
-        var p = ctx.Project;
+        RomProject p = ctx.Project;
         if (!Tweaks.LevelCaps.IsSupported(p))
         {
             ctx.Log.Warn("Plafonds de niveau : non disponibles pour ce jeu.");
             return;
         }
+
         int count = Tweaks.LevelCaps.CapCount(p);
-        var custom = ctx.Settings.LevelCapsCustom;
+        int[] custom = ctx.Settings.LevelCapsCustom;
         int[] caps;
         if (custom.Length == count && custom.All(c => c is >= 1 and <= Tweaks.LevelCaps.MaxLevel))
+        {
             caps = custom;
+        }
         else
         {
             if (custom.Length > 0)
+            {
                 ctx.Log.Warn($"Plafonds personnalisés ignorés ({custom.Length} valeurs, {count} attendues) : plafonds par défaut.");
+            }
+
             caps = Tweaks.LevelCaps.DefaultCaps(p);
         }
+
         Tweaks.LevelCaps.SetCaps(p, caps);
         ctx.Log.Line("Plafonds de niveau (0 badge → tous) : " + string.Join(", ", caps.Select((c, i) => $"{i}:{c}")) + ".");
     }

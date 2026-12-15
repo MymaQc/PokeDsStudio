@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using PokeDsStudio.Core.Games;
 using PokeDsStudio.Core.Items;
 using PokeDsStudio.Core.Trainers;
+using PokeDsStudio.Nds.Rom;
 
 namespace PokeDsStudio.Core.Tweaks;
 
@@ -38,9 +39,13 @@ public static partial class LevelCaps
 
     private const uint Magic = 0x5041434C; // "LCAP"
     private const byte Version = 1;
-    private const int TableOffset = 8, TableCapacity = 20, OriginalsOffset = 0x1C, CodeOffset = 0x28;
+    private const int TableOffset = 8;
+    private const int TableCapacity = 20;
+    private const int OriginalsOffset = 0x1C;
+    private const int CodeOffset = 0x28;
 
-    private const uint ItcmStart = 0x01FF8000, ItcmEnd = 0x02000000;
+    private const uint ItcmStart = 0x01FF8000;
+    private const uint ItcmEnd = 0x02000000;
 
     // ------------------------------------------------------------------ Patterns
 
@@ -91,6 +96,7 @@ public static partial class LevelCaps
         uint GetMonData, uint ExpAt, uint GetSave, uint GetProfile, uint CountBadges, Installed? Block)
         : Sites(Count, ModuleParams, ArenaLiteral, ItcmLo, Block);
 
+    /// <summary>True if the level cap code was recognized in this ROM.</summary>
     public static bool IsSupported(RomProject p) => Find(p) is not null;
 
     /// <summary>Number of caps (0 badges … all badges): 9, or 17 for HGSS.</summary>
@@ -103,33 +109,56 @@ public static partial class LevelCaps
     /// <summary>Applies (or updates) the caps; null removes the tweak and restores the original bytes.</summary>
     public static void SetCaps(RomProject p, int[]? caps)
     {
-        var s = Find(p) ?? throw new NotSupportedException("Plafonds de niveau non pris en charge pour cette ROM (code d'expérience introuvable).");
+        Sites s = Find(p) ?? throw new NotSupportedException("Plafonds de niveau non pris en charge pour cette ROM (code d'expérience introuvable).");
         if (caps is not null)
         {
             if (caps.Length != s.Count)
+            {
                 throw new ArgumentException($"{s.Count} plafonds attendus (0 à {s.Count - 1} badges).", nameof(caps));
+            }
+
             if (caps.Any(c => c is < 1 or > MaxLevel))
+            {
                 throw new ArgumentOutOfRangeException(nameof(caps), "Chaque plafond doit être compris entre 1 et 100.");
+            }
         }
+
         if (s.Block is { } b && caps is not null)
         {
             if (b.Caps.SequenceEqual(caps))
+            {
                 return;
+            }
             // Table update only.
             p.Rom.DecompressArm9();
             for (int i = 0; i < s.Count; i++)
+            {
                 p.Rom.Arm9[b.DataOffset + TableOffset + i] = (byte)caps[i];
+            }
+
             return;
         }
+
         if (s.Block is null && caps is null)
+        {
             return;
+        }
+
         p.Rom.DecompressArm9();
         switch (s)
         {
-            case Gen4Sites g4 when caps is not null: Install(p, g4, caps); break;
-            case Gen4Sites g4: Uninstall(p, g4, g4.Block!); break;
-            case Gen5Sites g5 when caps is not null: Install(p, g5, caps); break;
-            case Gen5Sites g5: Uninstall(p, g5, g5.Block!); break;
+            case Gen4Sites g4 when caps is not null:
+                Install(p, g4, caps);
+                break;
+            case Gen4Sites g4:
+                Uninstall(p, g4, g4.Block!);
+                break;
+            case Gen5Sites g5 when caps is not null:
+                Install(p, g5, caps);
+                break;
+            case Gen5Sites g5:
+                Uninstall(p, g5, g5.Block!);
+                break;
         }
     }
 
@@ -142,13 +171,16 @@ public static partial class LevelCaps
     public static int[] DefaultCaps(RomProject p)
     {
         int count = CapCount(p);
-        var (groups, fallback) = DefaultsOf(p.Game.Family, count);
+        (int[][] groups, int[] fallback) = DefaultsOf(p.Game.Family, count);
         int[] caps;
         try
         {
-            var trainers = p.LoadTrainers();
+            List<Trainer> trainers = p.LoadTrainers();
             if (groups.Length != count)
+            {
                 throw new InvalidOperationException();
+            }
+
             caps = groups.Select((g, i) =>
             {
                 int best = g.Where(t => t < trainers.Count).SelectMany(t => trainers[t].Team).Select(m => m.Level).DefaultIfEmpty(0).Max();
@@ -159,8 +191,12 @@ public static partial class LevelCaps
         {
             caps = (int[])fallback.Clone();
         }
+
         for (int i = 0; i < caps.Length; i++)
+        {
             caps[i] = Math.Clamp(i > 0 ? Math.Max(caps[i], caps[i - 1]) : caps[i], 1, MaxLevel);
+        }
+
         return caps;
     }
 
@@ -224,35 +260,52 @@ public static partial class LevelCaps
 
     private static Gen4Sites? FindGen4(RomProject p)
     {
-        var arm9 = p.GetArm9View();
+        byte[] arm9 = p.GetArm9View();
         uint ram = p.Rom.Header.Arm9RamAddress;
         int mp = p.Rom.FindModuleParamsOffset();
         if (mp < 0)
+        {
             return null;
+        }
 
         if (Autoload(arm9, ram, mp) is not { } al)
+        {
             return null;
+        }
 
         // Start of the ITCM arena in OS_GetInitArenaLo: literals (main, extended, 0x023E0000, ITCM, DTCM, shared,
         // WRAM).
         var pools = new List<int>();
         for (int o = 0; o + 28 <= arm9.Length; o += 4)
+        {
             if (U32(arm9, o + 20) == 0x027FF000 && U32(arm9, o + 24) == 0x037F8000 && U32(arm9, o + 8) == 0x023E0000
                 && U32(arm9, o + 12) is >= ItcmStart and < ItcmEnd && U32(arm9, o + 16) is >= 0x027E0000 and < 0x02800000)
+            {
                 pools.Add(o + 12);
+            }
+        }
+
         if (pools.Count != 1)
+        {
             return null;
+        }
+
         int arena = pools[0];
         uint itcmLo = U32(arm9, arena);
 
-        if (!TryReadBlock(arm9, al, itcmLo, out var block))
+        if (!TryReadBlock(arm9, al, itcmLo, out Installed? block))
+        {
             return null;
+        }
 
         // ARM9 functions.
-        var count8 = Thumb.FindAll(arm9, CountBadges8Pattern, 4);
-        var count16 = Thumb.FindAll(arm9, CountBadges16Pattern, 4);
+        List<int> count8 = Thumb.FindAll(arm9, CountBadges8Pattern, 4);
+        List<int> count16 = Thumb.FindAll(arm9, CountBadges16Pattern, 4);
         if (count8.Count + count16.Count != 1)
+        {
             return null;
+        }
+
         int capCount = count16.Count == 1 ? 17 : 9;
         uint countBadges = ram + (uint)(count16.Count == 1 ? count16[0] : count8[0]);
 
@@ -260,20 +313,35 @@ public static partial class LevelCaps
         foreach (int o in Thumb.FindAll(arm9, GetProfilePattern, 4))
         {
             if (Thumb.BlTarget(arm9, o + 4) is not { } arrayGet || !Thumb.Matches(arm9, arrayGet - 0x18, GetSavePattern))
+            {
                 continue;
+            }
+
             if (profile is not null)
+            {
                 return null;
+            }
+
             profile = (ram + (uint)o, ram + (uint)(arrayGet - 0x18));
         }
-        if (profile is not { } pr)
-            return null;
 
-        var baseExp = Thumb.FindAll(arm9, BaseExpPattern, 4);
-        if (baseExp.Count != 1)
+        if (profile is not { } pr)
+        {
             return null;
+        }
+
+        List<int> baseExp = Thumb.FindAll(arm9, BaseExpPattern, 4);
+        if (baseExp.Count != 1)
+        {
+            return null;
+        }
+
         int be = baseExp[0];
         if (Thumb.BlTarget(arm9, be + 8) is not { } gmd || Thumb.BlTarget(arm9, be + 20) != gmd || Thumb.BlTarget(arm9, be + 28) is not { } expAt)
+        {
             return null;
+        }
+
         int levelId = arm9[be + 16];
         uint getMonData = ram + (uint)gmd;
         uint baseExpAddr = ram + (uint)be;
@@ -288,53 +356,89 @@ public static partial class LevelCaps
             .Where(o => arm9[o + 14] == levelId && CallTarget(arm9, ram, o + 18) is { } t && (t == getMonData || (block is not null && t == stubLevel)))
             .ToList();
         if (candies.Count == 1)
+        {
             rareCandy = candies[0];
+        }
 
         // Battle overlay: experience task (the two sites, in this order, less than 0x200 bytes apart).
         (int Id, uint Base, int Level, int Exp, int Gain)? battle = null;
-        foreach (var entry in p.Rom.Arm9Overlays)
+        foreach (OverlayEntry entry in p.Rom.Arm9Overlays)
         {
             if (entry.RamSize < 0x10000)
+            {
                 continue;
+            }
+
             byte[] ov;
-            try { ov = p.Rom.GetOverlay((int)entry.Id); }
-            catch (Exception) { continue; }
+            try
+            {
+                ov = p.Rom.GetOverlay((int)entry.Id);
+            }
+            catch (Exception)
+            {
+                continue;
+            }
+
             uint ob = entry.RamAddress;
             var exps = Thumb.FindAll(ov, BattleExpPattern)
                 .Where(o => ov[o + 10] == ov[o + 18] && ov[o + 18] == ov[o + 24] && ov[o + 24] == ov[o + 30]
                     && CallTarget(ov, ob, o + 6) == getMonData && CallTarget(ov, ob, o + 14) == baseExpAddr)
                 .ToList();
             if (exps.Count == 0)
+            {
                 continue;
+            }
+
             if (battle is not null || exps.Count != 1)
+            {
                 return null;
+            }
+
             var levels = Thumb.FindAll(ov, BattleLevelPattern)
                 .Where(o => o < exps[0] && exps[0] - o <= 0x200 && ov[o + 2] == levelId
                     && CallTarget(ov, ob, o + 6) is { } t && (t == getMonData || (block is not null && t == stubLevel)))
                 .ToList();
             if (levels.Count != 1)
+            {
                 return null;
+            }
+
             int site = exps[0] + 0x1A;
             int gain;
             if (ov[site + 1] == 0x98 && Thumb.U16(ov, site + 2) == 0x180A)
+            {
                 gain = ov[site] * 4; // original ldr r0,[sp,#gain]
+            }
             else if (block is not null && CallTarget(ov, ob, site) == stubExp)
+            {
                 gain = ReadGainOffset(arm9, block, capCount);
+            }
             else
+            {
                 return null;
+            }
+
             battle = ((int)entry.Id, ob, levels[0], exps[0], gain);
         }
+
         if (battle is not { } bt)
+        {
             return null;
+        }
 
         // Consistent state: everything placed or nothing.
-        bool levelPatched = block is not null && CallTarget(p.Rom.GetOverlay(bt.Id), bt.Base, bt.Level + 6) == stubLevel;
-        bool expPatched = block is not null && CallTarget(p.Rom.GetOverlay(bt.Id), bt.Base, bt.Exp + 0x1A) == stubExp;
-        bool candyPatched = block is not null && rareCandy is { } rc && CallTarget(arm9, ram, rc + 18) == stubLevel;
-        if (block is not null && (!levelPatched || !expPatched || (rareCandy is not null) != candyPatched || block.Caps.Length != capCount))
+        bool isLevelPatched = block is not null && CallTarget(p.Rom.GetOverlay(bt.Id), bt.Base, bt.Level + 6) == stubLevel;
+        bool isExpPatched = block is not null && CallTarget(p.Rom.GetOverlay(bt.Id), bt.Base, bt.Exp + 0x1A) == stubExp;
+        bool isCandyPatched = block is not null && rareCandy is { } rc && CallTarget(arm9, ram, rc + 18) == stubLevel;
+        if (block is not null && (!isLevelPatched || !isExpPatched || (rareCandy is not null) != isCandyPatched || block.Caps.Length != capCount))
+        {
             return null;
-        if (block is null && (levelPatched || expPatched))
+        }
+
+        if (block is null && (isLevelPatched || isExpPatched))
+        {
             return null;
+        }
 
         return new Gen4Sites(capCount, levelId, mp, arena, block?.Address ?? itcmLo,
             bt.Id, bt.Base, bt.Level, bt.Exp, bt.Gain, rareCandy,
@@ -357,26 +461,33 @@ public static partial class LevelCaps
 
     private static void Install(RomProject p, Gen4Sites s, int[] caps)
     {
-        var arm9 = p.Rom.Arm9;
+        byte[] arm9 = p.Rom.Arm9;
         uint ram = p.Rom.Header.Arm9RamAddress;
         uint address = s.ItcmLo;
-        var ovOriginal = p.Rom.GetOverlay(s.Overlay);
-        var originals = new byte[12];
+        byte[] ovOriginal = p.Rom.GetOverlay(s.Overlay);
+        byte[] originals = new byte[12];
         ovOriginal.AsSpan(s.BattleLevel + 6, 4).CopyTo(originals);
         ovOriginal.AsSpan(s.BattleExp + 0x1A, 4).CopyTo(originals.AsSpan(4));
         if (s.RareCandy is { } candy)
+        {
             arm9.AsSpan(candy + 18, 4).CopyTo(originals.AsSpan(8));
-        var block = Emit(s, address, caps, originals);
+        }
 
-        var result = InsertBlock(arm9, ram, s, address, block);
+        byte[] block = Emit(s, address, caps, originals);
+
+        byte[] result = InsertBlock(arm9, ram, s, address, block);
 
         // Hooked calls.
-        uint stubLevel = address + (uint)StubLevelOffset(s.Count), stubExp = address + (uint)StubExpOffset(s.Count);
+        uint stubLevel = address + (uint)StubLevelOffset(s.Count);
+        uint stubExp = address + (uint)StubExpOffset(s.Count);
         if (s.RareCandy is { } rc)
+        {
             WriteBlAbs(result, ram, rc + 18, stubLevel);
+        }
+
         p.Rom.Arm9 = result;
 
-        var ov = (byte[])p.Rom.GetOverlay(s.Overlay).Clone();
+        byte[] ov = (byte[])p.Rom.GetOverlay(s.Overlay).Clone();
         WriteBlAbs(ov, s.OverlayBase, s.BattleLevel + 6, stubLevel);
         WriteBlAbs(ov, s.OverlayBase, s.BattleExp + 0x1A, stubExp);
         p.Rom.SetOverlay(s.Overlay, ov);
@@ -384,19 +495,22 @@ public static partial class LevelCaps
 
     private static void Uninstall(RomProject p, Gen4Sites s, Installed b)
     {
-        var arm9 = p.Rom.Arm9;
+        byte[] arm9 = p.Rom.Arm9;
         uint ram = p.Rom.Header.Arm9RamAddress;
         // Original bytes of the three sites, kept in the block.
-        var originals = arm9.AsSpan(b.DataOffset + OriginalsOffset, 12).ToArray();
+        byte[] originals = arm9.AsSpan(b.DataOffset + OriginalsOffset, 12).ToArray();
 
-        var ov = (byte[])p.Rom.GetOverlay(s.Overlay).Clone();
+        byte[] ov = (byte[])p.Rom.GetOverlay(s.Overlay).Clone();
         originals.AsSpan(0, 4).CopyTo(ov.AsSpan(s.BattleLevel + 6));
         originals.AsSpan(4, 4).CopyTo(ov.AsSpan(s.BattleExp + 0x1A));
         p.Rom.SetOverlay(s.Overlay, ov);
 
-        var result = RemoveBlock(arm9, s, b);
+        byte[] result = RemoveBlock(arm9, s, b);
         if (s.RareCandy is { } rc)
+        {
             originals.AsSpan(8, 4).CopyTo(result.AsSpan(rc + 18));
+        }
+
         p.Rom.Arm9 = result;
     }
 
@@ -406,9 +520,14 @@ public static partial class LevelCaps
 
     private static AutoloadInfo? Autoload(byte[] arm9, uint ram, int mp)
     {
-        int list = (int)(U32(arm9, mp) - ram), listEnd = (int)(U32(arm9, mp + 4) - ram), dataStart = (int)(U32(arm9, mp + 8) - ram);
+        int list = (int)(U32(arm9, mp) - ram);
+        int listEnd = (int)(U32(arm9, mp + 4) - ram);
+        int dataStart = (int)(U32(arm9, mp + 8) - ram);
         if (list < 0 || listEnd != arm9.Length || (listEnd - list) % 12 != 0 || listEnd - list < 12 || dataStart < 0 || dataStart > list)
+        {
             return null;
+        }
+
         return new AutoloadInfo(list, listEnd, dataStart);
     }
 
@@ -428,9 +547,13 @@ public static partial class LevelCaps
         {
             int count = arm9[lastData + 4];
             if (count is < 1 or > TableCapacity || arm9[lastData + 5] != Version)
+            {
                 return false;
+            }
+
             block = new Installed(lastAddr, lastSize, lastData, [.. arm9.AsSpan(lastData + TableOffset, count).ToArray().Select(b => (int)b)]);
         }
+
         return true;
     }
 
@@ -439,7 +562,7 @@ public static partial class LevelCaps
     private static byte[] InsertBlock(byte[] arm9, uint ram, Sites s, uint address, byte[] block)
     {
         int list = (int)(U32(arm9, s.ModuleParams) - ram);
-        var result = new byte[arm9.Length + block.Length + 12];
+        byte[] result = new byte[arm9.Length + block.Length + 12];
         arm9.AsSpan(0, list).CopyTo(result);
         block.CopyTo(result, list);
         arm9.AsSpan(list).CopyTo(result.AsSpan(list + block.Length));
@@ -456,7 +579,7 @@ public static partial class LevelCaps
     /// <summary>ARM9 without the block (exact inverse of <see cref="InsertBlock"/>).</summary>
     private static byte[] RemoveBlock(byte[] arm9, Sites s, Installed b)
     {
-        var result = new byte[arm9.Length - b.Size - 12];
+        byte[] result = new byte[arm9.Length - b.Size - 12];
         arm9.AsSpan(0, b.DataOffset).CopyTo(result);
         arm9.AsSpan(b.DataOffset + b.Size, arm9.Length - 12 - (b.DataOffset + b.Size)).CopyTo(result.AsSpan(b.DataOffset));
         BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(s.ModuleParams), U32(arm9, s.ModuleParams) - (uint)b.Size);
@@ -467,7 +590,7 @@ public static partial class LevelCaps
 
     private static void WriteBlAbs(byte[] data, uint baseAddr, int at, uint target)
     {
-        var (h1, h2) = Thumb.EncodeBl((int)(baseAddr + (uint)at), (int)target);
+        (int h1, int h2) = Thumb.EncodeBl((int)(baseAddr + (uint)at), (int)target);
         Thumb.W16(data, at, h1);
         Thumb.W16(data, at + 2, h2);
     }
@@ -488,13 +611,21 @@ public static partial class LevelCaps
     {
         var e = new Asm(address);
         e.Word(Magic);
-        e.Byte(s.Count); e.Byte(Version); e.Byte(0); e.Byte(0);
+        e.Byte(s.Count);
+        e.Byte(Version);
+        e.Byte(0);
+        e.Byte(0);
         for (int i = 0; i < TableCapacity; i++)
+        {
             e.Byte(i < caps.Length ? caps[i] : 0);
+        }
         // Original bytes: level call (battle), "ldr r0,[sp,#gain]; adds r2,r1,r0", level call (Rare Candy).
         Check(originals.Length == 12);
         foreach (byte b in originals)
+        {
             e.Byte(b);
+        }
+
         Check(e.Pos == CodeOffset);
 
         // cap() → r0 = cap for the current badge count (r1-r3 clobbered).
@@ -532,13 +663,17 @@ public static partial class LevelCaps
         int stubExp = e.Pos;
         int gain = s.GainOffset + 16;
         if (gain > 1020 || gain % 4 != 0)
+        {
             throw new InvalidOperationException("Décalage du gain hors de portée.");
+        }
+
         e.Op(0xB5B0);                                  // push {r4,r5,r7,lr}
         e.Op(0x1C0C);                                  // adds r4,r1,#0 (current experience)
         e.Op(0x9D00 | gain / 4);                       // ldr r5,[sp,#gain]
         e.Bl(address + (uint)capLevel);                // cap
         e.Op(0x2800 | MaxLevel);                       // cmp r0,#100
-        int toDone1 = e.Pos; e.Op(0);                  // bhs end
+        int toDone1 = e.Pos;
+        e.Op(0);                  // bhs end
         e.Op(0x1C07);                                  // adds r7,r0,#0
         e.Op(0x1C30);                                  // adds r0,r6,#0
         e.Op(0x2105);                                  // movs r1,#5 (species)
@@ -550,7 +685,8 @@ public static partial class LevelCaps
         e.Op(0xDC00);                                  // bgt +0
         e.Op(0x2000);                                  // movs r0,#0
         e.Op(0x4285);                                  // cmp r5,r0
-        int toDone2 = e.Pos; e.Op(0);                  // bls end
+        int toDone2 = e.Pos;
+        e.Op(0);                  // bls end
         e.Op(0x1C05);                                  // adds r5,r0,#0
         e.Op(0x9500 | gain / 4);                       // str r5,[sp,#gain]
         int done = e.Pos;
@@ -559,14 +695,19 @@ public static partial class LevelCaps
         e.Patch(toDone1, 0xD200 | (done - (toDone1 + 4)) / 2);
         e.Patch(toDone2, 0xD900 | (done - (toDone2 + 4)) / 2);
         while (e.Pos % 4 != 0)
+        {
             e.Op(0x46C0);
+        }
+
         return e.Bytes;
     }
 
-    private static void Check(bool ok)
+    private static void Check(bool isValid)
     {
-        if (!ok)
+        if (!isValid)
+        {
             throw new InvalidOperationException("Code des plafonds de niveau incohérent.");
+        }
     }
 
     /// <summary>Minimal assembler: halfwords, words and <c>bl</c> to absolute addresses.</summary>
@@ -600,7 +741,7 @@ public static partial class LevelCaps
         /// <summary><c>bl</c> to an absolute address.</summary>
         public void Bl(uint target)
         {
-            var (h1, h2) = Thumb.EncodeBl((int)(address + (uint)Pos), (int)target);
+            (int h1, int h2) = Thumb.EncodeBl((int)(address + (uint)Pos), (int)target);
             Op(h1);
             Op(h2);
         }

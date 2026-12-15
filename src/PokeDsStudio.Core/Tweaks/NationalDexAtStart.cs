@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using PokeDsStudio.Core.Games;
 using PokeDsStudio.Core.Items;
 using PokeDsStudio.Core.Scripts;
+using PokeDsStudio.Nds.Archives;
 
 namespace PokeDsStudio.Core.Tweaks;
 
@@ -47,52 +48,68 @@ public static class NationalDexAtStart
     };
 
     private const byte ActionEnable = 1;
+
     /// <summary>Default "result" variable (the one used by the game scripts).</summary>
     private const ushort DefaultVar = 0x800C;
 
     /// <summary>A location: script file, "give Pokédex" command and hook state.</summary>
     internal sealed record Site(int File, int Offset, int Length, int? Block);
 
+    /// <summary>True if the National Pokédex patch can be applied to this ROM.</summary>
     public static bool IsSupported(RomProject p) =>
         p.Game.Generation == 5 ? FindGen5(p.GetArm9View()) is not null : FindSites(p).Count > 0;
 
+    /// <summary>True if the National Pokédex patch is currently applied.</summary>
     public static bool IsEnabled(RomProject p)
     {
         if (p.Game.Generation == 5)
-            return FindGen5(p.GetArm9View()) is { Patched: true };
-        var sites = FindSites(p);
+        {
+            return FindGen5(p.GetArm9View()) is { IsPatched: true };
+        }
+
+        List<Site> sites = FindSites(p);
         return sites.Count > 0 && sites.All(s => s.Block is not null);
     }
 
     /// <summary>Enables or disables the National Dex upon obtaining the Pokédex (disabling restores the original code /
     /// scripts).</summary>
-    public static void SetEnabled(RomProject p, bool enabled)
+    public static void SetEnabled(RomProject p, bool isEnabled)
     {
         if (p.Game.Generation == 5)
         {
-            SetEnabledGen5(p, enabled);
+            SetEnabledGen5(p, isEnabled);
             return;
         }
-        var ops = OpcodesOf(p.Game.Family);
-        var sites = FindSites(p);
+
+        Opcodes? ops = OpcodesOf(p.Game.Family);
+        List<Site> sites = FindSites(p);
         if (ops is null || sites.Count == 0)
+        {
             throw new NotSupportedException("Pokédex national au départ non pris en charge pour cette ROM (script du Pokédex introuvable).");
-        var narc = p.GetNarc(GameFile.Scripts);
-        bool changed = false;
+        }
+
+        Narc narc = p.GetNarc(GameFile.Scripts);
+        bool hasChanged = false;
         ushort var = FindGameVariable(p, ops) ?? DefaultVar;
         // From last to first: removing / placing a hook does not shift the earlier hooks of the same file.
-        foreach (var site in sites.OrderByDescending(s => s.File).ThenByDescending(s => s.Offset))
+        foreach (Site site in sites.OrderByDescending(s => s.File).ThenByDescending(s => s.Offset))
         {
-            if ((site.Block is not null) == enabled)
+            if ((site.Block is not null) == isEnabled)
+            {
                 continue;
-            var data = narc[site.File];
-            narc[site.File] = enabled
+            }
+
+            byte[] data = narc[site.File];
+            narc[site.File] = isEnabled
                 ? ScriptHook.Install(data, site.Offset, site.Length, Added(ops, var), 4)
                 : ScriptHook.Remove(data, site.Offset, site.Block!.Value, site.Length, site.Length + AddedLength + ScriptHook.JumpSize);
-            changed = true;
+            hasChanged = true;
         }
-        if (changed)
+
+        if (hasChanged)
+        {
             p.MarkDirty(GameFile.Scripts);
+        }
     }
 
     private const int AddedLength = 5;
@@ -100,7 +117,7 @@ public static class NationalDexAtStart
     /// <summary>Added code: "enable the National Dex" (opcode, action 1, result variable).</summary>
     private static byte[] Added(Opcodes ops, ushort var)
     {
-        var code = new byte[AddedLength];
+        byte[] code = new byte[AddedLength];
         BinaryPrimitives.WriteUInt16LittleEndian(code, ops.NationalDex);
         code[2] = ActionEnable;
         BinaryPrimitives.WriteUInt16LittleEndian(code.AsSpan(3), var);
@@ -112,14 +129,19 @@ public static class NationalDexAtStart
     private static ushort? FindGameVariable(RomProject p, Opcodes ops)
     {
         var table = ScriptCommandTable.For(p.Game.Family);
-        var narc = p.GetNarc(GameFile.Scripts);
+        Narc narc = p.GetNarc(GameFile.Scripts);
         for (int f = 0; f < narc.Count; f++)
         {
             var s = ScriptFile.Parse(narc[f], table);
-            foreach (var c in s.Commands)
+            foreach (ScriptCommand c in s.Commands)
+            {
                 if (c.Opcode == ops.NationalDex && c.ParamSizes is [1, 2] && s.ReadParam(c, 0) == ActionEnable)
+                {
                     return (ushort)s.ReadParam(c, 1);
+                }
+            }
         }
+
         return null;
     }
 
@@ -130,34 +152,47 @@ public static class NationalDexAtStart
     internal static List<Site> FindSites(RomProject p)
     {
         var result = new List<Site>();
-        var ops = OpcodesOf(p.Game.Family);
+        Opcodes? ops = OpcodesOf(p.Game.Family);
         if (ops is null || !p.Has(GameFile.Scripts))
+        {
             return result;
+        }
+
         var table = ScriptCommandTable.For(p.Game.Family);
-        var narc = p.GetNarc(GameFile.Scripts);
+        Narc narc = p.GetNarc(GameFile.Scripts);
         for (int f = 0; f < narc.Count; f++)
         {
-            var data = narc[f];
+            byte[] data = narc[f];
             var s = ScriptFile.Parse(data, table);
             if (s.IsCodeless)
+            {
                 continue;
+            }
             // Hooks already placed: jump to a recognized end-of-file block.
             var hooks = new List<Site>();
-            foreach (var c in s.Commands)
+            foreach (ScriptCommand c in s.Commands)
+            {
                 if (c.Opcode == ScriptHook.JumpOpcode(4) && ScriptHook.JumpTarget(data, c.Offset, 4) is { } block
                     && ReadHook(data, table, c.Offset, block, ops) is { } length)
+                {
                     hooks.Add(new Site(f, c.Offset, length, block));
+                }
+            }
+
             result.AddRange(hooks);
             int blocksStart = hooks.Count > 0 ? hooks.Min(h => h.Block!.Value) : int.MaxValue;
             // Original commands (excluding added blocks).
             for (int i = 0; i < s.Commands.Count; i++)
             {
-                var c = s.Commands[i];
+                ScriptCommand c = s.Commands[i];
                 if (c.Opcode == ops.GivePokedex && c.ParamSizes.Length == 0 && c.Offset < blocksStart
                     && ScriptHook.ReplaceableLength(s, table, i) is { } len)
+                {
                     result.Add(new Site(f, c.Offset, len, null));
+                }
             }
         }
+
         return result;
     }
 
@@ -165,7 +200,9 @@ public static class NationalDexAtStart
     private static int? ReadHook(byte[] data, ScriptCommandTable table, int site, int block, Opcodes ops)
     {
         if (BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(block)) != ops.GivePokedex)
+        {
             return null;
+        }
         // Commands copied up to the National Dex activation, then a return jump right after them, at the end of the
         // file.
         int pos = block;
@@ -173,20 +210,31 @@ public static class NationalDexAtStart
         {
             ushort op = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(pos));
             if (op == ops.NationalDex && pos > block)
+            {
                 break;
-            var sizes = table.ParameterSizes(op, data, pos + 2);
+            }
+
+            int[]? sizes = table.ParameterSizes(op, data, pos + 2);
             if (sizes is null || table.FlowOf(op).Flow != ScriptFlow.Normal)
+            {
                 return null;
+            }
+
             pos += 2 + sizes.Sum();
         }
+
         int length = pos - block;
         int back = pos + AddedLength;
         if (length < ScriptHook.JumpSize || back + ScriptHook.JumpSize > data.Length || data[pos + 2] != ActionEnable)
+        {
             return null;
+        }
+
         int target = back + ScriptHook.JumpSize + BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(back + 2));
         return BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(back)) == ScriptHook.JumpOpcode(4) && target == site + length
             ? length : null;
     }
+
     // ------------------------------------------------------------------ Gen 5
 
     /// <summary>
@@ -196,13 +244,13 @@ public static class NationalDexAtStart
     private const string Gen5Setter = "42 68 01 21 8A 43 01 21 11 43 41 60 70 47 ?? ??";
 
     /// <summary>Original read: <c>ldr r0,[r0,#4] ; lsls r0,r0,#31 ; lsrs r0,r0,#31 ; bx lr</c>.</summary>
-    private static readonly byte[] Gen5Getter = [0x40, 0x68, 0xC0, 0x07, 0xC0, 0x0F, 0x70, 0x47];
+    private static readonly byte[] s_gen5Getter = [0x40, 0x68, 0xC0, 0x07, 0xC0, 0x0F, 0x70, 0x47];
 
     /// <summary>Tweaked read: <c>movs r0,#1 ; bx lr</c> (the original continuation is no longer executed).</summary>
-    private static readonly byte[] Gen5GetterPatched = [0x01, 0x20, 0x70, 0x47, 0xC0, 0x0F, 0x70, 0x47];
+    private static readonly byte[] s_gen5GetterPatched = [0x01, 0x20, 0x70, 0x47, 0xC0, 0x0F, 0x70, 0x47];
 
     /// <summary>Gen 5 site: offset of the National Dex read getter in the decompressed ARM9.</summary>
-    internal sealed record Gen5Site(int Offset, bool Patched);
+    internal sealed record Gen5Site(int Offset, bool IsPatched);
 
     internal static Gen5Site? FindGen5(byte[] arm9)
     {
@@ -210,26 +258,40 @@ public static class NationalDexAtStart
         foreach (int o in Thumb.FindAll(arm9, Gen5Setter, 4))
         {
             int g = o + 16;
-            if (g + Gen5Getter.Length > arm9.Length)
+            if (g + s_gen5Getter.Length > arm9.Length)
+            {
                 continue;
-            var code = arm9.AsSpan(g, Gen5Getter.Length);
-            bool original = code.SequenceEqual(Gen5Getter), patched = code.SequenceEqual(Gen5GetterPatched);
-            if (!original && !patched)
+            }
+
+            Span<byte> code = arm9.AsSpan(g, s_gen5Getter.Length);
+            bool isOriginal = code.SequenceEqual(s_gen5Getter);
+            bool isPatched = code.SequenceEqual(s_gen5GetterPatched);
+            if (!isOriginal && !isPatched)
+            {
                 continue;
+            }
+
             if (found is not null)
+            {
                 return null; // ambiguous: touch nothing
-            found = new Gen5Site(g, patched);
+            }
+
+            found = new Gen5Site(g, isPatched);
         }
+
         return found;
     }
 
-    private static void SetEnabledGen5(RomProject p, bool enabled)
+    private static void SetEnabledGen5(RomProject p, bool isEnabled)
     {
-        var site = FindGen5(p.GetArm9View())
+        Gen5Site site = FindGen5(p.GetArm9View())
             ?? throw new NotSupportedException("Pokédex national au départ non pris en charge pour cette ROM (indicateur du national introuvable).");
-        if (site.Patched == enabled)
+        if (site.IsPatched == isEnabled)
+        {
             return;
+        }
+
         p.Rom.DecompressArm9();
-        (enabled ? Gen5GetterPatched : Gen5Getter).CopyTo(p.Rom.Arm9, site.Offset);
+        (isEnabled ? s_gen5GetterPatched : s_gen5Getter).CopyTo(p.Rom.Arm9, site.Offset);
     }
 }

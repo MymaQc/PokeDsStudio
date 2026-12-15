@@ -12,6 +12,7 @@ namespace PokeDsStudio.Core.Items;
 /// </summary>
 public static class Gen4ItemMap
 {
+    /// <summary>Size in bytes of one entry of the item mapping table, 8.</summary>
     public const int EntrySize = 8;
 
     /// <summary>
@@ -25,39 +26,62 @@ public static class Gen4ItemMap
         {
             int guess = machineTableOffset + MachineTable.CountGen4 * 2;
             if (IsMapAt(arm9, guess))
+            {
                 return guess;
+            }
         }
+
         for (int off = 0; off + 100 * EntrySize <= arm9.Length; off += 4)
+        {
             if (IsMapAt(arm9, off))
+            {
                 return off;
+            }
+        }
+
         return -1;
     }
 
     private static bool IsMapAt(ReadOnlySpan<byte> arm9, int off)
     {
         if (off < 0 || off + 100 * EntrySize > arm9.Length)
+        {
             return false;
+        }
+
         static ushort U(ReadOnlySpan<byte> d, int o) => BinaryPrimitives.ReadUInt16LittleEndian(d[o..]);
         if (U(arm9, off + EntrySize + 6) != 1)
+        {
             return false;
+        }
+
         for (int k = 0; k < 100; k++)
+        {
             if (U(arm9, off + k * EntrySize) != k)
+            {
                 return false;
+            }
+        }
+
         return true;
     }
 
+    /// <summary>
+    /// Reads the item mapping entries from the decompressed ARM9 at the given offset, stopping at the end of the data.
+    /// </summary>
     public static List<ItemIndexEntry> Read(ReadOnlySpan<byte> arm9, int offset, int count)
     {
         var list = new List<ItemIndexEntry>(count);
         for (int k = 0; k < count && offset + (k + 1) * EntrySize <= arm9.Length; k++)
         {
-            var e = arm9.Slice(offset + k * EntrySize, EntrySize);
+            ReadOnlySpan<byte> e = arm9.Slice(offset + k * EntrySize, EntrySize);
             list.Add(new ItemIndexEntry(k,
                 BinaryPrimitives.ReadUInt16LittleEndian(e),
                 BinaryPrimitives.ReadUInt16LittleEndian(e[2..]),
                 BinaryPrimitives.ReadUInt16LittleEndian(e[4..]),
                 BinaryPrimitives.ReadUInt16LittleEndian(e[6..])));
         }
+
         return list;
     }
 }

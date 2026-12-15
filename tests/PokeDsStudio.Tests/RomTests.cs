@@ -16,7 +16,9 @@ public class RomTests
         var parsed = Narc.Parse(narc.ToBytes());
         Assert.Equal(files.Count, parsed.Count);
         for (int i = 0; i < files.Count; i++)
+        {
             Assert.Equal(files[i], parsed[i]);
+        }
     }
 
     [Fact]
@@ -24,11 +26,11 @@ public class RomTests
     {
         var root = new NitroDirectory("", null);
         root.AddFile("root.bin", 2);
-        var a = root.AddDirectory("a");
-        var a0 = a.AddDirectory("0");
+        NitroDirectory a = root.AddDirectory("a");
+        NitroDirectory a0 = a.AddDirectory("0");
         a0.AddFile("0", 3);
         a0.AddFile("1", 4);
-        var poke = root.AddDirectory("poketool");
+        NitroDirectory poke = root.AddDirectory("poketool");
         poke.AddFile("personal.narc", 5);
 
         var fs = new NitroFileSystem(root);
@@ -44,7 +46,7 @@ public class RomTests
     [Fact]
     public void Rom_LoadModifySaveReload()
     {
-        var romBytes = SyntheticRom.Build(out var expectedFiles);
+        byte[] romBytes = SyntheticRom.Build(out List<byte[]>? expectedFiles);
         var rom = NdsRom.FromBytes(romBytes);
 
         Assert.Equal("POKEMON PL", rom.Header.Title);
@@ -55,11 +57,11 @@ public class RomTests
         Assert.Equal(expectedFiles[3], rom.GetFile("poketool/personal/pl_personal.narc"));
 
         // A file that grows, one that shrinks: the rebuild must realign everything.
-        var bigger = CompressionTests.MakeData(10_000, 99);
+        byte[] bigger = CompressionTests.MakeData(10_000, 99);
         rom.SetFile("poketool/personal/pl_personal.narc", bigger);
         rom.SetFile(4, [1, 2, 3]);
 
-        var saved = rom.ToBytes();
+        byte[] saved = rom.ToBytes();
         var reloaded = NdsRom.FromBytes(saved);
         Assert.True(reloaded.Header.IsCrcValid);
         Assert.Equal(bigger, reloaded.GetFile("poketool/personal/pl_personal.narc"));
@@ -75,7 +77,7 @@ public class RomTests
     [Fact]
     public void Rom_OverlayAndArm9Decompression()
     {
-        var romBytes = SyntheticRom.Build(out _, compressArm9: true);
+        byte[] romBytes = SyntheticRom.Build(out _, shouldCompressArm9: true);
         var rom = NdsRom.FromBytes(romBytes);
 
         Assert.True(rom.Arm9Overlays[0].IsCompressed);
@@ -86,7 +88,7 @@ public class RomTests
         Assert.False(rom.IsArm9Compressed);
         Assert.Equal(SyntheticRom.Arm9Plain.Length, rom.Arm9.Length);
         // With the "compressedStaticEnd" field reset to zero, the content must be identical.
-        var expected = (byte[])SyntheticRom.Arm9Plain.Clone();
+        byte[] expected = (byte[])SyntheticRom.Arm9Plain.Clone();
         BinaryPrimitives.WriteUInt32LittleEndian(expected.AsSpan(SyntheticRom.ModuleParamsOffset + 0x14), 0);
         Assert.Equal(expected, rom.Arm9);
 
@@ -108,7 +110,7 @@ internal static class SyntheticRom
 
     private static byte[] MakeArm9()
     {
-        var arm9 = CompressionTests.MakeData(0x8000, 11);
+        byte[] arm9 = CompressionTests.MakeData(0x8000, 11);
         // ModuleParams: nitrocode magic at +0x1C/+0x20
         BinaryPrimitives.WriteUInt32LittleEndian(arm9.AsSpan(ModuleParamsOffset + 0x14), 0);
         BinaryPrimitives.WriteUInt32LittleEndian(arm9.AsSpan(ModuleParamsOffset + 0x1C), 0xDEC00621);
@@ -116,17 +118,17 @@ internal static class SyntheticRom
         return arm9;
     }
 
-    public static byte[] Build(out List<byte[]> files, bool compressArm9 = false)
+    public static byte[] Build(out List<byte[]> files, bool shouldCompressArm9 = false)
     {
         byte[] arm9 = Arm9Plain;
-        if (compressArm9)
+        if (shouldCompressArm9)
         {
-            var packed = Blz.Compress(Arm9Plain, minRawPrefix: 0x1000)!;
+            byte[] packed = Blz.Compress(Arm9Plain, minRawPrefix: 0x1000)!;
             BinaryPrimitives.WriteUInt32LittleEndian(packed.AsSpan(ModuleParamsOffset + 0x14), Arm9Ram + (uint)packed.Length);
             arm9 = packed;
         }
 
-        var overlayPacked = Blz.Compress(OverlayPlain)!;
+        byte[] overlayPacked = Blz.Compress(OverlayPlain)!;
         files =
         [
             overlayPacked,                                  // 0: overlay 0
@@ -140,7 +142,7 @@ internal static class SyntheticRom
         root.AddFile("root.bin", 2);
         root.AddDirectory("poketool").AddDirectory("personal").AddFile("pl_personal.narc", 3);
         root.AddDirectory("a").AddDirectory("0").AddFile("0", 4);
-        var fnt = new NitroFileSystem(root).Build();
+        byte[] fnt = new NitroFileSystem(root).Build();
 
         var overlays = new List<OverlayEntry>
         {
@@ -148,13 +150,13 @@ internal static class SyntheticRom
                     CompressedField = (uint)overlayPacked.Length | 0x0100_0000 },
             new() { Id = 1, RamAddress = 0x021D0000, RamSize = 300, FileId = 1 },
         };
-        var ovt = OverlayEntry.WriteTable(overlays);
-        var arm7 = CompressionTests.MakeData(0x2000, 12);
-        var banner = new byte[0x840];
+        byte[] ovt = OverlayEntry.WriteTable(overlays);
+        byte[] arm7 = CompressionTests.MakeData(0x2000, 12);
+        byte[] banner = new byte[0x840];
         banner[0] = 1;
 
         var rom = new MemoryStream();
-        var header = new byte[0x4000];
+        byte[] header = new byte[0x4000];
         Encoding.ASCII.GetBytes("POKEMON PL").CopyTo(header, 0);
         Encoding.ASCII.GetBytes("CPUF01").CopyTo(header, 0x0C);
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(0x84), 0x4000);
@@ -162,7 +164,11 @@ internal static class SyntheticRom
 
         uint Place(byte[] data)
         {
-            while (rom.Length % 0x200 != 0) rom.WriteByte(0xFF);
+            while (rom.Length % 0x200 != 0)
+            {
+                rom.WriteByte(0xFF);
+            }
+
             uint pos = (uint)rom.Position;
             rom.Write(data);
             return pos;
@@ -173,7 +179,7 @@ internal static class SyntheticRom
         Field(0x20, Place(arm9));
         Field(0x28, Arm9Ram);
         Field(0x2C, (uint)arm9.Length);
-        var footer = new byte[12];
+        byte[] footer = new byte[12];
         BinaryPrimitives.WriteUInt32LittleEndian(footer, 0xDEC00621);
         BinaryPrimitives.WriteUInt32LittleEndian(footer.AsSpan(4), ModuleParamsOffset);
         rom.Write(footer);
@@ -184,7 +190,7 @@ internal static class SyntheticRom
         Field(0x40, Place(fnt));
         Field(0x44, (uint)fnt.Length);
 
-        var fat = new byte[files.Count * 8];
+        byte[] fat = new byte[files.Count * 8];
         Field(0x48, Place(fat));
         Field(0x4C, (uint)fat.Length);
         Field(0x68, Place(banner));
@@ -194,9 +200,10 @@ internal static class SyntheticRom
             BinaryPrimitives.WriteUInt32LittleEndian(fat.AsSpan(i * 8), start);
             BinaryPrimitives.WriteUInt32LittleEndian(fat.AsSpan(i * 8 + 4), start + (uint)files[i].Length);
         }
+
         Field(0x80, (uint)rom.Length);
 
-        var result = rom.ToArray();
+        byte[] result = rom.ToArray();
         fat.CopyTo(result, (int)BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x48)));
         BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(0x15E), Nds.Crc16.Compute(header.AsSpan(0, 0x15E)));
         header.CopyTo(result, 0);

@@ -1,13 +1,14 @@
-using PokeDsStudio.Core.Maps;
 using PokeDsStudio.Core;
 using PokeDsStudio.Core.Games;
 using PokeDsStudio.Core.Items;
+using PokeDsStudio.Core.Maps;
 using PokeDsStudio.Core.Pokemon;
 using PokeDsStudio.Core.Projects;
 using PokeDsStudio.Core.Randomizer;
 using PokeDsStudio.Core.Scripts;
 using PokeDsStudio.Core.Trainers;
 using PokeDsStudio.Core.Tweaks;
+using PokeDsStudio.Nds.Archives;
 
 namespace PokeDsStudio.Tests;
 
@@ -16,7 +17,7 @@ public class ProgressionTests
 {
     private static string? Rom(string name)
     {
-        var dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
+        string? dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
         return TestRoms.Accept(dir is null ? null : Path.Combine(dir, name + ".nds"));
     }
 
@@ -32,12 +33,15 @@ public class ProgressionTests
     public void EveryoneEvolves_AddsLevelEvolutions_WithoutLoops(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
         int count = GameFiles.SpeciesCount(p.Game);
         var before = p.LoadEvolutions().Where(e => e.Index >= 1 && e.Index <= count).ToDictionary(e => e.Index, e => e.Evolutions.Count);
-        new Randomizer().Run(p, new RandomizerSettings { Seed = 3, EveryoneEvolves = true });
-        var q = Reload(p);
+        new Randomizer().Run(p, new RandomizerSettings { Seed = 3, ShouldEveryoneEvolve = true });
+        RomProject q = Reload(p);
         var sets = q.LoadEvolutions().Where(e => e.Index >= 1 && e.Index <= count).ToList();
 
         // No loop: every evolution chain ends.
@@ -46,24 +50,31 @@ public class ProgressionTests
         bool Loops(int s, HashSet<int> path)
         {
             if (done.Contains(s))
+            {
                 return false;
+            }
+
             if (!path.Add(s))
+            {
                 return true;
-            bool loop = next.TryGetValue(s, out var targets) && targets.Any(t => Loops(t, path));
+            }
+
+            bool hasLoop = next.TryGetValue(s, out List<int>? targets) && targets.Any(t => Loops(t, path));
             path.Remove(s);
             done.Add(s);
-            return loop;
+            return hasLoop;
         }
+
         Assert.All(next.Keys, s => Assert.False(Loops(s, []), $"evolution loop from #{s}"));
 
         // The additions: level-based evolution (20 to 80) into a stronger species, never a legendary.
-        var personal = q.LoadPersonal();
+        List<PokemonPersonal> personal = q.LoadPersonal();
         int added = 0;
-        foreach (var s in sets.Where(s => s.Evolutions.Count == before[s.Index] + 1))
+        foreach (EvolutionSet s in sets.Where(s => s.Evolutions.Count == before[s.Index] + 1))
         {
             added++;
             Assert.Equal(0, before[s.Index]);
-            var evo = s.Evolutions[^1];
+            Evolution evo = s.Evolutions[^1];
             Assert.Equal(EvolutionMethod.Level, s.MethodOf(evo));
             Assert.InRange(evo.Parameter, 20, 80);
             Assert.False(RandomizerContext.IsLegendary(evo.Target));
@@ -81,18 +92,25 @@ public class ProgressionTests
     public void WildHeldItemsAdd_FillsOnlyEmptySpecies(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
         int count = GameFiles.SpeciesCount(p.Game);
-        var before = p.LoadPersonal();
+        List<PokemonPersonal> before = p.LoadPersonal();
         new Randomizer().Run(p, new RandomizerSettings { Seed = 5, WildHeldItemsAddPercent = 100 });
-        var after = Reload(p).LoadPersonal();
+        List<PokemonPersonal> after = Reload(p).LoadPersonal();
         for (int s = 1; s <= count; s++)
         {
             if (before[s].HeldItems.Any(h => h != 0))
+            {
                 Assert.Equal(before[s].HeldItems, after[s].HeldItems);
+            }
             else
+            {
                 Assert.NotEqual(0, after[s].HeldItems[0]);
+            }
         }
     }
 
@@ -104,10 +122,13 @@ public class ProgressionTests
     public void DifficultyCurve_SegmentsFollowTheGyms_AndApplyScalesProgressively(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
-        var trainers = p.LoadTrainers();
-        var curve = DifficultyCurve.Compute(p, trainers);
+        List<Trainer> trainers = p.LoadTrainers();
+        IReadOnlyList<CurveSegment> curve = DifficultyCurve.Compute(p, trainers);
         Assert.Equal(p.Game.Family == GameFamily.HeartGoldSoulSilver ? 17 : 9, curve.Count);
         Assert.All(curve, c => Assert.True(c.BossLevel > 0));
         // Before the 1st badge, trainers are weak; the League is the strongest.
@@ -116,15 +137,17 @@ public class ProgressionTests
         Assert.True(curve.Sum(c => c.TrainerCount) > trainers.Count / 2);
 
         // Adjustment preview 100% → 150%: first tier unchanged, League ×1.5.
-        var preview = DifficultyCurve.Compute(p, trainers, 100, 150);
+        IReadOnlyList<CurveSegment> preview = DifficultyCurve.Compute(p, trainers, 100, 150);
         Assert.Equal(curve[0].BossLevel, preview[0].BossLevel);
         Assert.Equal(Math.Min(100, (int)Math.Round(curve[^1].BossLevel * 1.5)), preview[^1].BossLevel);
 
         // Applied by the randomizer, read back after saving: the Gym Leaders follow the preview.
         new Randomizer().Run(p, new RandomizerSettings { Seed = 1, DifficultyStartPercent = 100, DifficultyEndPercent = 150 });
-        var after = DifficultyCurve.Compute(Reload(p), Reload(p).LoadTrainers());
+        IReadOnlyList<CurveSegment> after = DifficultyCurve.Compute(Reload(p), Reload(p).LoadTrainers());
         for (int i = 0; i < curve.Count; i++)
+        {
             Assert.Equal(preview[i].BossLevel, after[i].BossLevel);
+        }
     }
 
     [Fact]
@@ -140,9 +163,9 @@ public class ProgressionTests
     [Fact]
     public void NewOptions_RoundTripThroughShareCode()
     {
-        var s = new RandomizerSettings { Seed = 9, EveryoneEvolves = true, WildHeldItemsAddPercent = 30, DifficultyStartPercent = 90, DifficultyEndPercent = 130 };
+        var s = new RandomizerSettings { Seed = 9, ShouldEveryoneEvolve = true, WildHeldItemsAddPercent = 30, DifficultyStartPercent = 90, DifficultyEndPercent = 130 };
         var back = RandomizerSettings.FromShareCode(s.ToShareCode());
-        Assert.Equal((true, 30, 90, 130), (back.EveryoneEvolves, back.WildHeldItemsAddPercent, back.DifficultyStartPercent, back.DifficultyEndPercent));
+        Assert.Equal((true, 30, 90, 130), (back.ShouldEveryoneEvolve, back.WildHeldItemsAddPercent, back.DifficultyStartPercent, back.DifficultyEndPercent));
     }
 
     [Theory]
@@ -156,19 +179,22 @@ public class ProgressionTests
     public void StartingItems_AreAddedReplacedAndRemovedExactly(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
         Assert.True(StartingItems.IsSupported(p));
         Assert.Empty(StartingItems.Get(p));
-        var original = Scripts(p);
+        List<byte[]> original = Scripts(p);
 
         StartingItem[] first = [new(50, 99), new(1, 5), new(328, 1)];
         StartingItems.Set(p, first);
-        var q = Reload(p);
+        RomProject q = Reload(p);
         Assert.Equal(first, StartingItems.Get(q));
         // Only one file changes, and it stays decodable all the way through.
-        var changed = Scripts(q);
-        int file = Assert.Single(Enumerable.Range(0, original.Count).Where(i => !original[i].AsSpan().SequenceEqual(changed[i])));
+        List<byte[]> changed = Scripts(q);
+        int file = Assert.Single(Enumerable.Range(0, original.Count), i => !original[i].AsSpan().SequenceEqual(changed[i]));
         var table = ScriptCommandTable.For(p.Game.Family);
         var before = ScriptFile.Parse(original[file], table);
         var after = ScriptFile.Parse(changed[file], table);
@@ -181,7 +207,7 @@ public class ProgressionTests
 
         StartingItem[] second = [new(50, 10)];
         StartingItems.Set(q, second);
-        var r = Reload(q);
+        RomProject r = Reload(q);
         Assert.Equal(second, StartingItems.Get(r));
         StartingItems.Set(r, []);
         Assert.Equal(original[file], Scripts(Reload(r))[file]);
@@ -189,7 +215,7 @@ public class ProgressionTests
 
     private static List<byte[]> Scripts(RomProject p)
     {
-        var narc = p.GetNarc(GameFile.Scripts);
+        Narc narc = p.GetNarc(GameFile.Scripts);
         return [.. Enumerable.Range(0, narc.Count).Select(i => narc[i].ToArray())];
     }
 
@@ -204,15 +230,18 @@ public class ProgressionTests
     public void FrequentPokerus_ChangesASingleByte(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
         Assert.True(FrequentPokerus.IsSupported(p));
         Assert.False(FrequentPokerus.IsEnabled(p));
-        var original = p.GetArm9View().ToArray();
+        byte[] original = p.GetArm9View().ToArray();
         FrequentPokerus.SetEnabled(p, true);
-        var q = Reload(p);
+        RomProject q = Reload(p);
         Assert.True(FrequentPokerus.IsEnabled(q));
-        Assert.Single(original.Zip(q.GetArm9View()).Where(b => b.First != b.Second));
+        Assert.Single(original.Zip(q.GetArm9View()), b => b.First != b.Second);
         FrequentPokerus.SetEnabled(q, false);
         Assert.Equal(original, Reload(q).GetArm9View().ToArray());
     }
@@ -224,7 +253,10 @@ public class ProgressionTests
     public void DifficultyMode_IsReadBackAndRestored(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
         Assert.Equal(name == "black2", DifficultyMode.IsSupported(p));
         Assert.Equal(DifficultySetting.Original, DifficultyMode.Get(p));
@@ -233,23 +265,25 @@ public class ProgressionTests
             Assert.Throws<NotSupportedException>(() => DifficultyMode.Set(p, DifficultySetting.Challenge));
             return;
         }
-        var original = p.GetArm9View().ToArray();
-        foreach (var setting in new[] { DifficultySetting.Unlocked, DifficultySetting.Easy, DifficultySetting.Normal, DifficultySetting.Challenge, DifficultySetting.Unlocked })
+
+        byte[] original = p.GetArm9View().ToArray();
+        foreach (DifficultySetting setting in new[] { DifficultySetting.Unlocked, DifficultySetting.Easy, DifficultySetting.Normal, DifficultySetting.Challenge, DifficultySetting.Unlocked })
         {
             DifficultyMode.Set(p, setting);
             p = Reload(p);
             Assert.Equal(setting, DifficultyMode.Get(p));
             Assert.Contains("Mode de difficulté", RomDiff.Compare(RomProject.Open(path), p).SelectMany(g => g.Entries).SelectMany(e => e.Changes).Single());
         }
+
         DifficultyMode.Set(p, DifficultySetting.Original);
         Assert.Equal(original, Reload(p).GetArm9View().ToArray());
 
         // Level gap per zone: 1 at the start (Route 19), 5 in the Northeast, none in the Entralink.
-        var zones = ZoneSettingsTable.Load(p)!;
+        ZoneSettingsTable zones = ZoneSettingsTable.Load(p)!;
         Assert.Equal([1, 5, 0], new[] { 437, 0, 279 }.Select(z => zones.Zones[z].ModeLevels));
         zones.Zones[437].ModeLevels = 7;
         zones.Save(p);
-        var after = ZoneSettingsTable.Load(Reload(p))!;
+        ZoneSettingsTable after = ZoneSettingsTable.Load(Reload(p))!;
         Assert.Equal(7, after.Zones[437].ModeLevels);
         Assert.Equal(zones.Zones.Select(z => (z.Place, z.Weather, z.Background, z.ModeLevels)), after.Zones.Select(z => (z.Place, z.Weather, z.Background, z.ModeLevels)));
     }
@@ -260,10 +294,13 @@ public class ProgressionTests
     public void Randomizer_AppliesStartingItemsAndPokerus(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
-        new Randomizer().Run(p, new RandomizerSettings { Seed = 1, StartingItems = [50, 99, 1, 5000, 99999, 1], FrequentPokerus = true });
-        var q = Reload(p);
+        new Randomizer().Run(p, new RandomizerSettings { Seed = 1, StartingItems = [50, 99, 1, 5000, 99999, 1], HasFrequentPokerus = true });
+        RomProject q = Reload(p);
         Assert.Equal([new StartingItem(50, 99), new StartingItem(1, 999)], StartingItems.Get(q)); // unknown item discarded, quantity capped
         Assert.True(FrequentPokerus.IsEnabled(q));
         Assert.Contains(RomDiff.Compare(RomProject.Open(path), q), g => g.Name == "Objets de départ");

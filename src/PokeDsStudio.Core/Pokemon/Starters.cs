@@ -3,6 +3,8 @@ using PokeDsStudio.Core.Games;
 using PokeDsStudio.Core.Items;
 using PokeDsStudio.Core.Scripts;
 using PokeDsStudio.Core.Text;
+using PokeDsStudio.Nds.Archives;
+using PokeDsStudio.Nds.Rom;
 
 namespace PokeDsStudio.Core.Pokemon;
 
@@ -17,6 +19,7 @@ namespace PokeDsStudio.Core.Pokemon;
 /// </summary>
 public sealed record StarterLocation(int? Overlay, int Offset, int Size = 4, int? Script = null, int Slot = -1)
 {
+    /// <summary>True if the location holds all three starters, false if it holds a single one.</summary>
     public bool IsTrio => Slot < 0;
 }
 
@@ -34,8 +37,9 @@ public sealed record StarterLocation(int? Overlay, int Offset, int Size = 4, int
 public static class Starters
 {
     // Weak table: the cache does not keep the project (and its ROM) alive once it is no longer used.
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<RomProject, List<StarterLocation>> Cache = new();
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<RomProject, List<StarterLocation>> s_cache = new();
 
+    /// <summary>Returns the National Dex numbers of the original three starters of the game family.</summary>
     public static int[] Originals(GameFamily family) => family switch
     {
         GameFamily.DiamondPearl or GameFamily.Platinum => [387, 390, 393],
@@ -43,26 +47,41 @@ public static class Starters
         _ => [495, 498, 501],
     };
 
+    /// <summary>Returns true if at least one location holding all three starters is found.</summary>
     public static bool IsSupported(RomProject p) => FindLocations(p).Any(l => l.IsTrio);
 
     /// <summary>Locations found (cached: after modification, the original pattern no longer exists).</summary>
     public static IReadOnlyList<StarterLocation> FindLocations(RomProject p)
     {
-        lock (Cache)
+        lock (s_cache)
         {
-            if (Cache.TryGetValue(p, out var known))
+            if (s_cache.TryGetValue(p, out List<StarterLocation>? known))
+            {
                 return known;
+            }
+
             var found = new List<StarterLocation>();
-            var originals = Originals(p.Game.Family);
+            int[] originals = Originals(p.Game.Family);
             int size = p.Game.Generation == 4 ? 4 : 2;
             foreach (int o in FindTrio(p.GetArm9View(), originals, size))
+            {
                 found.Add(new StarterLocation(null, o, size));
-            foreach (var ov in p.Rom.Arm9Overlays)
+            }
+
+            foreach (OverlayEntry ov in p.Rom.Arm9Overlays)
+            {
                 foreach (int o in FindTrio(p.Rom.GetOverlay((int)ov.Id), originals, size))
+                {
                     found.Add(new StarterLocation((int)ov.Id, o, size));
+                }
+            }
+
             if (p.Game.Generation == 5 && found.Count > 0)
+            {
                 found.AddRange(FindScriptLocations(p, originals));
-            Cache.AddOrUpdate(p, found);
+            }
+
+            s_cache.AddOrUpdate(p, found);
             return found;
         }
     }
@@ -73,7 +92,9 @@ public static class Starters
         for (int o = 0; o + 3 * size <= data.Length; o += size)
         {
             if (Read(o) == trio[0] && Read(o + size) == trio[1] && Read(o + 2 * size) == trio[2])
+            {
                 yield return o;
+            }
         }
     }
 
@@ -85,26 +106,35 @@ public static class Starters
     private static IEnumerable<StarterLocation> FindScriptLocations(RomProject p, int[] originals)
     {
         if (!p.Has(GameFile.Scripts))
+        {
             yield break;
+        }
+
         var table = ScriptCommandTable.For(p.Game.Family);
-        var narc = p.GetNarc(GameFile.Scripts);
-        const ushort SetVar = 0x28, StarterRef = 0x57;
+        Narc narc = p.GetNarc(GameFile.Scripts);
+        const ushort SetVar = 0x28;
+        const ushort StarterRef = 0x57;
         ushort[] gives = [0x10C, 0x10E];
         for (int f = 0; f < narc.Count; f++)
         {
             var s = ScriptFile.Parse(narc[f], table);
             if (s.IsCodeless)
+            {
                 continue;
-            var cmds = s.Commands;
+            }
+
+            IReadOnlyList<ScriptCommand> cmds = s.Commands;
             var seen = new HashSet<int>();
             for (int i = 0; i < cmds.Count; i++)
             {
-                var c = cmds[i];
+                ScriptCommand c = cmds[i];
                 if (c.Opcode == StarterRef && c.ParamSizes is [1, 2])
                 {
                     int slot = Array.IndexOf(originals, s.ReadParam(c, 1));
                     if (slot >= 0 && seen.Add(c.ParamOffsets[1]))
+                    {
                         yield return new StarterLocation(null, c.ParamOffsets[1], 2, f, slot);
+                    }
                 }
                 else if (gives.Contains(c.Opcode) && c.ParamSizes.Length > 1)
                 {
@@ -112,19 +142,31 @@ public static class Starters
                     if (Array.IndexOf(originals, species) is int direct and >= 0)
                     {
                         if (seen.Add(c.ParamOffsets[1]))
+                        {
                             yield return new StarterLocation(null, c.ParamOffsets[1], 2, f, direct);
+                        }
+
                         continue;
                     }
+
                     if (species < 0x4000)
+                    {
                         continue;
+                    }
+
                     for (int k = i - 1; k >= 0 && k >= i - 40; k--)
                     {
-                        var sv = cmds[k];
+                        ScriptCommand sv = cmds[k];
                         if (sv.Opcode != SetVar || sv.ParamSizes is not [2, 2] || s.ReadParam(sv, 0) != species)
+                        {
                             continue;
+                        }
+
                         int slot = Array.IndexOf(originals, s.ReadParam(sv, 1));
                         if (slot >= 0 && seen.Add(sv.ParamOffsets[1]))
+                        {
                             yield return new StarterLocation(null, sv.ParamOffsets[1], 2, f, slot);
+                        }
                     }
                 }
             }
@@ -143,18 +185,25 @@ public static class Starters
     private static void Write(byte[] data, int offset, int size, int value)
     {
         if (size == 4)
+        {
             BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset), (uint)value);
+        }
         else
+        {
             BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(offset), (ushort)value);
+        }
     }
 
     /// <summary>The 3 current starters (read from the first trio), or null if not supported.</summary>
     public static int[]? Load(RomProject p)
     {
-        var loc = FindLocations(p).FirstOrDefault(l => l.IsTrio);
+        StarterLocation? loc = FindLocations(p).FirstOrDefault(l => l.IsTrio);
         if (loc is null)
+        {
             return null;
-        var data = DataOf(p, loc);
+        }
+
+        byte[] data = DataOf(p, loc);
         return [.. Enumerable.Range(0, 3).Select(i => Read(data, loc.Offset + i * loc.Size, loc.Size))];
     }
 
@@ -162,12 +211,17 @@ public static class Starters
     public static void Save(RomProject p, IReadOnlyList<int> species)
     {
         if (species.Count != 3)
+        {
             throw new ArgumentException("Il faut exactement 3 starters.", nameof(species));
-        var locations = FindLocations(p);
-        if (!locations.Any(l => l.IsTrio))
-            throw new NotSupportedException("Emplacement des starters introuvable dans ce jeu.");
+        }
 
-        foreach (var group in locations.GroupBy(l => (l.Script, l.Overlay)))
+        IReadOnlyList<StarterLocation> locations = FindLocations(p);
+        if (!locations.Any(l => l.IsTrio))
+        {
+            throw new NotSupportedException("Emplacement des starters introuvable dans ce jeu.");
+        }
+
+        foreach (IGrouping<(int? Script, int? Overlay), StarterLocation> group in locations.GroupBy(l => (l.Script, l.Overlay)))
         {
             byte[] data;
             if (group.Key.Script is { } script)
@@ -183,21 +237,36 @@ public static class Starters
                 p.Rom.DecompressArm9();
                 data = p.Rom.Arm9;
             }
-            foreach (var loc in group)
+
+            foreach (StarterLocation loc in group)
             {
                 if (loc.IsTrio)
+                {
                     for (int i = 0; i < 3; i++)
+                    {
                         Write(data, loc.Offset + i * loc.Size, loc.Size, species[i]);
+                    }
+                }
                 else
+                {
                     Write(data, loc.Offset, loc.Size, species[loc.Slot]);
+                }
             }
+
             if (group.Key.Script is not null)
+            {
                 p.MarkDirty(GameFile.Scripts);
+            }
             else if (group.Key.Overlay is { } id)
+            {
                 p.Rom.SetOverlay(id, data);
+            }
         }
+
         if (SelectionGraphicsPath(p.Game.Family) is { } graphics)
+        {
             SaveSelectionGraphics(p, graphics, species);
+        }
     }
 
     /// <summary>NARC of the choice screen graphics (96x96 images and palettes of the 3 starters): same structure in BW
@@ -217,11 +286,17 @@ public static class Starters
     private static void SaveSelectionGraphics(RomProject p, string path, IReadOnlyList<int> species)
     {
         if (!p.Rom.FileExists(path) || !p.Has(GameFile.PokemonSprites))
+        {
             return;
+        }
+
         var narc = PokeDsStudio.Nds.Archives.Narc.Parse(p.Rom.GetFile(path));
-        var sprites = p.GetNarc(GameFile.PokemonSprites);
+        Narc sprites = p.GetNarc(GameFile.PokemonSprites);
         if (narc.Count < 15)
+        {
             return;
+        }
+
         static byte[] Unpack(byte[] f) =>
             f.Length > 4 && f[0] is 0x10 or 0x11 ? PokeDsStudio.Nds.Compression.Lz.Decompress(f) : f;
         static bool Is(byte[] f, string magic) => f.Length > 0x30 && System.Text.Encoding.ASCII.GetString(f, 0, 4) == magic;
@@ -230,13 +305,21 @@ public static class Starters
         {
             int baseIndex = species[i] * 20;
             if (baseIndex + 18 >= sprites.Count)
+            {
                 continue;
-            byte[] image = Unpack(sprites[baseIndex]), palette = Unpack(sprites[baseIndex + 18]);
-            byte[] oldImage = narc[12 + i], normal = narc[2 * i], dark = narc[2 * i + 1];
+            }
+
+            byte[] image = Unpack(sprites[baseIndex]);
+            byte[] palette = Unpack(sprites[baseIndex + 18]);
+            byte[] oldImage = narc[12 + i];
+            byte[] normal = narc[2 * i];
+            byte[] dark = narc[2 * i + 1];
             if (!Is(image, "RGCN") || !Is(oldImage, "RGCN") || image.Length != oldImage.Length
                 || !Is(palette, "RLCN") || !Is(normal, "RLCN") || !Is(dark, "RLCN") || palette.Length < 0x28 + 32
                 || normal.Length < 0x28 + 32 || dark.Length < 0x28 + 32)
+            {
                 continue;
+            }
 
             narc[12 + i] = (byte[])image.Clone();
             normal = (byte[])normal.Clone();
@@ -249,9 +332,11 @@ public static class Starters
                 ushort shaded = c == 0 ? color : (ushort)(Dim(color & 31) | Dim((color >> 5) & 31) << 5 | Dim((color >> 10) & 31) << 10);
                 BinaryPrimitives.WriteUInt16LittleEndian(dark.AsSpan(0x28 + 2 * c), shaded);
             }
+
             narc[2 * i] = normal;
             narc[2 * i + 1] = dark;
         }
+
         p.Rom.SetFile(path, narc.ToBytes());
 
         static int Dim(int channel) => (int)Math.Round(channel * 0.13);
@@ -272,55 +357,84 @@ public static class Starters
 
         // "Per species" banks (names, Pokédex categories…): at least one line per species.
         var perSpecies = new List<IReadOnlyList<string>>();
-        foreach (var file in files)
+        foreach (GameFile file in files)
+        {
             for (int b = 0; b < p.GetNarc(file).Count; b++)
+            {
                 if (TryText(p, file, b) is { } bank && bank.Count > speciesCount)
+                {
                     perSpecies.Add(bank.Lines);
+                }
+            }
+        }
 
         int changed = UpdateTypeTriplets(p, files, oldSpecies, newSpecies, personal, speciesCount);
-        foreach (var file in files)
+        foreach (GameFile file in files)
         {
             for (int b = 0; b < p.GetNarc(file).Count; b++)
             {
                 if (TryText(p, file, b) is not { } bank || bank.Count > speciesCount)
+                {
                     continue;
+                }
                 // Starter choice bank: it mentions the three original starters.
                 if (!oldSpecies.All(o => bank.Lines.Any(l => Contains(l, names[o]))))
+                {
                     continue;
-                bool bankChanged = false;
+                }
+
+                bool hasBankChanged = false;
                 var known = new HashSet<string>(bank.Lines, StringComparer.OrdinalIgnoreCase);
                 for (int line = 0; line < bank.Count; line++)
                 {
                     string text = bank[line];
                     for (int i = 0; i < 3; i++)
                     {
-                        int o = oldSpecies[i], n = newSpecies[i];
+                        int o = oldSpecies[i];
+                        int n = newSpecies[i];
                         if (o == n || !Contains(text, names[o]))
+                        {
                             continue;
+                        }
                         // Generic list (Dolls, Masks…): the same line exists for other Pokémon.
                         if (IsGenericListLine(bank[line], names[o], names, oldSpecies, known, speciesCount))
+                        {
                             continue;
+                        }
+
                         text = ReplaceAdaptingCase(text, names[o], names[n]);
                         // Pokédex category and other texts specific to the species.
-                        foreach (var lines in perSpecies)
+                        foreach (IReadOnlyList<string> lines in perSpecies)
+                        {
                             if (lines[o].Length >= 4 && !Contains(lines[o], names[o]) && Contains(text, lines[o]))
+                            {
                                 text = ReplaceAdaptingCase(text, lines[o], lines[n]);
+                            }
+                        }
                         // Type (first type, as in the original texts).
-                        int oldType = personal[o].Type1, newType = personal[n].Type1;
+                        int oldType = personal[o].Type1;
+                        int newType = personal[n].Type1;
                         if (oldType != newType && oldType < types.Length && newType < types.Length && Contains(text, types[oldType]))
+                        {
                             text = ReplaceAdaptingCase(text, types[oldType], types[newType]);
+                        }
                     }
+
                     if (text != bank[line])
                     {
                         bank[line] = text;
-                        bankChanged = true;
+                        hasBankChanged = true;
                         changed++;
                     }
                 }
-                if (bankChanged)
+
+                if (hasBankChanged)
+                {
                     p.MarkTextDirty(b, file);
+                }
             }
         }
+
         return changed;
     }
 
@@ -331,11 +445,20 @@ public static class Starters
         // The name may appear only in the already modified text (a new starter bears the name of an old one):
         // the original line is then not a generic list of this Pokémon.
         if (at < 0)
+        {
             return false;
-        string before = line[..at], after = line[(at + name.Length)..];
+        }
+
+        string before = line[..at];
+        string after = line[(at + name.Length)..];
         for (int s = 1; s <= speciesCount && s < names.Length; s++)
+        {
             if (!starters.Contains(s) && names[s].Length > 0 && known.Contains(before + names[s] + after))
+            {
                 return true;
+            }
+        }
+
         return false;
     }
 
@@ -350,61 +473,93 @@ public static class Starters
         string[] types = [.. p.TypeNames]; // copy: the types bank must never serve as a modified reference
         int[] oldTypes = [.. oldSpecies.Select(o => (int)personal[o].Type1)];
         if (oldTypes.Distinct().Count() != 3 || oldTypes.Any(t => t >= types.Length || types[t].Length < 3))
+        {
             return 0;
+        }
 
         int changed = 0;
-        foreach (var file in files)
+        foreach (GameFile file in files)
         {
             for (int b = 0; b < p.GetNarc(file).Count; b++)
             {
                 if (TryText(p, file, b) is not { } bank || bank.Count > speciesCount)
+                {
                     continue;
+                }
+
                 var groups = new Dictionary<string, List<(int Line, int Starter)>>();
                 for (int line = 0; line < bank.Count; line++)
                 {
                     // The name there is a variable ({…}): rules out the list of types, the Ability descriptions…
                     if (!bank[line].Contains('{'))
+                    {
                         continue;
+                    }
                     // Exactly one of the three original types in the line.
                     var found = Enumerable.Range(0, 3).Where(i => Contains(bank[line], types[oldTypes[i]])).ToList();
                     if (found.Count != 1)
+                    {
                         continue;
+                    }
+
                     string key = ReplaceAdaptingCase(bank[line], types[oldTypes[found[0]]], "\0");
-                    (groups.TryGetValue(key, out var g) ? g : groups[key] = []).Add((line, found[0]));
+                    (groups.TryGetValue(key, out List<(int Line, int Starter)>? g) ? g : groups[key] = []).Add((line, found[0]));
                 }
                 // A real starter triplet does not exist for the other types (unlike Gems,
                 // Plates…: "a Fire Gem" also has its "a Dragon Gem").
                 var otherKeys = new HashSet<string>();
                 for (int line = 0; line < bank.Count; line++)
+                {
                     if (bank[line].Contains('{'))
+                    {
                         for (int t = 0; t < types.Length; t++)
+                        {
                             if (!oldTypes.Contains(t) && types[t].Length >= 3 && Contains(bank[line], types[t]))
+                            {
                                 otherKeys.Add(ReplaceAdaptingCase(bank[line], types[t], "\0"));
-                bool bankChanged = false;
-                foreach (var (key, group) in groups.Where(kv => kv.Value.Count == 3 && !otherKeys.Contains(kv.Key)
+                            }
+                        }
+                    }
+                }
+
+                bool hasBankChanged = false;
+                foreach ((string key, List<(int Line, int Starter)> group) in groups.Where(kv => kv.Value.Count == 3 && !otherKeys.Contains(kv.Key)
                                                                 && kv.Value.Select(x => x.Starter).Distinct().Count() == 3))
                 {
-                    foreach (var (line, i) in group)
+                    foreach ((int line, int i) in group)
                     {
                         int newType = personal[newSpecies[i]].Type1;
                         if (newType == oldTypes[i] || newType >= types.Length)
+                        {
                             continue;
+                        }
+
                         bank[line] = ReplaceAdaptingCase(bank[line], types[oldTypes[i]], types[newType]);
-                        bankChanged = true;
+                        hasBankChanged = true;
                         changed++;
                     }
                 }
-                if (bankChanged)
+
+                if (hasBankChanged)
+                {
                     p.MarkTextDirty(b, file);
+                }
             }
         }
+
         return changed;
     }
 
     private static TextBank? TryText(RomProject p, GameFile file, int bank)
     {
-        try { return p.GetText(bank, file); }
-        catch (Exception) { return null; }
+        try
+        {
+            return p.GetText(bank, file);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     private static bool Contains(string text, string value) =>
@@ -414,10 +569,15 @@ public static class Starters
     /// <summary>"MR. MIME" → "Mr. Mime", "HO-OH" → "Ho-Oh".</summary>
     private static string TitleCase(string value)
     {
-        var chars = value.ToLowerInvariant().ToCharArray();
+        char[] chars = value.ToLowerInvariant().ToCharArray();
         for (int i = 0; i < chars.Length; i++)
+        {
             if (i == 0 || chars[i - 1] is ' ' or '-' or '.')
+            {
                 chars[i] = char.ToUpperInvariant(chars[i]);
+            }
+        }
+
         return new string(chars);
     }
 
@@ -429,7 +589,10 @@ public static class Starters
         {
             int i = text.IndexOf(oldValue, start, StringComparison.OrdinalIgnoreCase);
             if (i < 0)
+            {
                 break;
+            }
+
             string match = text.Substring(i, oldValue.Length);
             string replacement =
                 match.Any(char.IsLetter) && match.Where(char.IsLetter).All(char.IsUpper) ? newValue.ToUpperInvariant()
@@ -441,6 +604,7 @@ public static class Starters
             sb.Append(text, start, i - start).Append(replacement);
             start = i + oldValue.Length;
         }
+
         sb.Append(text, start, text.Length - start);
         return sb.ToString();
     }

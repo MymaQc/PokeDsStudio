@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 namespace PokeDsStudio.Core.Randomizer;
 
 /// <summary>
@@ -12,10 +13,12 @@ public sealed partial record RandomizerSettings
     /// Random evolutions: the new evolution shares at least one type with its pre-evolution
     /// (original types, before any type randomization).
     /// </summary>
-    public bool EvolutionsSameType { get; init; }
+    [JsonPropertyName("EvolutionsSameType")]
+    public bool ShouldKeepEvolutionType { get; init; }
 
     /// <summary>Random evolutions: no line exceeds 3 stages (no A → B → C → D chain).</summary>
-    public bool EvolutionsLimitThreeStages { get; init; }
+    [JsonPropertyName("EvolutionsLimitThreeStages")]
+    public bool ShouldLimitEvolutionsToThreeStages { get; init; }
 
     // --- Evolutions (independent of randomization) ---
 
@@ -31,7 +34,8 @@ public sealed partial record RandomizerSettings
     /// (Eevee: Sun Stone for the "day" evolution, Moon Stone for the "night" evolution),
     /// held item day/night → held item day or night.
     /// </summary>
-    public bool RemoveTimeBasedEvolutions { get; init; }
+    [JsonPropertyName("RemoveTimeBasedEvolutions")]
+    public bool ShouldRemoveTimeBasedEvolutions { get; init; }
 
     // --- Level-up moves ---
 
@@ -39,13 +43,15 @@ public sealed partial record RandomizerSettings
     /// The damaging moves of a list (random or original) are learned by increasing power;
     /// status moves keep their place.
     /// </summary>
-    public bool MovesetsReorderDamaging { get; init; }
+    [JsonPropertyName("MovesetsReorderDamaging")]
+    public bool ShouldReorderDamagingMoves { get; init; }
 
     /// <summary>
     /// Random moves: never an "unbalanced" move — fixed damage early in the game
     /// (Sonic Boom, Dragon Rage) or one-hit KOs (Guillotine, Horn Drill, Fissure, Sheer Cold).
     /// </summary>
-    public bool MovesetsBanBrokenMoves { get; init; }
+    [JsonPropertyName("MovesetsBanBrokenMoves")]
+    public bool ShouldBanBrokenMoves { get; init; }
 
     /// <summary>
     /// Random moves: share (0-100%) of the drawn moves that are "good" damaging moves

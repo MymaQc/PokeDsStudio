@@ -2,14 +2,15 @@ using System.Diagnostics;
 using System.Text;
 using PokeDsStudio.Core;
 using PokeDsStudio.Core.Games;
+using PokeDsStudio.Core.Pokemon;
+using PokeDsStudio.Core.Projects;
+using PokeDsStudio.Core.Randomizer;
+using PokeDsStudio.Core.Reports;
+using PokeDsStudio.Core.Text;
 using PokeDsStudio.Nds.Archives;
 using PokeDsStudio.Nds.Compression;
-using PokeDsStudio.Nds.Rom;
 using PokeDsStudio.Nds.Patching;
-using PokeDsStudio.Core.Randomizer;
-using PokeDsStudio.Core.Text;
-using PokeDsStudio.Core.Projects;
-using PokeDsStudio.Core.Reports;
+using PokeDsStudio.Nds.Rom;
 
 Console.OutputEncoding = Encoding.UTF8;
 
@@ -79,7 +80,7 @@ static int PrintUsage()
 static int Info(string path)
 {
     var rom = NdsRom.Load(path);
-    var h = rom.Header;
+    NdsHeader h = rom.Header;
     Console.WriteLine($"Titre interne    : {h.Title}");
     Console.WriteLine($"Code du jeu      : {h.GameCode} (éditeur {h.MakerCode}, révision {h.RomVersion})");
     Console.WriteLine($"Unité            : {(h.IsDsiEnhanced ? "NDS + DSi" : "NDS")}");
@@ -89,7 +90,7 @@ static int Info(string path)
     Console.WriteLine($"Overlays ARM9    : {rom.Arm9Overlays.Count} ({rom.Arm9Overlays.Count(o => o.IsCompressed)} compressés)");
     Console.WriteLine($"Fichiers         : {rom.FileCount}");
 
-    var game = GameDetector.Detect(h.GameCode, h.RomVersion);
+    GameInfo? game = GameDetector.Detect(h.GameCode, h.RomVersion);
     if (game is null)
     {
         Console.WriteLine("Jeu              : non pris en charge");
@@ -105,39 +106,44 @@ static int Info(string path)
     Console.WriteLine(missing.Count == 0
         ? "Tous les fichiers attendus sont présents."
         : "Fichiers attendus ABSENTS (table GameFiles à corriger) :");
-    foreach (var (file, p) in missing)
+    foreach ((GameFile file, string p) in missing)
+    {
         Console.WriteLine($"  - {file} : {p}");
+    }
 
     if (project.Has(GameFile.TextSystem))
     {
-        var names = project.PokemonNames;
+        IReadOnlyList<string> names = project.PokemonNames;
         Console.WriteLine($"Banque des noms  : {project.TextBanks.PokemonNames} → n°1 « {names.ElementAtOrDefault(1)} », n°25 « {names.ElementAtOrDefault(25)} »");
         Console.WriteLine($"Capacité n°1     : {project.MoveNames.ElementAtOrDefault(1)}");
         Console.WriteLine($"Objet n°1        : {project.ItemNames.ElementAtOrDefault(1)}");
         Console.WriteLine($"Talent n°1       : {project.AbilityNames.ElementAtOrDefault(1)}");
         Console.WriteLine($"Type n°0         : {project.TypeNames.ElementAtOrDefault(0)}");
     }
+
     return 0;
 }
 
 static int List(string path, string dir)
 {
     var rom = NdsRom.Load(path);
-    var root = rom.FileSystem.FindDirectory(dir) ?? throw new DirectoryNotFoundException(dir);
+    NitroDirectory root = rom.FileSystem.FindDirectory(dir) ?? throw new DirectoryNotFoundException(dir);
     void Walk(NitroDirectory d, string indent)
     {
-        foreach (var sub in d.Directories)
+        foreach (NitroDirectory sub in d.Directories)
         {
             Console.WriteLine($"{indent}{sub.Name}/");
             Walk(sub, indent + "  ");
         }
-        foreach (var f in d.Files)
+
+        foreach (NitroFile f in d.Files)
         {
-            var data = rom.GetFile(f.Id);
+            byte[] data = rom.GetFile(f.Id);
             string kind = Narc.IsNarc(data) ? $"NARC, {Narc.Parse(data).Count} fichiers" : $"{data.Length:N0} octets";
             Console.WriteLine($"{indent}{f.Name}  [#{f.Id}, {kind}]");
         }
     }
+
     Walk(root, "");
     return 0;
 }
@@ -145,7 +151,7 @@ static int List(string path, string dir)
 static int Extract(string path, string inner, string output)
 {
     var rom = NdsRom.Load(path);
-    var data = rom.GetFile(inner);
+    byte[] data = rom.GetFile(inner);
     if (!Narc.IsNarc(data))
     {
         File.WriteAllBytes(output, data);
@@ -157,59 +163,70 @@ static int Extract(string path, string inner, string output)
     Directory.CreateDirectory(output);
     for (int i = 0; i < narc.Count; i++)
     {
-        var file = narc[i];
-        bool lz = Lz.LooksCompressed(file);
+        byte[] file = narc[i];
+        bool isCompressed = Lz.LooksCompressed(file);
         File.WriteAllBytes(Path.Combine(output, $"{i:D4}.bin"), file);
-        if (lz)
+        if (isCompressed)
         {
-            try { File.WriteAllBytes(Path.Combine(output, $"{i:D4}.dec.bin"), Lz.Decompress(file)); }
+            try
+            {
+                File.WriteAllBytes(Path.Combine(output, $"{i:D4}.dec.bin"), Lz.Decompress(file));
+            }
             catch (InvalidDataException) { /* false positive from the LZ detection*/ }
         }
     }
+
     Console.WriteLine($"NARC dépaqueté : {narc.Count} fichiers dans {output}");
     return 0;
 }
 
-static int DumpText(string path, int bank, bool story)
+static int DumpText(string path, int bank, bool isStory)
 {
     var project = RomProject.Open(path);
-    var text = project.GetText(bank, story ? GameFile.TextStory : GameFile.TextSystem);
+    TextBank text = project.GetText(bank, isStory ? GameFile.TextStory : GameFile.TextSystem);
     for (int i = 0; i < text.Count; i++)
+    {
         Console.WriteLine($"{i,4}: {text[i]}");
+    }
+
     return 0;
 }
 
 static int DumpPokemon(string path)
 {
     var project = RomProject.Open(path);
-    var names = project.PokemonNames;
-    var types = project.TypeNames;
-    var abilities = project.AbilityNames;
-    foreach (var p in project.LoadPersonal())
+    IReadOnlyList<string> names = project.PokemonNames;
+    IReadOnlyList<string> types = project.TypeNames;
+    IReadOnlyList<string> abilities = project.AbilityNames;
+    foreach (PokemonPersonal p in project.LoadPersonal())
     {
         string name = p.Index < names.Count ? names[p.Index] : $"(forme #{p.Index})";
         string type = types.ElementAtOrDefault(p.Type1) + (p.Type2 != p.Type1 ? "/" + types.ElementAtOrDefault(p.Type2) : "");
         Console.WriteLine($"{p.Index,4} {name,-12} {type,-18} {string.Join('/', p.BaseStats),-24} (total {p.BaseStatTotal}) " +
                           $"talents : {abilities.ElementAtOrDefault(p.Abilities[0])}, {abilities.ElementAtOrDefault(p.Abilities[1])}");
     }
+
     return 0;
 }
 
 static int Verify(string path)
 {
     var sw = Stopwatch.StartNew();
-    var original = File.ReadAllBytes(path);
+    byte[] original = File.ReadAllBytes(path);
     var rom = NdsRom.FromBytes(original);
     int errors = 0;
 
     // 1. Rebuild the ROM, then read it back: all files must be identical.
     var rebuilt = NdsRom.FromBytes(rom.ToBytes());
     for (int i = 0; i < rom.FileCount; i++)
+    {
         if (!rom.GetFile(i).AsSpan().SequenceEqual(rebuilt.GetFile(i)))
         {
             Console.WriteLine($"  ✗ fichier #{i} différent après reconstruction");
             errors++;
         }
+    }
+
     Console.WriteLine($"ROM : {rom.FileCount} fichiers relus à l'identique après reconstruction ({(errors == 0 ? "OK" : "ÉCHEC")}).");
 
     // 2. ARM9: BLZ decompression (if compressed).
@@ -219,26 +236,32 @@ static int Verify(string path)
         rom.DecompressArm9();
         Console.WriteLine($"ARM9 : décompressé {before:N0} → {rom.Arm9.Length:N0} octets.");
     }
+
     int overlayErrors = 0;
-    foreach (var o in rom.Arm9Overlays.Where(o => o.IsCompressed))
+    foreach (OverlayEntry o in rom.Arm9Overlays.Where(o => o.IsCompressed))
     {
-        var dec = rom.GetOverlay((int)o.Id);
+        byte[] dec = rom.GetOverlay((int)o.Id);
         if (dec.Length != o.RamSize)
         {
             Console.WriteLine($"  ✗ overlay {o.Id} : {dec.Length} octets décompressés, {o.RamSize} attendus");
             overlayErrors++;
         }
     }
+
     Console.WriteLine($"Overlays : {rom.Arm9Overlays.Count(o => o.IsCompressed)} décompressés ({(overlayErrors == 0 ? "OK" : "ÉCHEC")}).");
     errors += overlayErrors;
 
     // 3. NARC: every rewritten archive must give back the same files.
-    int narcCount = 0, narcErrors = 0;
-    foreach (var f in rom.FileSystem.AllFiles)
+    int narcCount = 0;
+    int narcErrors = 0;
+    foreach (NitroFile f in rom.FileSystem.AllFiles)
     {
-        var data = rom.GetFile(f.Id);
+        byte[] data = rom.GetFile(f.Id);
         if (!Narc.IsNarc(data))
+        {
             continue;
+        }
+
         narcCount++;
         var narc = Narc.Parse(data);
         var again = Narc.Parse(narc.ToBytes());
@@ -248,24 +271,26 @@ static int Verify(string path)
             narcErrors++;
         }
     }
+
     Console.WriteLine($"NARC : {narcCount} archives réécrites ({(narcErrors == 0 ? "OK" : $"{narcErrors} ÉCHECS")}).");
     errors += narcErrors;
 
     // 4. Texts: decode → encode → decode must be stable.
-    var game = GameDetector.Detect(rom.Header.GameCode, rom.Header.RomVersion);
+    GameInfo? game = GameDetector.Detect(rom.Header.GameCode, rom.Header.RomVersion);
     if (game is not null)
     {
         var project = RomProject.Open(path);
-        foreach (var file in new[] { GameFile.TextSystem, GameFile.TextStory }.Where(project.Has))
+        foreach (GameFile file in new[] { GameFile.TextSystem, GameFile.TextStory }.Where(project.Has))
         {
-            var narc = project.GetNarc(file);
-            int textErrors = 0, lines = 0;
+            Narc narc = project.GetNarc(file);
+            int textErrors = 0;
+            int lines = 0;
             for (int b = 0; b < narc.Count; b++)
             {
                 try
                 {
-                    var bank = project.TextCodec.Decode(narc[b]);
-                    var again = project.TextCodec.Decode(project.TextCodec.Encode(bank));
+                    TextBank bank = project.TextCodec.Decode(narc[b]);
+                    TextBank again = project.TextCodec.Decode(project.TextCodec.Encode(bank));
                     lines += bank.Count;
                     if (!bank.Lines.SequenceEqual(again.Lines))
                     {
@@ -279,14 +304,15 @@ static int Verify(string path)
                     textErrors++;
                 }
             }
+
             Console.WriteLine($"Textes {file} : {narc.Count} banques, {lines:N0} lignes ({(textErrors == 0 ? "OK" : $"{textErrors} ÉCHECS")}).");
             errors += textErrors;
         }
 
         if (project.Has(GameFile.PokemonPersonal))
         {
-            var narc = project.GetNarc(GameFile.PokemonPersonal);
-            var personal = project.LoadPersonal();
+            Narc narc = project.GetNarc(GameFile.PokemonPersonal);
+            List<PokemonPersonal> personal = project.LoadPersonal();
             int bad = personal.Count(p => !p.Write().AsSpan().SequenceEqual(narc[p.Index]));
             Console.WriteLine($"Stats Pokémon : {personal.Count} entrées relues/réécrites ({(bad == 0 ? "OK" : $"{bad} ÉCHECS")}).");
             errors += bad;
@@ -314,43 +340,54 @@ static int Randomize(string path, string output, string[] options)
     {
         switch (options[i])
         {
-            case "--count": count = Math.Clamp(int.Parse(options[++i]), 1, 1000); break;
-            case "--settings": settings = RandomizerSettings.FromJson(File.ReadAllText(options[++i])); break;
-            case "--code": settings = RandomizerSettings.FromShareCode(options[++i]); break;
-            case "--seed": settings = settings with { Seed = long.Parse(options[++i]) }; break;
+            case "--count":
+                count = Math.Clamp(int.Parse(options[++i]), 1, 1000);
+                break;
+            case "--settings":
+                settings = RandomizerSettings.FromJson(File.ReadAllText(options[++i]));
+                break;
+            case "--code":
+                settings = RandomizerSettings.FromShareCode(options[++i]);
+                break;
+            case "--seed":
+                settings = settings with { Seed = long.Parse(options[++i]) };
+                break;
             case "--preset":
-                var name = options[++i];
-                var preset = RandomizerPresets.All.FirstOrDefault(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                string name = options[++i];
+                RandomizerPreset preset = RandomizerPresets.All.FirstOrDefault(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
                     ?? throw new ArgumentException($"Préréglage inconnu : {name}. Disponibles : {string.Join(", ", RandomizerPresets.All.Select(x => x.Name))}");
                 settings = RandomizerPresets.Apply(preset, settings.Seed);
                 break;
         }
     }
     // Batch randomization: --count N creates N ROMs "sortie 01 (graine …).nds", with seeds derived from the first one.
-    var seeds = RandomizerSettings.BatchSeeds(settings.Seed, count);
+    long[] seeds = RandomizerSettings.BatchSeeds(settings.Seed, count);
     for (int n = 0; n < count; n++)
     {
-        var s = settings with { Seed = seeds[n] };
+        RandomizerSettings s = settings with { Seed = seeds[n] };
         string target = count == 1 ? output
             : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(output))!,
                 $"{Path.GetFileNameWithoutExtension(output)} {n + 1:00} (graine {seeds[n]}).nds");
         var project = RomProject.Open(path);
-        var result = new Randomizer().Run(project, s);
+        RandomizerResult result = new Randomizer().Run(project, s);
         project.Save(target);
-        var logPath = Path.ChangeExtension(target, ".log.md");
+        string logPath = Path.ChangeExtension(target, ".log.md");
         File.WriteAllText(logPath, result.Log.ToString());
         Console.WriteLine($"ROM randomisée : {target}");
         Console.WriteLine($"Journal        : {logPath}");
         Console.WriteLine($"Code de partage: {s.ToShareCode()}");
-        foreach (var w in result.Log.Warnings)
+        foreach (string w in result.Log.Warnings)
+        {
             Console.WriteLine($"⚠ {w}");
+        }
     }
+
     return 0;
 }
 
 static int PatchCreate(string original, string modified, string output)
 {
-    var patch = BpsPatch.Create(File.ReadAllBytes(original), File.ReadAllBytes(modified), "PokeDsStudio");
+    byte[] patch = BpsPatch.Create(File.ReadAllBytes(original), File.ReadAllBytes(modified), "PokeDsStudio");
     File.WriteAllBytes(output, patch);
     Console.WriteLine($"Patch créé : {output} ({patch.Length:N0} octets)");
     return 0;
@@ -367,11 +404,12 @@ static int TextSearch(string path, string query)
 {
     var project = RomProject.Open(path);
     int n = 0;
-    foreach (var hit in TextTools.Search(project, query))
+    foreach (TextHit hit in TextTools.Search(project, query))
     {
         Console.WriteLine($"{(hit.File == GameFile.TextStory ? "dialogues" : "système")} {hit.Bank}:{hit.Line}  {hit.Text}");
         n++;
     }
+
     Console.WriteLine($"{n} résultat(s).");
     return 0;
 }
@@ -392,15 +430,18 @@ static int TextImport(string path, string csv, string output)
     return 0;
 }
 
-/// <summary>Opens a ROM or a .pdsproj project.</summary>
+// Opens a ROM or a .pdsproj project.
 static RomProject OpenAny(string path) =>
     path.EndsWith(ProjectFile.Extension, StringComparison.OrdinalIgnoreCase) ? ProjectFile.Open(path).Project : RomProject.Open(path);
 
 static int Validate(string path)
 {
-    var issues = RomValidator.Validate(OpenAny(path));
-    foreach (var i in issues)
+    List<ValidationIssue> issues = RomValidator.Validate(OpenAny(path));
+    foreach (ValidationIssue i in issues)
+    {
         Console.WriteLine(i);
+    }
+
     int errors = issues.Count(i => i.Severity == ValidationSeverity.Error);
     Console.WriteLine($"{errors} erreur(s), {issues.Count(i => i.Severity == ValidationSeverity.Warning)} avertissement(s).");
     return errors > 0 ? 3 : 0;
@@ -408,7 +449,7 @@ static int Validate(string path)
 
 static int Report(string path, string output)
 {
-    var project = OpenAny(path);
+    RomProject project = OpenAny(path);
     File.WriteAllText(output, RomReport.Generate(project, new RomReportOptions { Title = Path.GetFileNameWithoutExtension(path) }));
     Console.WriteLine($"Rapport : {output}");
     return 0;
@@ -416,7 +457,7 @@ static int Report(string path, string output)
 
 static int ProjectBuild(string projectPath, string output, string? source)
 {
-    var (project, manifest) = ProjectFile.Open(projectPath, source);
+    (RomProject project, ProjectManifest manifest) = ProjectFile.Open(projectPath, source);
     project.Save(output);
     Console.WriteLine($"ROM reconstruite depuis le projet ({manifest.GameName}, {manifest.ModifiedFileCount} fichier(s) modifié(s)) : {output}");
     return 0;

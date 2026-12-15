@@ -8,33 +8,45 @@ namespace PokeDsStudio.App.ViewModels;
 public partial class TweaksEditorViewModel
 {
     public StartingItemsViewModel StartingItemList { get; private set; } = null!;
-    public bool FrequentPokerusSupported { get; private set; }
-    public bool AnyStartTweakSupported => StartingItemList.IsSupported || FrequentPokerusSupported || DifficultyModeSupported;
+    public bool IsFrequentPokerusSupported { get; private set; }
+    public bool HasSupportedStartTweak => StartingItemList.IsSupported || IsFrequentPokerusSupported || IsDifficultyModeSupported;
+
     /// <summary>Easy and Challenge Modes (B2W2).</summary>
-    public bool DifficultyModeSupported { get; private set; }
+    public bool IsDifficultyModeSupported { get; private set; }
     public IReadOnlyList<string> DifficultyModes => DifficultyMode.Labels;
 
-    [ObservableProperty] private bool _frequentPokerusEnabled;
+    [ObservableProperty] private bool _isFrequentPokerusEnabled;
     [ObservableProperty] private int _difficultyModeIndex;
 
     private void InitStart()
     {
         StartingItemList = new StartingItemsViewModel(_project, Safe(() => StartingItems.IsSupported(_project)));
         if (StartingItemList.IsSupported)
+        {
             StartingItemList.Load(StartingItems.Get(_project));
-        FrequentPokerusSupported = Safe(() => FrequentPokerus.IsSupported(_project));
-        FrequentPokerusEnabled = FrequentPokerusSupported && FrequentPokerus.IsEnabled(_project);
-        DifficultyModeSupported = Safe(() => DifficultyMode.IsSupported(_project));
-        DifficultyModeIndex = DifficultyModeSupported ? (int)DifficultyMode.Get(_project) : 0;
+        }
+
+        IsFrequentPokerusSupported = Safe(() => FrequentPokerus.IsSupported(_project));
+        IsFrequentPokerusEnabled = IsFrequentPokerusSupported && FrequentPokerus.IsEnabled(_project);
+        IsDifficultyModeSupported = Safe(() => DifficultyMode.IsSupported(_project));
+        DifficultyModeIndex = IsDifficultyModeSupported ? (int)DifficultyMode.Get(_project) : 0;
     }
 
     private void ApplyStart()
     {
         if (StartingItemList.IsSupported)
+        {
             StartingItems.Set(_project, StartingItemList.Items); // no effect if the list has not changed
-        if (FrequentPokerusSupported && FrequentPokerus.IsEnabled(_project) != FrequentPokerusEnabled)
-            FrequentPokerus.SetEnabled(_project, FrequentPokerusEnabled);
-        if (DifficultyModeSupported && DifficultyModeIndex >= 0)
+        }
+
+        if (IsFrequentPokerusSupported && FrequentPokerus.IsEnabled(_project) != IsFrequentPokerusEnabled)
+        {
+            FrequentPokerus.SetEnabled(_project, IsFrequentPokerusEnabled);
+        }
+
+        if (IsDifficultyModeSupported && DifficultyModeIndex >= 0)
+        {
             DifficultyMode.Set(_project, (DifficultySetting)DifficultyModeIndex); // no effect if the mode has not changed
+        }
     }
 }

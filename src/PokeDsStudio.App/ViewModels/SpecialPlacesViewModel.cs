@@ -44,7 +44,7 @@ public partial class SpecialPlacesViewModel : ObservableObject
     /// <summary>Names of the allowed values, shared between fields: Berries only for a Berry tree.</summary>
     internal IReadOnlyList<string> Choices(PlaceField f)
     {
-        var all = f.Kind switch
+        IReadOnlyList<string> all = f.Kind switch
         {
             PlaceFieldKind.Species => SpeciesNames,
             PlaceFieldKind.Item => ItemNames,
@@ -52,32 +52,54 @@ public partial class SpecialPlacesViewModel : ObservableObject
             _ => f.Options,
         };
         if (f.Min <= 1 && f.Kind != PlaceFieldKind.Option)
+        {
             return all;
-        if (!_ranges.TryGetValue((f.Kind, f.Min, f.Max), out var range) || f.Kind == PlaceFieldKind.Option)
+        }
+
+        if (!_ranges.TryGetValue((f.Kind, f.Min, f.Max), out IReadOnlyList<string>? range) || f.Kind == PlaceFieldKind.Option)
+        {
             _ranges[(f.Kind, f.Min, f.Max)] = range = [.. all.Skip(f.Min).Take(f.Max - f.Min + 1)];
+        }
+
         return range;
     }
 
     internal Bitmap? GetSprite(int species)
     {
         if (species <= 0 || !_sprites.IsSupported)
-            return null;
-        if (!_spriteCache.TryGetValue(species, out var bmp))
         {
-            try { bmp = Imaging.ToBitmap(_sprites.GetFront(species)); }
-            catch (Exception) { bmp = null; }
+            return null;
+        }
+
+        if (!_spriteCache.TryGetValue(species, out Bitmap? bmp))
+        {
+            try
+            {
+                bmp = Imaging.ToBitmap(_sprites.GetFront(species));
+            }
+            catch (Exception)
+            {
+                bmp = null;
+            }
+
             _spriteCache[species] = bmp;
         }
+
         return bmp;
     }
 
     public void ApplyChanges()
     {
         if (!_places.IsModified)
+        {
             return;
+        }
+
         _places.Save(_project);
-        foreach (var t in Tables)
+        foreach (PlaceTableViewModel t in Tables)
+        {
             t.RefreshAll();
+        }
     }
 }
 
@@ -94,8 +116,11 @@ public partial class PlaceTableViewModel : ObservableObject
         Owner = owner;
         Table = table;
         _all = [.. table.Groups.Select(g => new PlaceGroupViewModel(this, g))];
-        foreach (var g in _all)
+        foreach (PlaceGroupViewModel g in _all)
+        {
             Groups.Add(g);
+        }
+
         Selected = Groups.FirstOrDefault();
     }
 
@@ -117,16 +142,19 @@ public partial class PlaceTableViewModel : ObservableObject
     }
 
     /// <summary>A value changed: the percentages of the whole table depend on it.</summary>
-    internal void NotifyModified(bool shares)
+    internal void NotifyModified(bool isShared)
     {
         OnPropertyChanged(nameof(ModifiedCount));
-        Selected?.Refresh(shares);
+        Selected?.Refresh(isShared);
     }
 
     internal void RefreshAll()
     {
-        foreach (var g in _all)
+        foreach (PlaceGroupViewModel g in _all)
+        {
             g.Refresh(true);
+        }
+
         OnPropertyChanged(nameof(ModifiedCount));
     }
 }
@@ -140,10 +168,12 @@ public partial class PlaceGroupViewModel(PlaceTableViewModel table, PlaceGroup d
     public string Name => data.Name;
     public string Detail => data.Detail;
     public bool IsModified => data.IsModified;
+
     /// <summary>First Pokémon of the place, for the list.</summary>
     public string Summary => string.Join(", ", data.Rows.Select(r => r.Species).OfType<PlaceField>()
         .Where(f => f.Value > 0).Select(Table.Owner.Text).Distinct().Take(4));
     public bool HasSummary => Summary.Length > 0;
+
     /// <summary>Created on first opening: the Safari Zone has nearly 3,000 rows.</summary>
     public IReadOnlyList<PlaceSectionViewModel> Sections =>
         _sections ??= [.. data.Sections.Select(s => new PlaceSectionViewModel(this, s))];
@@ -159,20 +189,30 @@ public partial class PlaceGroupViewModel(PlaceTableViewModel table, PlaceGroup d
     [RelayCommand]
     private void Reset()
     {
-        foreach (var r in data.Rows)
+        foreach (PlaceRow r in data.Rows)
+        {
             r.Reset();
-        foreach (var r in Sections.SelectMany(s => s.Rows))
+        }
+
+        foreach (PlaceRowViewModel r in Sections.SelectMany(s => s.Rows))
+        {
             r.Refresh();
+        }
+
         Table.NotifyModified(true);
     }
 
-    internal void Refresh(bool shares)
+    internal void Refresh(bool isShared)
     {
         OnPropertyChanged(nameof(IsModified));
         OnPropertyChanged(nameof(Summary));
-        if (shares && _sections is not null)
-            foreach (var r in _sections.SelectMany(s => s.Rows))
+        if (isShared && _sections is not null)
+        {
+            foreach (PlaceRowViewModel r in _sections.SelectMany(s => s.Rows))
+            {
                 r.Refresh();
+            }
+        }
     }
 }
 
@@ -203,6 +243,7 @@ public partial class PlaceRowViewModel : ObservableObject
     public bool HasSprite => _data.Species is not null;
     public Bitmap? Sprite => _data.Species is { } f ? Table.Owner.GetSprite(f.Value) : null;
     public bool IsModified => _data.IsModified;
+
     /// <summary>Long rows (Pokéwalker) take the full width, the others sit side by side.</summary>
     public double Width => _data.Fields.Count > 4 ? 900 : 440;
 
@@ -225,8 +266,10 @@ public partial class PlaceRowViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(IsModified));
         OnPropertyChanged(nameof(Sprite));
-        foreach (var f in Fields)
+        foreach (PlaceFieldViewModel f in Fields)
+        {
             f.Refresh();
+        }
     }
 }
 
@@ -241,6 +284,7 @@ public sealed class PlaceFieldViewModel(PlaceRowViewModel row, PlaceField data) 
     public double NumberWidth => Max > 999 ? 76 : 58;
 
     private readonly IReadOnlyList<string> _choices = data.Kind == PlaceFieldKind.Number ? [] : row.Table.Owner.Choices(data);
+
     /// <summary>Value of the first choice: 0 for complete lists.</summary>
     private readonly int _first = data.Min > 1 || data.Kind == PlaceFieldKind.Option ? data.Min : 0;
 
@@ -253,7 +297,9 @@ public sealed class PlaceFieldViewModel(PlaceRowViewModel row, PlaceField data) 
         {
             // -1: the list is cleared (reload); this is not a user choice.
             if (IsChoice && value >= 0 && value < _choices.Count && value + _first != data.Value)
+            {
                 row.Set(data, value + _first);
+            }
         }
     }
 
@@ -263,7 +309,9 @@ public sealed class PlaceFieldViewModel(PlaceRowViewModel row, PlaceField data) 
         set
         {
             if (IsNumber && value is { } v && v != data.Value)
+            {
                 row.Set(data, v);
+            }
         }
     }
 

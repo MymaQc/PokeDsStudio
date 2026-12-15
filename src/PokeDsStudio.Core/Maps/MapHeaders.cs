@@ -9,18 +9,30 @@ namespace PokeDsStudio.Core.Maps;
 /// <summary>Map header: links a map to its matrix, its scripts, its events and its location name.</summary>
 public sealed class MapHeader
 {
+    /// <summary>Index of the header in the header table.</summary>
     public int Index { get; init; }
+
     /// <summary>Map matrix (index into <see cref="GameFile.MapMatrices"/>).</summary>
     public int Matrix { get; init; }
+
+    /// <summary>Number of the map's script file.</summary>
     public int ScriptFile { get; init; }
+
+    /// <summary>Number of the map's level script file.</summary>
     public int LevelScriptFile { get; init; }
+
+    /// <summary>Number of the text bank used by the map.</summary>
     public int TextBank { get; init; }
+
     /// <summary>Event file (index into <see cref="GameFile.MapEvents"/>).</summary>
     public int EventFile { get; init; }
+
     /// <summary>Location name index (location name bank).</summary>
     public int LocationName { get; init; }
+
     /// <summary>Wild encounter file, or -1 if there is none.</summary>
     public int WildEncounters { get; init; }
+
     /// <summary>Internal name of the map ("T01R0101"), only in Diamond/Pearl/Platinum.</summary>
     public string? InternalName { get; init; }
 }
@@ -43,6 +55,7 @@ public static class MapHeaders
 {
     private const string Gen4InternalNames = "fielddata/maptable/mapname.bin";
 
+    /// <summary>Reads all map headers of the ROM, or returns an empty list on failure.</summary>
     public static List<MapHeader> Load(RomProject p)
     {
         try
@@ -58,8 +71,11 @@ public static class MapHeaders
     private static List<MapHeader> ReadGen5(RomProject p)
     {
         if (!p.Has(GameFile.MapHeaders))
+        {
             return [];
-        var data = Narc.Parse(p.Rom.GetFile(p.Paths[GameFile.MapHeaders]))[0];
+        }
+
+        byte[] data = Narc.Parse(p.Rom.GetFile(p.Paths[GameFile.MapHeaders]))[0];
         var list = new List<MapHeader>(data.Length / 48);
         for (int i = 0, o = 0; o + 48 <= data.Length; i++, o += 48)
         {
@@ -76,31 +92,39 @@ public static class MapHeaders
                 LocationName = data[o + 26],
             });
         }
+
         return list;
     }
 
     private static List<MapHeader> ReadGen4(RomProject p)
     {
-        var arm9 = p.GetArm9View();
-        var family = p.Game.Family;
+        byte[] arm9 = p.GetArm9View();
+        GameFamily family = p.Game.Family;
         int encounters = p.Has(GameFile.WildEncounters) ? p.GetNarc(GameFile.WildEncounters).Count : 0;
         int start = EncounterLocations.FindGen4HeaderTable(arm9, family, encounters, out int count);
         if (count == 0)
+        {
             return [];
+        }
 
         byte[]? names = p.Rom.FileExists(Gen4InternalNames) ? p.Rom.GetFile(Gen4InternalNames) : null;
         if (names is not null && names.Length != count * 16)
+        {
             names = null;
+        }
 
-        bool hg = family == GameFamily.HeartGoldSoulSilver;
+        bool isHgss = family == GameFamily.HeartGoldSoulSilver;
         var list = new List<MapHeader>(count);
         for (int i = 0; i < count; i++)
         {
             int o = start + i * 24;
             string? internalName = null;
             if (names is not null)
+            {
                 internalName = System.Text.Encoding.ASCII.GetString(names, i * 16, 16).TrimEnd('\0', ' ');
-            if (hg)
+            }
+
+            if (isHgss)
             {
                 list.Add(new MapHeader
                 {
@@ -131,6 +155,7 @@ public static class MapHeaders
                 });
             }
         }
+
         return list;
     }
 

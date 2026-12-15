@@ -29,13 +29,24 @@ public partial class ComparisonViewModel : ObservableObject
     internal Bitmap? Icon(int species)
     {
         if (species <= 0 || !_icons.IsSupported)
-            return null;
-        if (!_iconCache.TryGetValue(species, out var bmp))
         {
-            try { bmp = Imaging.ToBitmap(_icons.GetIcon(species)); }
-            catch (Exception) { bmp = null; }
+            return null;
+        }
+
+        if (!_iconCache.TryGetValue(species, out Bitmap? bmp))
+        {
+            try
+            {
+                bmp = Imaging.ToBitmap(_icons.GetIcon(species));
+            }
+            catch (Exception)
+            {
+                bmp = null;
+            }
+
             _iconCache[species] = bmp;
         }
+
         return bmp;
     }
 
@@ -46,18 +57,27 @@ public partial class ComparisonViewModel : ObservableObject
     public async Task RefreshAsync()
     {
         if (IsBusy)
+        {
             return;
+        }
+
         if (Prepare is not null)
+        {
             await Prepare();
+        }
+
         IsBusy = true;
         Summary = "Comparaison en cours…";
         try
         {
-            var groups = await Task.Run(() => RomDiff.Compare(RomProject.Open(_project.SourcePath), _project));
+            List<DiffGroup> groups = await Task.Run(() => RomDiff.Compare(RomProject.Open(_project.SourcePath), _project));
             _groups = groups;
             Groups.Clear();
-            foreach (var g in groups)
+            foreach (DiffGroup g in groups)
+            {
                 Groups.Add(new DiffGroupViewModel(this, g));
+            }
+
             SelectedGroup = Groups.FirstOrDefault();
             int changes = groups.Sum(g => g.ChangeCount);
             Summary = groups.Count == 0

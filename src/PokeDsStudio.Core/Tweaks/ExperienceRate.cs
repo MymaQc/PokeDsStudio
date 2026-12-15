@@ -21,18 +21,35 @@ public static class ExperienceRate
     /// <summary>Offered multipliers, as percentages (100 = original game).</summary>
     public static readonly IReadOnlyList<int> SupportedPercents = [50, 100, 150, 200, 300, 400];
 
+    /// <summary>Original experience rate, 100 percent.</summary>
     public const int OriginalPercent = 100;
 
-    private const int Levels = 101, TableSize = Levels * 4;
+    private const int Levels = 101;
+    private const int TableSize = Levels * 4;
 
     /// <summary>Curve of each table (tables 6 and 7 are unused copies of the "medium fast" curve).</summary>
-    private static readonly GrowthRate[] TableCurves =
+    private static readonly GrowthRate[] s_tableCurves =
     [
         GrowthRate.MediumFast, GrowthRate.Erratic, GrowthRate.Fluctuating, GrowthRate.MediumSlow,
         GrowthRate.Fast, GrowthRate.Slow, GrowthRate.MediumFast, GrowthRate.MediumFast,
     ];
 
-    public enum GrowthRate { MediumFast, Erratic, Fluctuating, MediumSlow, Fast, Slow }
+    /// <summary>Experience growth curve of a species.</summary>
+    public enum GrowthRate
+    {
+        /// <summary>Medium Fast growth curve.</summary>
+        MediumFast,
+        /// <summary>Erratic growth curve.</summary>
+        Erratic,
+        /// <summary>Fluctuating growth curve.</summary>
+        Fluctuating,
+        /// <summary>Medium Slow growth curve.</summary>
+        MediumSlow,
+        /// <summary>Fast growth curve.</summary>
+        Fast,
+        /// <summary>Slow growth curve.</summary>
+        Slow,
+    }
 
     /// <summary>Label of a multiplier: "×2 (deux fois plus rapide)".</summary>
     public static string Describe(int percent) => percent switch
@@ -56,9 +73,14 @@ public static class ExperienceRate
             Games.GameFamily.HeartGoldSoulSilver => ["a/0/0/3"],
             _ => ["a/0/1/7"],
         };
-        foreach (var path in known)
+        foreach (string path in known)
+        {
             if (p.Rom.FileExists(path) && TryParse(p.Rom.GetFile(path)) is not null)
+            {
                 return path;
+            }
+        }
+
         return null;
     }
 
@@ -67,15 +89,20 @@ public static class ExperienceRate
         try
         {
             var narc = Narc.Parse(data);
-            if (narc.Count != TableCurves.Length || narc.Files.Any(f => f.Length != TableSize))
+            if (narc.Count != s_tableCurves.Length || narc.Files.Any(f => f.Length != TableSize))
+            {
                 return null;
+            }
             // Recognition by shape: level 1 at 0 and increasing curve.
             for (int t = 0; t < narc.Count; t++)
             {
-                var v = Read(narc[t]);
+                uint[] v = Read(narc[t]);
                 if (v[1] != 0 || Enumerable.Range(2, Levels - 2).Any(l => v[l] <= v[l - 1]))
+                {
                     return null;
+                }
             }
+
             return narc;
         }
         catch (Exception)
@@ -84,17 +111,26 @@ public static class ExperienceRate
         }
     }
 
+    /// <summary>True if the experience tables were found in this ROM.</summary>
     public static bool IsSupported(RomProject p) => FindPath(p) is not null;
 
     /// <summary>Current multiplier (percentage), or null if the curves were modified in another way.</summary>
     public static int? GetPercent(RomProject p)
     {
         if (FindPath(p) is not { } path)
+        {
             return null;
+        }
+
         var narc = Narc.Parse(p.Rom.GetFile(path));
         foreach (int percent in SupportedPercents)
-            if (Enumerable.Range(0, narc.Count).All(t => Read(narc[t]).SequenceEqual(Table(TableCurves[t], percent))))
+        {
+            if (Enumerable.Range(0, narc.Count).All(t => Read(narc[t]).SequenceEqual(Table(s_tableCurves[t], percent))))
+            {
                 return percent;
+            }
+        }
+
         return null;
     }
 
@@ -102,19 +138,29 @@ public static class ExperienceRate
     public static bool SetPercent(RomProject p, int percent)
     {
         if (!SupportedPercents.Contains(percent))
+        {
             throw new ArgumentOutOfRangeException(nameof(percent), $"Multiplicateur non pris en charge : {percent} %.");
-        var path = FindPath(p) ?? throw new NotSupportedException("Courbes d'expérience introuvables dans cette ROM.");
+        }
+
+        string path = FindPath(p) ?? throw new NotSupportedException("Courbes d'expérience introuvables dans cette ROM.");
         if (GetPercent(p) == percent)
+        {
             return false;
+        }
+
         var narc = Narc.Parse(p.Rom.GetFile(path));
         for (int t = 0; t < narc.Count; t++)
         {
-            var data = new byte[TableSize];
-            var values = Table(TableCurves[t], percent);
+            byte[] data = new byte[TableSize];
+            uint[] values = Table(s_tableCurves[t], percent);
             for (int l = 0; l < Levels; l++)
+            {
                 BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4 * l), values[l]);
+            }
+
             narc[t] = data;
         }
+
         p.Rom.SetFile(path, narc.ToBytes());
         return true;
     }
@@ -122,13 +168,14 @@ public static class ExperienceRate
     /// <summary>"Level → total experience" curve (levels 0 to 100) divided by the multiplier.</summary>
     public static uint[] Table(GrowthRate rate, int percent)
     {
-        var values = new uint[Levels];
+        uint[] values = new uint[Levels];
         for (int level = 2; level < Levels; level++)
         {
             long v = Formula(rate, level) * 100 / percent;
             // Always strictly increasing, even for a high multiplier at the first levels.
             values[level] = (uint)Math.Max(v, values[level - 1] + 1);
         }
+
         return values;
     }
 
@@ -136,7 +183,10 @@ public static class ExperienceRate
     public static long Formula(GrowthRate rate, int n)
     {
         if (n <= 1)
+        {
             return 0;
+        }
+
         long n3 = (long)n * n * n;
         return rate switch
         {

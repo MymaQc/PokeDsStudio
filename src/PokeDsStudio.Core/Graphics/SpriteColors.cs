@@ -12,8 +12,11 @@ internal static class SpriteColors
     public static (byte[] Indices, List<uint> Palette) Resolve(PngImage png, uint[] oldPalette, int maxColors)
     {
         if (png.Indices is { } indices && png.Palette is { } p && p.Length <= maxColors)
+        {
             return ((byte[])indices.Clone(), Enumerable.Range(0, maxColors)
                 .Select(i => i < p.Length ? NcgrEncoding.ToDsColor(p[i]) : oldPalette[i]).ToList());
+        }
+
         return PokemonSpriteEditor.MapColors(png.Image, oldPalette, maxColors);
     }
 }

@@ -3,21 +3,33 @@ namespace PokeDsStudio.Core.Games;
 /// <summary>Game data identified by a role rather than a path (which varies from game to game).</summary>
 public enum GameFile
 {
+    /// <summary>Base stats and other per-species data.</summary>
     PokemonPersonal,
+    /// <summary>Evolution data.</summary>
     Evolutions,
+    /// <summary>Level-up move lists.</summary>
     Learnsets,
+    /// <summary>Move data.</summary>
     Moves,
+    /// <summary>Item data.</summary>
     Items,
+    /// <summary>Trainer data.</summary>
     TrainerData,
+    /// <summary>Trainers' Pokémon teams.</summary>
     TrainerPokemon,
     /// <summary>"System" text (Pokémon names, moves, items…). In Gen 4, all the text.</summary>
     TextSystem,
     /// <summary>Dialogue text (Gen 5 only).</summary>
     TextStory,
+    /// <summary>Wild Pokémon encounters.</summary>
     WildEncounters,
+    /// <summary>Script files.</summary>
     Scripts,
+    /// <summary>Pokémon sprite graphics.</summary>
     PokemonSprites,
+    /// <summary>Pokémon menu icon graphics.</summary>
     PokemonIcons,
+    /// <summary>Item icon graphics.</summary>
     ItemIcons,
     /// <summary>
     /// Pokédex data. Gen 4: heights (file 0) and weights (file 1) as u32 per species, then sort lists
@@ -63,7 +75,7 @@ public sealed record TextBankIndices(
 /// </summary>
 public static class GameFiles
 {
-    private static readonly Dictionary<GameFile, string> DiamondPearlCommon = new()
+    private static readonly Dictionary<GameFile, string> s_diamondPearlCommon = new()
     {
         [GameFile.Evolutions] = "poketool/personal/evo.narc",
         [GameFile.Learnsets] = "poketool/personal/wotbl.narc",
@@ -84,7 +96,7 @@ public static class GameFiles
         [GameFile.MapLand] = "fielddata/land_data/land_data_release.narc",
     };
 
-    private static readonly Dictionary<GameFile, string> Platinum = new()
+    private static readonly Dictionary<GameFile, string> s_platinum = new()
     {
         [GameFile.PokemonPersonal] = "poketool/personal/pl_personal.narc",
         [GameFile.Evolutions] = "poketool/personal/evo.narc",
@@ -111,7 +123,7 @@ public static class GameFiles
         [GameFile.MapLand] = "fielddata/land_data/land_data.narc",
     };
 
-    private static readonly Dictionary<GameFile, string> HeartGoldSoulSilver = new()
+    private static readonly Dictionary<GameFile, string> s_heartGoldSoulSilver = new()
     {
         [GameFile.PokemonPersonal] = "a/0/0/2",
         [GameFile.Evolutions] = "a/0/3/4",
@@ -134,7 +146,7 @@ public static class GameFiles
         [GameFile.MapLand] = "a/0/6/5",
     };
 
-    private static readonly Dictionary<GameFile, string> Gen5Common = new()
+    private static readonly Dictionary<GameFile, string> s_gen5Common = new()
     {
         [GameFile.PokemonPersonal] = "a/0/1/6",
         [GameFile.Learnsets] = "a/0/1/8",
@@ -151,11 +163,12 @@ public static class GameFiles
         [GameFile.MapHeaders] = "a/0/1/2",
     };
 
+    /// <summary>Returns the NitroFS path of each game file for the given game.</summary>
     public static IReadOnlyDictionary<GameFile, string> For(GameInfo game)
     {
-        var map = game.Family switch
+        Dictionary<GameFile, string> map = game.Family switch
         {
-            GameFamily.DiamondPearl => new Dictionary<GameFile, string>(DiamondPearlCommon)
+            GameFamily.DiamondPearl => new Dictionary<GameFile, string>(s_diamondPearlCommon)
             {
                 [GameFile.PokemonPersonal] = game.Version == GameVersion.Pearl
                     ? "poketool/personal_pearl/personal.narc"
@@ -164,12 +177,12 @@ public static class GameFiles
                     ? "fielddata/encountdata/p_enc_data.narc"
                     : "fielddata/encountdata/d_enc_data.narc",
             },
-            GameFamily.Platinum => new Dictionary<GameFile, string>(Platinum),
-            GameFamily.HeartGoldSoulSilver => new Dictionary<GameFile, string>(HeartGoldSoulSilver)
+            GameFamily.Platinum => new Dictionary<GameFile, string>(s_platinum),
+            GameFamily.HeartGoldSoulSilver => new Dictionary<GameFile, string>(s_heartGoldSoulSilver)
             {
                 [GameFile.WildEncounters] = game.Version == GameVersion.HeartGold ? "a/0/3/7" : "a/1/3/6",
             },
-            GameFamily.BlackWhite => new Dictionary<GameFile, string>(Gen5Common)
+            GameFamily.BlackWhite => new Dictionary<GameFile, string>(s_gen5Common)
             {
                 [GameFile.TrainerData] = "a/0/9/2",
                 [GameFile.TrainerPokemon] = "a/0/9/3",
@@ -181,7 +194,7 @@ public static class GameFiles
                 [GameFile.FacilityPokemon] = "a/2/1/4",
                 [GameFile.MapEvents] = "a/1/2/5",
             },
-            _ => new Dictionary<GameFile, string>(Gen5Common)
+            _ => new Dictionary<GameFile, string>(s_gen5Common)
             {
                 [GameFile.TrainerData] = "a/0/9/1",
                 [GameFile.TrainerPokemon] = "a/0/9/2",

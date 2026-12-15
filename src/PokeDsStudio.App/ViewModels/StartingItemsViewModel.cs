@@ -11,10 +11,10 @@ public partial class StartingItemsViewModel : ObservableObject
 {
     private const int RareCandy = 50;
 
-    public StartingItemsViewModel(RomProject project, bool supported)
+    public StartingItemsViewModel(RomProject project, bool isSupported)
     {
-        IsSupported = supported;
-        ItemNames = supported ? [.. project.ItemNames] : [];
+        IsSupported = isSupported;
+        ItemNames = isSupported ? [.. project.ItemNames] : [];
         Entries.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(IsEmpty));
@@ -35,8 +35,10 @@ public partial class StartingItemsViewModel : ObservableObject
     public void Load(IEnumerable<StartingItem> items)
     {
         Entries.Clear();
-        foreach (var i in items.Take(StartingItems.MaxEntries))
+        foreach (StartingItem i in items.Take(StartingItems.MaxEntries))
+        {
             Entries.Add(new StartingItemEntry(this, i.Item, i.Quantity));
+        }
     }
 
     private bool CanAdd() => Entries.Count < StartingItems.MaxEntries;

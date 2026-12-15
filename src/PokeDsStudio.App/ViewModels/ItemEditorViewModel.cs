@@ -29,9 +29,9 @@ public partial class ItemEditorViewModel : ObservableObject
         Pockets = ItemData.PocketNames(project.Game.Generation);
         HasIcons = project.Has(Core.Games.GameFile.ItemIcons);
 
-        var data = project.LoadItemData();
-        var names = project.ItemNames;
-        var index = project.GetItemIndex();
+        List<ItemData> data = project.LoadItemData();
+        IReadOnlyList<string> names = project.ItemNames;
+        IReadOnlyList<ItemIndexEntry> index = project.GetItemIndex();
         // Several item numbers can share the same data (unused items in Gen 4).
         var shareCount = index.GroupBy(e => e.DataIndex).ToDictionary(g => g.Key, g => g.Count());
         _all = index
@@ -64,7 +64,9 @@ public partial class ItemEditorViewModel : ObservableObject
     public void ApplyChanges()
     {
         if (_modified.Count > 0)
+        {
             _project.SaveItemData(_modified);
+        }
     }
 }
 
@@ -72,7 +74,7 @@ public partial class ItemEntryViewModel : ObservableObject
 {
     private readonly ItemEditorViewModel _owner;
     private Bitmap? _icon;
-    private bool _iconLoaded;
+    private bool _isIconLoaded;
 
     public ItemIndexEntry Entry { get; }
     public ItemData Data { get; }
@@ -101,11 +103,12 @@ public partial class ItemEntryViewModel : ObservableObject
     {
         get
         {
-            if (!_iconLoaded)
+            if (!_isIconLoaded)
             {
                 _icon = _owner.LoadIcon(Index);
-                _iconLoaded = true;
+                _isIconLoaded = true;
             }
+
             return _icon;
         }
     }
@@ -127,34 +130,186 @@ public partial class ItemEntryViewModel : ObservableObject
             int max = _owner.Generation == 5 ? 655350 : 65535;
             int v = Math.Clamp(value, 0, max);
             if (_owner.Generation == 5)
+            {
                 v -= v % 10;
-            if (v != Data.Price) { Data.Price = v; Changed(); }
+            }
+
+            if (v != Data.Price)
+            {
+                Data.Price = v;
+                Changed();
+            }
         }
     }
-    public int HoldEffect { get => Data.HoldEffect; set { if (B(value) != Data.HoldEffect) { Data.HoldEffect = B(value); Changed(); } } }
-    public int HoldEffectParam { get => Data.HoldEffectParam; set { if (B(value) != Data.HoldEffectParam) { Data.HoldEffectParam = B(value); Changed(); } } }
-    public int PluckEffect { get => Data.PluckEffect; set { if (B(value) != Data.PluckEffect) { Data.PluckEffect = B(value); Changed(); } } }
-    public int FlingEffect { get => Data.FlingEffect; set { if (B(value) != Data.FlingEffect) { Data.FlingEffect = B(value); Changed(); } } }
-    public int FlingPower { get => Data.FlingPower; set { if (B(value) != Data.FlingPower) { Data.FlingPower = B(value); Changed(); } } }
-    public int NaturalGiftPower { get => Data.NaturalGiftPower; set { if (B(value) != Data.NaturalGiftPower) { Data.NaturalGiftPower = B(value); Changed(); } } }
+
+    public int HoldEffect
+    {
+        get => Data.HoldEffect;
+        set
+        {
+            if (B(value) != Data.HoldEffect)
+            {
+                Data.HoldEffect = B(value);
+                Changed();
+            }
+        }
+    }
+
+    public int HoldEffectParam
+    {
+        get => Data.HoldEffectParam;
+        set
+        {
+            if (B(value) != Data.HoldEffectParam)
+            {
+                Data.HoldEffectParam = B(value);
+                Changed();
+            }
+        }
+    }
+
+    public int PluckEffect
+    {
+        get => Data.PluckEffect;
+        set
+        {
+            if (B(value) != Data.PluckEffect)
+            {
+                Data.PluckEffect = B(value);
+                Changed();
+            }
+        }
+    }
+
+    public int FlingEffect
+    {
+        get => Data.FlingEffect;
+        set
+        {
+            if (B(value) != Data.FlingEffect)
+            {
+                Data.FlingEffect = B(value);
+                Changed();
+            }
+        }
+    }
+
+    public int FlingPower
+    {
+        get => Data.FlingPower;
+        set
+        {
+            if (B(value) != Data.FlingPower)
+            {
+                Data.FlingPower = B(value);
+                Changed();
+            }
+        }
+    }
+
+    public int NaturalGiftPower
+    {
+        get => Data.NaturalGiftPower;
+        set
+        {
+            if (B(value) != Data.NaturalGiftPower)
+            {
+                Data.NaturalGiftPower = B(value);
+                Changed();
+            }
+        }
+    }
+
     /// <summary>Natural Gift type (31 = none, outside the type list).</summary>
     public int NaturalGiftType
     {
         get => Data.NaturalGiftType;
-        set { if (value >= 0 && value <= 31 && value != Data.NaturalGiftType) { Data.NaturalGiftType = (byte)value; Changed(); } }
+        set
+        {
+            if (value >= 0 && value <= 31 && value != Data.NaturalGiftType)
+            {
+                Data.NaturalGiftType = (byte)value;
+                Changed();
+            }
+        }
     }
+
     public int Pocket
     {
         get => Data.Pocket;
-        set { if (value >= 0 && value <= 15 && value != Data.Pocket) { Data.Pocket = (byte)value; Changed(); } }
+        set
+        {
+            if (value >= 0 && value <= 15 && value != Data.Pocket)
+            {
+                Data.Pocket = (byte)value;
+                Changed();
+            }
+        }
     }
+
     public int BattlePocket
     {
         get => Data.BattlePocket;
-        set { var v = (byte)Math.Clamp(value, 0, 31); if (v != Data.BattlePocket) { Data.BattlePocket = v; Changed(); } }
+        set
+        {
+            byte v = (byte)Math.Clamp(value, 0, 31);
+            if (v != Data.BattlePocket)
+            {
+                Data.BattlePocket = v;
+                Changed();
+            }
+        }
     }
-    public int FieldUseFunction { get => Data.FieldUseFunction; set { if (B(value) != Data.FieldUseFunction) { Data.FieldUseFunction = B(value); Changed(); } } }
-    public int BattleUseCategory { get => Data.BattleUseCategory; set { if (B(value) != Data.BattleUseCategory) { Data.BattleUseCategory = B(value); Changed(); } } }
-    public bool PreventToss { get => Data.PreventToss; set { if (value != Data.PreventToss) { Data.PreventToss = value; Changed(); } } }
-    public bool CanRegister { get => Data.CanRegister; set { if (value != Data.CanRegister) { Data.CanRegister = value; Changed(); } } }
+
+    public int FieldUseFunction
+    {
+        get => Data.FieldUseFunction;
+        set
+        {
+            if (B(value) != Data.FieldUseFunction)
+            {
+                Data.FieldUseFunction = B(value);
+                Changed();
+            }
+        }
+    }
+
+    public int BattleUseCategory
+    {
+        get => Data.BattleUseCategory;
+        set
+        {
+            if (B(value) != Data.BattleUseCategory)
+            {
+                Data.BattleUseCategory = B(value);
+                Changed();
+            }
+        }
+    }
+
+    public bool IsTossPrevented
+    {
+        get => Data.IsTossPrevented;
+        set
+        {
+            if (value != Data.IsTossPrevented)
+            {
+                Data.IsTossPrevented = value;
+                Changed();
+            }
+        }
+    }
+
+    public bool CanRegister
+    {
+        get => Data.CanRegister;
+        set
+        {
+            if (value != Data.CanRegister)
+            {
+                Data.CanRegister = value;
+                Changed();
+            }
+        }
+    }
 }

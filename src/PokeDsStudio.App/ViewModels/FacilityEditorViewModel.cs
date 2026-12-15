@@ -18,9 +18,12 @@ public partial class FacilitiesViewModel : ObservableObject
 
     public FacilitiesViewModel(RomProject project, PokemonSprites sprites)
     {
-        var all = BattleFacility.LoadAll(project);
+        List<BattleFacility> all = BattleFacility.LoadAll(project);
         if (all.Count == 0)
+        {
             throw new NotSupportedException("format des installations de combat inattendu");
+        }
+
         Editors = [.. all.Select(f => new FacilityEditorViewModel(project, sprites, f))];
         _selected = Editors[0];
     }
@@ -30,8 +33,10 @@ public partial class FacilitiesViewModel : ObservableObject
 
     public void ApplyChanges()
     {
-        foreach (var e in Editors)
+        foreach (FacilityEditorViewModel e in Editors)
+        {
             e.ApplyChanges();
+        }
     }
 }
 
@@ -52,6 +57,7 @@ public partial class FacilityEditorViewModel : ObservableObject
     [ObservableProperty] private string _trainerFilter = "";
     [ObservableProperty] private FacilitySetViewModel? _selectedSet;
     [ObservableProperty] private FacilityTrainerViewModel? _selectedTrainer;
+
     /// <summary>Inner tab: 0 = Pokémon sets, 1 = trainers.</summary>
     [ObservableProperty] private int _selectedTab;
 
@@ -84,13 +90,17 @@ public partial class FacilityEditorViewModel : ObservableObject
         var classes = project.TrainerClassNames().Select(TrainerEditorViewModel.CleanName).ToList();
 
         // Trainers that use each set.
-        var users = _data.Pokemon.Select(_ => new List<BattleFacility.FacilityTrainer>()).ToArray();
-        foreach (var t in _data.Trainers)
+        List<BattleFacility.FacilityTrainer>[] users = _data.Pokemon.Select(_ => new List<BattleFacility.FacilityTrainer>()).ToArray();
+        foreach (BattleFacility.FacilityTrainer t in _data.Trainers)
+        {
             foreach (int i in t.PokemonIndices.Distinct())
+            {
                 users[i].Add(t);
+            }
+        }
 
         // PWT: trainers absent from this series all have the same filler team.
-        var filler = data.Source.HasClasses ? null : _data.Trainers.GroupBy(t => string.Join(",", t.PokemonIndices.Skip(1))).MaxBy(g => g.Count())?.Select(t => t.Index).ToHashSet();
+        HashSet<int>? filler = data.Source.HasClasses ? null : _data.Trainers.GroupBy(t => string.Join(",", t.PokemonIndices.Skip(1))).MaxBy(g => g.Count())?.Select(t => t.Index).ToHashSet();
         _allSets = _data.Pokemon.Where(m => m.Index > 0 && (m.Species > 0 || data.Source.IsMainFacility))
             .Select(m => new FacilitySetViewModel(this, m, users[m.Index])).ToList();
         var byIndex = _allSets.ToDictionary(s => s.Index);
@@ -113,12 +123,20 @@ public partial class FacilityEditorViewModel : ObservableObject
 
     internal Bitmap? Icon(int species)
     {
-        if (!_iconCache.TryGetValue(species, out var bmp))
+        if (!_iconCache.TryGetValue(species, out Bitmap? bmp))
         {
-            try { bmp = _icons.IsSupported ? Imaging.ToBitmap(_icons.GetIcon(species)) : null; }
-            catch (Exception) { bmp = null; }
+            try
+            {
+                bmp = _icons.IsSupported ? Imaging.ToBitmap(_icons.GetIcon(species)) : null;
+            }
+            catch (Exception)
+            {
+                bmp = null;
+            }
+
             _iconCache[species] = bmp;
         }
+
         return bmp;
     }
 
@@ -141,9 +159,15 @@ public partial class FacilityEditorViewModel : ObservableObject
     private void OpenSet(FacilitySetViewModel? set)
     {
         if (set is null)
+        {
             return;
+        }
+
         if (!Sets.Contains(set))
+        {
             SetFilter = "";
+        }
+
         SelectedSet = set;
         SelectedTab = 0;
     }
@@ -156,10 +180,16 @@ public partial class FacilityEditorViewModel : ObservableObject
     public void ApplyChanges()
     {
         if (ModifiedCount == 0)
+        {
             return;
+        }
+
         _data.Save(_project);
-        foreach (var s in _allSets)
+        foreach (FacilitySetViewModel s in _allSets)
+        {
             s.MarkSaved();
+        }
+
         NotifyModified();
     }
 }
@@ -174,6 +204,7 @@ public partial class FacilitySetViewModel : ObservableObject
     public FacilityEditorViewModel Owner { get; }
     public BattleFacility.FacilityPokemon Data { get; }
     public IReadOnlyList<FacilityMoveViewModel> Moves { get; }
+
     /// <summary>Trainers that can use this set (text).</summary>
     public string UsedBy { get; }
 
@@ -210,6 +241,7 @@ public partial class FacilitySetViewModel : ObservableObject
                 _sprite = Imaging.ToBitmap(Owner.Sprites.GetFront(Data.Species));
                 _spriteSpecies = Data.Species;
             }
+
             return _sprite;
         }
     }
@@ -217,8 +249,11 @@ public partial class FacilitySetViewModel : ObservableObject
     public bool Matches(string filter)
     {
         if (string.IsNullOrWhiteSpace(filter))
+        {
             return true;
-        var f = filter.Trim();
+        }
+
+        string f = filter.Trim();
         return Display.Contains(f, StringComparison.CurrentCultureIgnoreCase)
                || Summary.Contains(f, StringComparison.CurrentCultureIgnoreCase)
                || Index.ToString() == f.TrimStart('#').TrimStart('0');
@@ -228,8 +263,11 @@ public partial class FacilitySetViewModel : ObservableObject
 
     internal void Changed(params string[] names)
     {
-        foreach (var n in names)
+        foreach (string n in names)
+        {
             OnPropertyChanged(n);
+        }
+
         OnPropertyChanged(nameof(MovesSummary));
         Owner.NotifyModified();
     }
@@ -240,7 +278,10 @@ public partial class FacilitySetViewModel : ObservableObject
         set
         {
             if (value < 1 || value > Owner.SpeciesCount || value == Data.Species)
+            {
                 return;
+            }
+
             Data.Species = value;
             Data.Form = 0;
             Changed(nameof(Species), nameof(Display), nameof(Sprite), nameof(Icon), nameof(FormText));
@@ -253,7 +294,10 @@ public partial class FacilitySetViewModel : ObservableObject
         set
         {
             if (value < 0 || value >= Owner.ItemNames.Count || value == Data.Item)
+            {
                 return;
+            }
+
             Data.Item = value;
             Changed(nameof(Item), nameof(Summary));
         }
@@ -265,7 +309,10 @@ public partial class FacilitySetViewModel : ObservableObject
         set
         {
             if (value < 0 || value >= Owner.Natures.Count || value == Data.Nature)
+            {
                 return;
+            }
+
             Data.Nature = value;
             Changed(nameof(Nature));
         }
@@ -293,7 +340,10 @@ public partial class FacilityMoveViewModel : ObservableObject
         set
         {
             if (value < 0 || value >= _set.Owner.MoveNames.Count || value == _set.Data.Moves[_slot])
+            {
                 return;
+            }
+
             _set.Data.Moves[_slot] = value;
             OnPropertyChanged();
             _set.Changed();
@@ -325,8 +375,11 @@ public partial class FacilityTrainerViewModel : ObservableObject
     public bool Matches(string filter)
     {
         if (string.IsNullOrWhiteSpace(filter))
+        {
             return true;
-        var f = filter.Trim();
+        }
+
+        string f = filter.Trim();
         return Display.Contains(f, StringComparison.CurrentCultureIgnoreCase)
                || Data.Index.ToString() == f.TrimStart('#').TrimStart('0')
                || Sets.Any(s => s.Display.Equals(f, StringComparison.CurrentCultureIgnoreCase));

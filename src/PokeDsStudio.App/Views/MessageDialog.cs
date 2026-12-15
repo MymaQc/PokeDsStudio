@@ -11,7 +11,7 @@ namespace PokeDsStudio.App.Views;
 /// </summary>
 public sealed class MessageDialog : Window
 {
-    private bool _result;
+    private bool _isConfirmed;
 
     private MessageDialog(string title, string message, IReadOnlyList<string>? items, string primary, string? secondary)
     {
@@ -35,8 +35,13 @@ public sealed class MessageDialog : Window
             cancel.Click += (_, _) => Close();
             buttons.Children.Add(cancel);
         }
+
         var ok = new Button { Content = primary, IsDefault = true, Classes = { "accent" } };
-        ok.Click += (_, _) => { _result = true; Close(); };
+        ok.Click += (_, _) =>
+        {
+            _isConfirmed = true;
+            Close();
+        };
         buttons.Children.Add(ok);
 
         var root = new DockPanel { Margin = new Thickness(20) };
@@ -48,10 +53,14 @@ public sealed class MessageDialog : Window
         if (items is { Count: > 0 })
         {
             var list = new StackPanel { Spacing = 6 };
-            foreach (var item in items)
+            foreach (string item in items)
+            {
                 list.Children.Add(new TextBlock { Text = item, TextWrapping = TextWrapping.Wrap });
+            }
+
             body.Children.Add(new ScrollViewer { Content = list, MaxHeight = 420 });
         }
+
         root.Children.Add(body);
         Content = root;
     }
@@ -61,6 +70,6 @@ public sealed class MessageDialog : Window
     {
         var dialog = new MessageDialog(title, message, items, primary, secondary);
         await dialog.ShowDialog(owner);
-        return dialog._result;
+        return dialog._isConfirmed;
     }
 }

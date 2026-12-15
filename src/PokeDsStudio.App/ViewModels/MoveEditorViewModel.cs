@@ -32,7 +32,7 @@ public partial class MoveEditorViewModel : ObservableObject
         _project = project;
         TypeNames = project.TypeNames.ToList();
         Texts = MoveTexts.Load(project);
-        var names = project.MoveNames;
+        IReadOnlyList<string> names = project.MoveNames;
         // Entries beyond the names (Gen 4: 468-470) are internal moves with no name.
         _all = project.LoadMoves()
             .Where(m => m.Index > 0 && m.IsValid)
@@ -60,7 +60,9 @@ public partial class MoveEditorViewModel : ObservableObject
     {
         var modified = _all.Where(e => e.IsModified).Select(e => e.Data).ToList();
         if (modified.Count > 0)
+        {
             _project.SaveMoves(modified);
+        }
     }
 }
 
@@ -84,7 +86,10 @@ public partial class MoveFlagViewModel : ObservableObject
         set
         {
             if (value == IsChecked)
+            {
                 return;
+            }
+
             _owner.SetFlags(value ? _owner.Data.Flags | Mask : _owner.Data.Flags & ~Mask);
             OnPropertyChanged();
         }
@@ -97,6 +102,7 @@ public partial class MoveEntryViewModel : ObservableObject
 
     public MoveData Data { get; }
     private string _name;
+
     /// <summary>The move has a line in the name and description banks (it is not an internal move).</summary>
     public bool HasText { get; }
     public int Index => Data.Index;
@@ -122,7 +128,10 @@ public partial class MoveEntryViewModel : ObservableObject
         {
             value = value.Trim();
             if (!HasText || value.Length == 0 || value == _name)
+            {
                 return;
+            }
+
             _name = value;
             _owner.Texts.SetName(Index, value);
             OnPropertyChanged();
@@ -137,18 +146,21 @@ public partial class MoveEntryViewModel : ObservableObject
     /// <summary>Game description, with real line breaks ("\n" in the game texts).</summary>
     public string Description
     {
-        get => HasText ? EscapedNewLine.Replace(_owner.Texts.Description(Index), "\n") : "";
+        get => HasText ? s_escapedNewLine.Replace(_owner.Texts.Description(Index), "\n") : "";
         set
         {
             if (!HasText || value == Description)
+            {
                 return;
+            }
+
             _owner.Texts.SetDescription(Index, value.Replace("\r\n", "\n").Replace("\r", "").Replace("\n", @"\n"));
             OnPropertyChanged();
         }
     }
 
     /// <summary>A "\n" not preceded by a backslash ("\\n" is a literal "\" followed by an n).</summary>
-    private static readonly System.Text.RegularExpressions.Regex EscapedNewLine = new(@"(?<!\\)\\n");
+    private static readonly System.Text.RegularExpressions.Regex s_escapedNewLine = new(@"(?<!\\)\\n");
 
     public bool Matches(string filter) =>
         string.IsNullOrWhiteSpace(filter) ||
@@ -187,47 +199,247 @@ public partial class MoveEntryViewModel : ObservableObject
         : $"{CategoryName} · Puissance {Data.Power} · {Data.PP} PP";
     public string FlagsHex => $"0x{Data.Flags:X}";
 
-    public int Type { get => Data.Type; set { if (value >= 0 && value != Data.Type) { Data.Type = (byte)value; Changed(); } } }
-    public int Category { get => (int)Data.Category; set { if (value >= 0 && value <= 2 && value != (int)Data.Category) { Data.Category = (MoveCategory)value; Changed(); } } }
-    public int Power { get => Data.Power; set { if (B(value) != Data.Power) { Data.Power = B(value); Changed(); } } }
+    public int Type
+    {
+        get => Data.Type;
+        set
+        {
+            if (value >= 0 && value != Data.Type)
+            {
+                Data.Type = (byte)value;
+                Changed();
+            }
+        }
+    }
+
+    public int Category
+    {
+        get => (int)Data.Category;
+        set
+        {
+            if (value >= 0 && value <= 2 && value != (int)Data.Category)
+            {
+                Data.Category = (MoveCategory)value;
+                Changed();
+            }
+        }
+    }
+
+    public int Power
+    {
+        get => Data.Power;
+        set
+        {
+            if (B(value) != Data.Power)
+            {
+                Data.Power = B(value);
+                Changed();
+            }
+        }
+    }
+
     /// <summary>Accuracy in % (0 = never misses).</summary>
-    public int Accuracy { get => Data.Accuracy; set { if (B(value) != Data.Accuracy) { Data.Accuracy = B(value); Changed(); } } }
-    public int PP { get => Data.PP; set { if (B(value) != Data.PP) { Data.PP = B(value); Changed(); } } }
+    public int Accuracy
+    {
+        get => Data.Accuracy;
+        set
+        {
+            if (B(value) != Data.Accuracy)
+            {
+                Data.Accuracy = B(value);
+                Changed();
+            }
+        }
+    }
+
+    public int PP
+    {
+        get => Data.PP;
+        set
+        {
+            if (B(value) != Data.PP)
+            {
+                Data.PP = B(value);
+                Changed();
+            }
+        }
+    }
+
     public int Priority
     {
         get => Data.Priority;
-        set { var v = (sbyte)Math.Clamp(value, -7, 7); if (v != Data.Priority) { Data.Priority = v; Changed(); } }
+        set
+        {
+            sbyte v = (sbyte)Math.Clamp(value, -7, 7);
+            if (v != Data.Priority)
+            {
+                Data.Priority = v;
+                Changed();
+            }
+        }
     }
-    public int EffectChance { get => Data.EffectChance; set { if (B(value) != Data.EffectChance) { Data.EffectChance = B(value); Changed(); } } }
+
+    public int EffectChance
+    {
+        get => Data.EffectChance;
+        set
+        {
+            if (B(value) != Data.EffectChance)
+            {
+                Data.EffectChance = B(value);
+                Changed();
+            }
+        }
+    }
+
     public int Effect
     {
         get => Data.Effect;
-        set { var v = (ushort)Math.Clamp(value, 0, 65535); if (v != Data.Effect) { Data.Effect = v; Changed(); } }
+        set
+        {
+            ushort v = (ushort)Math.Clamp(value, 0, 65535);
+            if (v != Data.Effect)
+            {
+                Data.Effect = v;
+                Changed();
+            }
+        }
     }
+
     public int Target
     {
         get => Data.Target;
-        set { var v = (ushort)Math.Clamp(value, 0, 65535); if (v != Data.Target) { Data.Target = v; Changed(); } }
+        set
+        {
+            ushort v = (ushort)Math.Clamp(value, 0, 65535);
+            if (v != Data.Target)
+            {
+                Data.Target = v;
+                Changed();
+            }
+        }
     }
 
     // Gen 5 only
-    public int CritStage { get => Data.CritStage; set { if (B(value) != Data.CritStage) { Data.CritStage = B(value); Changed(); } } }
-    public int FlinchChance { get => Data.FlinchChance; set { if (B(value) != Data.FlinchChance) { Data.FlinchChance = B(value); Changed(); } } }
-    public int MinHits { get => Data.MinHits; set { var v = (byte)Math.Clamp(value, 0, 15); if (v != Data.MinHits) { Data.MinHits = v; Changed(); } } }
-    public int MaxHits { get => Data.MaxHits; set { var v = (byte)Math.Clamp(value, 0, 15); if (v != Data.MaxHits) { Data.MaxHits = v; Changed(); } } }
+    public int CritStage
+    {
+        get => Data.CritStage;
+        set
+        {
+            if (B(value) != Data.CritStage)
+            {
+                Data.CritStage = B(value);
+                Changed();
+            }
+        }
+    }
+
+    public int FlinchChance
+    {
+        get => Data.FlinchChance;
+        set
+        {
+            if (B(value) != Data.FlinchChance)
+            {
+                Data.FlinchChance = B(value);
+                Changed();
+            }
+        }
+    }
+
+    public int MinHits
+    {
+        get => Data.MinHits;
+        set
+        {
+            byte v = (byte)Math.Clamp(value, 0, 15);
+            if (v != Data.MinHits)
+            {
+                Data.MinHits = v;
+                Changed();
+            }
+        }
+    }
+
+    public int MaxHits
+    {
+        get => Data.MaxHits;
+        set
+        {
+            byte v = (byte)Math.Clamp(value, 0, 15);
+            if (v != Data.MaxHits)
+            {
+                Data.MaxHits = v;
+                Changed();
+            }
+        }
+    }
+
     public int Recoil
     {
         get => Data.Recoil;
-        set { var v = (sbyte)Math.Clamp(value, -128, 127); if (v != Data.Recoil) { Data.Recoil = v; Changed(); } }
+        set
+        {
+            sbyte v = (sbyte)Math.Clamp(value, -128, 127);
+            if (v != Data.Recoil)
+            {
+                Data.Recoil = v;
+                Changed();
+            }
+        }
     }
-    public int Heal { get => Data.Heal; set { if (B(value) != Data.Heal) { Data.Heal = B(value); Changed(); } } }
+
+    public int Heal
+    {
+        get => Data.Heal;
+        set
+        {
+            if (B(value) != Data.Heal)
+            {
+                Data.Heal = B(value);
+                Changed();
+            }
+        }
+    }
+
     public int InflictedStatus
     {
         get => Data.InflictedStatus;
-        set { var v = (ushort)Math.Clamp(value, 0, 65535); if (v != Data.InflictedStatus) { Data.InflictedStatus = v; Changed(); } }
+        set
+        {
+            ushort v = (ushort)Math.Clamp(value, 0, 65535);
+            if (v != Data.InflictedStatus)
+            {
+                Data.InflictedStatus = v;
+                Changed();
+            }
+        }
     }
 
     // Gen 4 only
-    public int ContestType { get => Data.ContestType; set { if (B(value) != Data.ContestType) { Data.ContestType = B(value); Changed(); } } }
-    public int ContestEffect { get => Data.ContestEffect; set { if (B(value) != Data.ContestEffect) { Data.ContestEffect = B(value); Changed(); } } }
+    public int ContestType
+    {
+        get => Data.ContestType;
+        set
+        {
+            if (B(value) != Data.ContestType)
+            {
+                Data.ContestType = B(value);
+                Changed();
+            }
+        }
+    }
+
+    public int ContestEffect
+    {
+        get => Data.ContestEffect;
+        set
+        {
+            if (B(value) != Data.ContestEffect)
+            {
+                Data.ContestEffect = B(value);
+                Changed();
+            }
+        }
+    }
 }

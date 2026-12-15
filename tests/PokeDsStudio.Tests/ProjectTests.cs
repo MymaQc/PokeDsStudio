@@ -1,7 +1,6 @@
 using PokeDsStudio.Core;
-using PokeDsStudio.Core.Games;
-using PokeDsStudio.Core.Projects;
 using PokeDsStudio.Core.Pokemon;
+using PokeDsStudio.Core.Projects;
 using PokeDsStudio.Core.Randomizer;
 using PokeDsStudio.Core.Trainers;
 
@@ -12,8 +11,8 @@ public class ProjectTests
 {
     private static string? Rom(string name)
     {
-        var dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
-        var path = dir is null ? null : Path.Combine(dir, name + ".nds");
+        string? dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
+        string? path = dir is null ? null : Path.Combine(dir, name + ".nds");
         return TestRoms.Accept(path);
     }
 
@@ -21,7 +20,7 @@ public class ProjectTests
     {
         p.GetText(p.TextBanks.PokemonNames).Lines[25] = newName;
         p.MarkTextDirty(p.TextBanks.PokemonNames);
-        var personal = p.LoadPersonal();
+        List<PokemonPersonal> personal = p.LoadPersonal();
         personal[25].BaseStats[0] = hp;
         p.SavePersonal([personal[25]]);
     }
@@ -34,7 +33,10 @@ public class ProjectTests
     public void History_UndoRedo_RestoresExactState(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
         string originalName = p.PokemonNames[25];
         byte originalHp = p.LoadPersonal()[25].BaseStats[0];
@@ -53,16 +55,16 @@ public class ProjectTests
         Assert.Equal(3, history.Count);
         Assert.Equal("encore", history.UndoLabel);
 
-        var undone = history.Undo();
+        RomProject undone = history.Undo();
         Assert.Equal("Zappy", undone.PokemonNames[25]);
         Assert.Equal(123, undone.LoadPersonal()[25].BaseStats[0]);
 
-        var first = history.Undo();
+        RomProject first = history.Undo();
         Assert.Equal(originalName, first.PokemonNames[25]);
         Assert.Equal(originalHp, first.LoadPersonal()[25].BaseStats[0]);
         Assert.False(history.CanUndo);
 
-        var redone = history.Redo();
+        RomProject redone = history.Redo();
         Assert.Equal("Zappy", redone.PokemonNames[25]);
 
         // A new change after an undo discards the "to redo" branch.
@@ -80,8 +82,11 @@ public class ProjectTests
     public void ProjectFile_RoundTrip_GivesIdenticalRom(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
-        var dir = Path.Combine(Path.GetTempPath(), "pokeds_project_" + name);
+        }
+
+        string dir = Path.Combine(Path.GetTempPath(), "pokeds_project_" + name);
         Directory.CreateDirectory(dir);
         try
         {
@@ -97,19 +102,19 @@ public class ProjectTests
                 WildPokemon = WildPokemonMode.Random,
             });
             Edit(p, "Zappy", 99);
-            var expectedRom = Path.Combine(dir, "expected.nds");
+            string expectedRom = Path.Combine(dir, "expected.nds");
             p.Save(expectedRom);
 
-            var projectPath = Path.Combine(dir, "test" + ProjectFile.Extension);
-            var manifest = ProjectFile.Save(projectPath, p, notes: "test note");
+            string projectPath = Path.Combine(dir, "test" + ProjectFile.Extension);
+            ProjectManifest manifest = ProjectFile.Save(projectPath, p, notes: "test note");
             Assert.Equal(p.Game.GameCode, manifest.GameCode);
             Assert.True(manifest.ModifiedFileCount > 0);
             Assert.True(new FileInfo(projectPath).Length < 40 * 1024 * 1024, "the project does not contain the ROM");
 
-            var (opened, readManifest) = ProjectFile.Open(projectPath);
+            (RomProject opened, ProjectManifest readManifest) = ProjectFile.Open(projectPath);
             Assert.Equal("test note", readManifest.Notes);
             Assert.Equal("Zappy", opened.PokemonNames[25]);
-            var actualRom = Path.Combine(dir, "actual.nds");
+            string actualRom = Path.Combine(dir, "actual.nds");
             opened.Save(actualRom);
             Assert.True(RomTestTools.FileHash(expectedRom) == RomTestTools.FileHash(actualRom),
                 "the ROM rebuilt from the project must be identical byte for byte");
@@ -136,9 +141,12 @@ public class ProjectTests
     public void Validator_CleanRomHasNoError_BrokenDataIsReported(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
-        var clean = RomValidator.Validate(p);
+        List<ValidationIssue> clean = RomValidator.Validate(p);
         Assert.DoesNotContain(clean, i => i.Severity == ValidationSeverity.Error);
         Assert.Contains(clean, i => i.Module == "Pokédex");
 
@@ -147,17 +155,17 @@ public class ProjectTests
         Assert.DoesNotContain(RomValidator.Validate(p), i => i.Severity == ValidationSeverity.Error);
 
         // Deliberately broken data.
-        var trainers = p.LoadTrainers();
-        var victim = trainers.First(t => t.Team.Count > 0);
+        List<Trainer> trainers = p.LoadTrainers();
+        Trainer victim = trainers.First(t => t.Team.Count > 0);
         victim.Team[0].Species = 9999;
         p.SaveTrainers(trainers);
-        var learnsets = p.LoadLearnsets();
+        List<Learnset> learnsets = p.LoadLearnsets();
         learnsets[25].Entries.Clear();
         p.SaveLearnsets(learnsets);
         p.GetText(p.TextBanks.PokemonNames).Lines[25] = "Pikachuuuuuuuu";
         p.MarkTextDirty(p.TextBanks.PokemonNames);
 
-        var broken = RomValidator.Validate(p);
+        List<ValidationIssue> broken = RomValidator.Validate(p);
         Assert.Contains(broken, i => i.Severity == ValidationSeverity.Error && i.Module == "Dresseurs");
         Assert.Contains(broken, i => i.Severity == ValidationSeverity.Error && i.Module == "Attaques apprises");
         Assert.Contains(broken, i => i.Severity == ValidationSeverity.Warning && i.Module == "Noms");

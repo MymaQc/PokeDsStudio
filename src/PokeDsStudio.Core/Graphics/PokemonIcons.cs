@@ -1,5 +1,6 @@
 using PokeDsStudio.Core.Games;
 using PokeDsStudio.Core.Items;
+using PokeDsStudio.Nds.Archives;
 using PokeDsStudio.Nds.Graphics;
 
 namespace PokeDsStudio.Core.Graphics;
@@ -18,17 +19,19 @@ namespace PokeDsStudio.Core.Graphics;
 public sealed class PokemonIcons
 {
     // Start of the palette table (species 0 to 15) in the original games.
-    private static readonly byte[] Gen4Signature = [0, 1, 1, 1, 0, 0, 0, 0, 2, 2, 1, 1, 0, 1, 2, 2];
-    private static readonly byte[] Gen5Signature = [0, 0x11, 0x11, 0x11, 0, 0, 0, 0, 0x22, 0x22, 0x11, 0x11, 0, 0x11, 0x22, 0x22];
+    private static readonly byte[] s_gen4Signature = [0, 1, 1, 1, 0, 0, 0, 0, 2, 2, 1, 1, 0, 1, 2, 2];
+    private static readonly byte[] s_gen5Signature = [0, 0x11, 0x11, 0x11, 0, 0, 0, 0, 0x22, 0x22, 0x11, 0x11, 0, 0x11, 0x22, 0x22];
 
     private readonly RomProject _project;
     private readonly Dictionary<(int, bool), RgbaImage?> _cache = [];
     private byte[]? _paletteTable;
     private List<uint[]>? _palettes;
-    private bool _initialized;
+    private bool _isInitialized;
 
+    /// <summary>Creates a reader of the party menu icons of the given ROM project.</summary>
     public PokemonIcons(RomProject project) => _project = project;
 
+    /// <summary>True if the ROM has the Pokémon icon file.</summary>
     public bool IsSupported => _project.Has(GameFile.PokemonIcons);
 
     /// <summary>Position of the palette table in the decompressed ARM9 (-1 if not found: palette 0
@@ -39,51 +42,64 @@ public sealed class PokemonIcons
     public int FirstIconIndex { get; private set; } = 7;
 
     /// <summary>32x32 icon (first frame of the animation), or null if unavailable.</summary>
-    public RgbaImage? GetIcon(int species, int form = 0, bool female = false)
+    public RgbaImage? GetIcon(int species, int form = 0, bool isFemale = false)
     {
         _ = form; // alternate forms: base form icon for now
         if (!IsSupported || species < 0)
+        {
             return null;
+        }
+
         lock (_cache)
         {
-            if (_cache.TryGetValue((species, female), out var cached))
+            if (_cache.TryGetValue((species, isFemale), out RgbaImage? cached))
+            {
                 return cached;
+            }
+
             RgbaImage? image = null;
             try
             {
-                image = Load(species, female);
+                image = Load(species, isFemale);
             }
             catch (Exception)
             {
                 // Unexpected data: no icon rather than a crash.
             }
-            _cache[(species, female)] = image;
+
+            _cache[(species, isFemale)] = image;
             return image;
         }
     }
 
     /// <summary>Palette number (0 to 2) used by a species' icon.</summary>
-    public int PaletteOf(int species, bool female = false)
+    public int PaletteOf(int species, bool isFemale = false)
     {
         Initialize();
         if (_paletteTable is null || species < 0 || PaletteTableOffset + species >= _paletteTable.Length)
+        {
             return 0;
+        }
+
         byte v = _paletteTable[PaletteTableOffset + species];
-        return _project.Game.Generation == 4 ? v : female ? v >> 4 : v & 0xF;
+        return _project.Game.Generation == 4 ? v : isFemale ? v >> 4 : v & 0xF;
     }
 
     private void Initialize()
     {
-        if (_initialized)
+        if (_isInitialized)
+        {
             return;
-        _initialized = true;
-        var narc = _project.GetNarc(GameFile.PokemonIcons);
+        }
+
+        _isInitialized = true;
+        Narc narc = _project.GetNarc(GameFile.PokemonIcons);
         _palettes = Nclr.Parse(Unpack(narc[0])).Palettes;
         // B2W2: a second NCLR palette at entry 1 shifts the icons by one.
         FirstIconIndex = _project.Game.Generation == 5 && narc.Count > 1 && Nclr.IsNclr(Unpack(narc[1])) ? 8 : 7;
 
-        var arm9 = _project.GetArm9View();
-        var signature = _project.Game.Generation == 4 ? Gen4Signature : Gen5Signature;
+        byte[] arm9 = _project.GetArm9View();
+        byte[] signature = _project.Game.Generation == 4 ? s_gen4Signature : s_gen5Signature;
         int found = arm9.AsSpan().IndexOf(signature);
         if (found >= 0)
         {
@@ -92,30 +108,41 @@ public sealed class PokemonIcons
         }
     }
 
-    private RgbaImage? Load(int species, bool female)
+    private RgbaImage? Load(int species, bool isFemale)
     {
         Initialize();
-        var narc = _project.GetNarc(GameFile.PokemonIcons);
+        Narc narc = _project.GetNarc(GameFile.PokemonIcons);
         int index = _project.Game.Generation == 4
             ? FirstIconIndex + species
-            : FirstIconIndex + species * 2 + (female ? 1 : 0);
+            : FirstIconIndex + species * 2 + (isFemale ? 1 : 0);
         if (index >= narc.Count)
+        {
             return null;
-        var raw = narc[index];
-        if (raw.Length == 0 && female)
-            return Load(species, female: false);
+        }
+
+        byte[] raw = narc[index];
+        if (raw.Length == 0 && isFemale)
+        {
+            return Load(species, isFemale: false);
+        }
+
         if (raw.Length == 0)
+        {
             return null;
+        }
+
         raw = Unpack(raw);
         if (!Ncgr.IsNcgr(raw))
+        {
             return null;
+        }
 
         // The header gives bogus dimensions: the image is 4x8 tiles (32x64), two stacked images.
         var parsed = Ncgr.Parse(raw);
         var ncgr = new Ncgr { TilesWide = 4, TilesTall = parsed.Data.Length / (4 * 32), BitDepth = 4, Data = parsed.Data };
-        var palettes = _palettes!;
-        int pal = Math.Min(PaletteOf(species, female), palettes.Count - 1);
-        var full = ncgr.Render(palettes[pal]);
+        List<uint[]> palettes = _palettes!;
+        int pal = Math.Min(PaletteOf(species, isFemale), palettes.Count - 1);
+        RgbaImage full = ncgr.Render(palettes[pal]);
         return full.Height >= 32 ? full.Crop(0, 0, 32, 32) : full;
     }
 

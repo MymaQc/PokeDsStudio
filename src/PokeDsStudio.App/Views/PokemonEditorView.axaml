@@ -85,16 +85,16 @@
       <StackPanel Spacing="6">
         <StackPanel Orientation="Horizontal" Spacing="12">
           <TextBlock VerticalAlignment="Center" Text="Sprite" FontWeight="SemiBold" />
-          <ToggleSwitch OnContent="Dos" OffContent="Face" IsChecked="{Binding SpriteBack}" />
-          <CheckBox VerticalAlignment="Center" Content="Recalculer le chromatique à l'import" IsChecked="{Binding RecalculateShiny}" />
-          <Button Content="Exporter PNG…" Click="OnExportSprite" />
-          <Button Content="Importer PNG…" Click="OnImportSprite" />
+          <ToggleSwitch OnContent="Dos" OffContent="Face" IsChecked="{Binding IsSpriteBack}" />
+          <CheckBox VerticalAlignment="Center" Content="Recalculer le chromatique à l'import" IsChecked="{Binding ShouldRecalculateShiny}" />
+          <Button Content="Exporter PNG…" Click="OnExportSpriteAsync" />
+          <Button Content="Importer PNG…" Click="OnImportSpriteAsync" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding HasAnimations}">
-          <CheckBox Content="Aperçu animé" IsChecked="{Binding AnimateSprite}" />
+          <CheckBox Content="Aperçu animé" IsChecked="{Binding IsSpriteAnimated}" />
           <CheckBox Content="Garder l'animation d'origine à l'import" IsChecked="{Binding KeepAnimation}"
                     ToolTip.Tip="Les combats affichent des morceaux animés, pas l'image fixe. Sans cette case, l'image importée remplace l'animation ; avec elle, seuls les écrans de menu changent." />
-          <Button Content="Exporter la planche animée…" Click="OnExportSheet"
+          <Button Content="Exporter la planche animée…" Click="OnExportSheetAsync"
                   ToolTip.Tip="Morceaux du sprite (256x128 pixels). Réimportée avec « Importer PNG », elle garde les mouvements d'origine." />
         </StackPanel>
         <TextBlock Classes="muted" Text="{Binding SpriteStatus}" TextWrapping="Wrap"

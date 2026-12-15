@@ -10,6 +10,7 @@ namespace PokeDsStudio.App.Views;
 public partial class MapEditorView : UserControl
 {
     private MapMarkerViewModel? _dragged;
+
     /// <summary>Marker tile grabbed by the mouse (for multi-tile triggers).</summary>
     private (int X, int Y) _grab;
 
@@ -28,22 +29,34 @@ public partial class MapEditorView : UserControl
     private (int X, int Y)? TileAt(PointerEventArgs e)
     {
         if (ViewModel is not { Layout: not null } vm)
+        {
             return null;
-        var p = e.GetPosition(Surface);
+        }
+
+        Point p = e.GetPosition(Surface);
         return ((int)Math.Floor(p.X / vm.TileSize), (int)Math.Floor(p.Y / vm.TileSize));
     }
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (ViewModel is not { Layout: { } layout } vm || !e.GetCurrentPoint(Surface).Properties.IsLeftButtonPressed)
+        {
             return;
+        }
+
         Surface.Focus();
         if ((e.Source as StyledElement)?.DataContext is not MapMarkerViewModel marker)
+        {
             return;
+        }
+
         vm.SelectedMarker = marker;
         e.Handled = true;
         if (!marker.CanMove || TileAt(e) is not { } tile)
+        {
             return;
+        }
+
         _dragged = marker;
         _grab = (layout.OriginX + tile.X - marker.X, layout.OriginY + tile.Y - marker.Y);
         e.Pointer.Capture(Surface);
@@ -52,10 +65,15 @@ public partial class MapEditorView : UserControl
     private void OnPointerMoved(object? sender, PointerEventArgs e)
     {
         if (ViewModel is not { Layout: { } layout } vm || TileAt(e) is not { } tile)
+        {
             return;
+        }
+
         vm.Hover(tile.X, tile.Y);
         if (_dragged is null)
+        {
             return;
+        }
         // The marker stays within the displayed zone.
         int x = Math.Clamp(layout.OriginX + tile.X - _grab.X, layout.OriginX, layout.OriginX + layout.TilesWide - 1);
         int y = Math.Clamp(layout.OriginY + tile.Y - _grab.Y, layout.OriginY, layout.OriginY + layout.TilesHigh - 1);
@@ -65,7 +83,10 @@ public partial class MapEditorView : UserControl
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         if (_dragged is null)
+        {
             return;
+        }
+
         _dragged = null;
         e.Pointer.Capture(null);
     }
@@ -74,7 +95,10 @@ public partial class MapEditorView : UserControl
     private void OnSurfaceKeyDown(object? sender, KeyEventArgs e)
     {
         if (ViewModel?.SelectedMarker is not { CanMove: true } m)
+        {
             return;
+        }
+
         (int dx, int dy) = e.Key switch
         {
             Key.Left => (-1, 0),
@@ -84,7 +108,10 @@ public partial class MapEditorView : UserControl
             _ => (0, 0),
         };
         if (dx == 0 && dy == 0)
+        {
             return;
+        }
+
         m.MoveTo(m.X + dx, m.Y + dy);
         e.Handled = true;
     }
@@ -112,18 +139,25 @@ public partial class MapEditorView : UserControl
     private void ScrollToSelected()
     {
         if (ViewModel?.SelectedMarker is { IsVisible: true } placed)
+        {
             MapScroll.Offset = new Vector(Math.Max(0, placed.Left - MapScroll.Viewport.Width / 2),
                 Math.Max(0, placed.Top - MapScroll.Viewport.Height / 2));
+        }
     }
 
     private void OnGoToDestination(object? sender, RoutedEventArgs e)
     {
         if (ViewModel?.SelectedMarker is not { } warp)
+        {
             return;
+        }
+
         warp.GoToDestination();
         // Scrolls the view to the arrival warp.
         if (ViewModel.SelectedMarker is { IsVisible: true } arrival)
+        {
             MapScroll.Offset = new Vector(Math.Max(0, arrival.Left - MapScroll.Viewport.Width / 2),
                 Math.Max(0, arrival.Top - MapScroll.Viewport.Height / 2));
+        }
     }
 }

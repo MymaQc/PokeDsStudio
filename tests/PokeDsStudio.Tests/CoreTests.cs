@@ -6,7 +6,7 @@ namespace PokeDsStudio.Tests;
 
 public class CoreTests
 {
-    private static readonly List<string> SampleLines =
+    private static readonly List<string> s_sampleLines =
     [
         "Bulbizarre",
         @"Salut ! Bienvenue dans le monde des Pokémon !\nJe m’appelle {0100:0000,0001}.",
@@ -18,24 +18,24 @@ public class CoreTests
     [Fact]
     public void Gen4Text_RoundTrip()
     {
-        var codec = Gen4TextCodec.Instance;
-        var bank = new TextBank([.. SampleLines]) { Gen4Seed = 0x1234 };
-        var decoded = codec.Decode(codec.Encode(bank));
-        Assert.Equal(SampleLines, decoded.Lines);
+        Gen4TextCodec codec = Gen4TextCodec.Instance;
+        var bank = new TextBank([.. s_sampleLines]) { Gen4Seed = 0x1234 };
+        TextBank decoded = codec.Decode(codec.Encode(bank));
+        Assert.Equal(s_sampleLines, decoded.Lines);
     }
 
     [Fact]
     public void Gen4Text_UsesWesternCharacterCodes()
     {
-        var chars = Gen4TextCodec.Instance.StringToChars("Aa0 !");
+        ushort[] chars = Gen4TextCodec.Instance.StringToChars("Aa0 !");
         Assert.Equal(new ushort[] { 0x012B, 0x0145, 0x0121, 0x01DE, 0x01AB, 0xFFFF }, chars);
     }
 
     [Fact]
     public void Gen4Text_KeyboardAliases()
     {
-        var codec = Gen4TextCodec.Instance;
-        var decoded = codec.Decode(codec.Encode(new TextBank(["C'est \"ça\" «ici»"])));
+        Gen4TextCodec codec = Gen4TextCodec.Instance;
+        TextBank decoded = codec.Decode(codec.Encode(new TextBank(["C'est \"ça\" «ici»"])));
         Assert.Equal("C’est ”ça” 《ici》", decoded[0]);
     }
 
@@ -48,9 +48,9 @@ public class CoreTests
     [Fact]
     public void Gen5Text_RoundTrip()
     {
-        var codec = Gen5TextCodec.Instance;
-        var lines = SampleLines.Concat(["Accolades \\{littérales\\} et [crochets]"]).ToList();
-        var decoded = codec.Decode(codec.Encode(new TextBank([.. lines])));
+        Gen5TextCodec codec = Gen5TextCodec.Instance;
+        var lines = s_sampleLines.Concat(["Accolades \\{littérales\\} et [crochets]"]).ToList();
+        TextBank decoded = codec.Decode(codec.Encode(new TextBank([.. lines])));
         Assert.Equal(lines, decoded.Lines);
     }
 
@@ -63,7 +63,7 @@ public class CoreTests
     [InlineData("IRDF", GameVersion.White2, GameLanguage.French, 5)]
     public void GameDetection(string code, GameVersion version, GameLanguage language, int generation)
     {
-        var game = GameDetector.Detect(code)!;
+        GameInfo game = GameDetector.Detect(code)!;
         Assert.Equal(version, game.Version);
         Assert.Equal(language, game.Language);
         Assert.Equal(generation, game.Generation);
@@ -78,7 +78,7 @@ public class CoreTests
     [InlineData(5, PokemonPersonal.SizeB2W2)]
     public void Personal_ReadWritePreservesBytes(int generation, int size)
     {
-        var raw = CompressionTests.MakeData(size, size);
+        byte[] raw = CompressionTests.MakeData(size, size);
         var p = PokemonPersonal.Read(generation, 1, raw);
         Assert.Equal(raw, p.Write());
 

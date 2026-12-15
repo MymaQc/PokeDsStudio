@@ -10,17 +10,18 @@ public partial class TrainerEditorViewModel
 {
     private int[]? _moments;
     private Task? _momentsTask;
+
     /// <summary>True while many trainers are being modified: a single check at the end.</summary>
-    private bool _bulk;
+    private bool _isBulkEditing;
     private IReadOnlyDictionary<int, ProgressionAlert> _alerts = new Dictionary<int, ProgressionAlert>();
 
-    [ObservableProperty] private bool _onlyAlerts;
+    [ObservableProperty] private bool _isAlertFilterOn;
 
     public int AlertCount => _alerts.Count;
-    public bool HasAlerts => _alerts.Count > 0 || OnlyAlerts;
+    public bool HasAlerts => _alerts.Count > 0 || IsAlertFilterOn;
     public string AlertLabel => $"Hors progression ({_alerts.Count})";
 
-    partial void OnOnlyAlertsChanged(bool value) => OnFilterChanged(Filter);
+    partial void OnIsAlertFilterOnChanged(bool value) => OnFilterChanged(Filter);
 
     internal ProgressionAlert? AlertOf(int trainer) => _alerts.GetValueOrDefault(trainer);
     internal int SegmentCount { get; private set; } = 9;
@@ -48,13 +49,21 @@ public partial class TrainerEditorViewModel
 
     internal void RefreshAlerts()
     {
-        if (_moments is null || _bulk)
+        if (_moments is null || _isBulkEditing)
+        {
             return;
-        var before = _alerts;
+        }
+
+        IReadOnlyDictionary<int, ProgressionAlert> before = _alerts;
         _alerts = ProgressionCheck.Find(_project, AllTrainers, _moments);
-        foreach (var e in _all)
+        foreach (TrainerEntryViewModel e in _all)
+        {
             if (before.GetValueOrDefault(e.Index) != _alerts.GetValueOrDefault(e.Index))
+            {
                 e.AlertChanged();
+            }
+        }
+
         OnPropertyChanged(nameof(AlertCount));
         OnPropertyChanged(nameof(HasAlerts));
         OnPropertyChanged(nameof(AlertLabel));

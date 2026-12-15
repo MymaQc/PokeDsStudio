@@ -12,26 +12,34 @@ internal static class SpriteDiff
         if (current.Has(GameFile.PokemonSprites))
         {
             int per = current.Game.Generation == 4 ? 6 : 20;
-            foreach (var (index, parts) in Changed(original.GetNarc(GameFile.PokemonSprites), current.GetNarc(GameFile.PokemonSprites), per))
+            foreach ((int index, List<int> parts) in Changed(original.GetNarc(GameFile.PokemonSprites), current.GetNarc(GameFile.PokemonSprites), per))
+            {
                 yield return new DiffEntry(speciesName(index), Describe(parts, per));
+            }
         }
 
-        var classes = current.TrainerClassNames();
+        IReadOnlyList<string> classes = current.TrainerClassNames();
         var sprites = new TrainerSprites(current);
-        foreach (bool back in new[] { false, true })
+        foreach (bool isBack in new[] { false, true })
         {
-            string path = TrainerSpriteEditor.PathsOf(current, back)[0];
+            string path = TrainerSpriteEditor.PathsOf(current, isBack)[0];
             if (!current.Rom.FileExists(path) || !original.Rom.FileExists(path))
+            {
                 continue;
+            }
+
             var now = Narc.Parse(current.Rom.GetFile(path));
             int per = TrainerSpriteEditor.PerSprite(current, now);
             if (per == 0)
-                continue;
-            foreach (var (index, _) in Changed(Narc.Parse(original.Rom.GetFile(path)), now, per))
             {
-                var users = back ? [] : Enumerable.Range(0, classes.Count).Where(c => sprites.SpriteIndexOf(c) == index)
+                continue;
+            }
+
+            foreach ((int index, List<int> _) in Changed(Narc.Parse(original.Rom.GetFile(path)), now, per))
+            {
+                List<string> users = isBack ? [] : Enumerable.Range(0, classes.Count).Where(c => sprites.SpriteIndexOf(c) == index)
                     .Select(c => classes[c]).Distinct().Take(4).ToList();
-                string title = back ? $"Dos de dresseur n° {index}" : $"Dresseur n° {index}{(users.Count > 0 ? $" ({string.Join(", ", users)})" : "")}";
+                string title = isBack ? $"Dos de dresseur n° {index}" : $"Dresseur n° {index}{(users.Count > 0 ? $" ({string.Join(", ", users)})" : "")}";
                 yield return new DiffEntry(title, ["Sprite remplacé"]);
             }
         }
@@ -45,7 +53,9 @@ internal static class SpriteDiff
         {
             var parts = Enumerable.Range(0, per).Where(k => !before[i * per + k].AsSpan().SequenceEqual(after[i * per + k])).ToList();
             if (parts.Count > 0)
+            {
                 yield return (i, parts);
+            }
         }
     }
 
@@ -55,13 +65,25 @@ internal static class SpriteDiff
         bool Any(int from, int to) => parts.Any(p => p >= from && p <= to);
         // Gen 4: back (0-1), front (2-3), palettes (4-5). Gen 5: front (0-8), back (9-17), palettes (18-19).
         if (per == 6 ? Any(2, 3) : Any(0, 8))
+        {
             list.Add("Sprite de face remplacé");
+        }
+
         if (per == 6 ? Any(0, 1) : Any(9, 17))
+        {
             list.Add("Sprite de dos remplacé");
+        }
+
         if (parts.Contains(per - 2))
+        {
             list.Add("Couleurs changées");
+        }
+
         if (parts.Contains(per - 1))
+        {
             list.Add("Couleurs chromatiques changées");
+        }
+
         return list;
     }
 }

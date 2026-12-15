@@ -1,5 +1,6 @@
 using PokeDsStudio.Core;
 using PokeDsStudio.Core.Games;
+using PokeDsStudio.Nds.Archives;
 
 namespace PokeDsStudio.Tests;
 
@@ -8,8 +9,8 @@ public class TextBankTests
 {
     private static string? Rom(string name)
     {
-        var dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
-        var path = dir is null ? null : Path.Combine(dir, name + ".nds");
+        string? dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
+        string? path = dir is null ? null : Path.Combine(dir, name + ".nds");
         return TestRoms.Accept(path);
     }
 
@@ -24,7 +25,10 @@ public class TextBankTests
     public void KnownVersions_UseDefaultBanksWithoutWarning(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
         Assert.Empty(p.TextBankIssues);
         Assert.Equal(GameFiles.TextBanks(p.Game), p.TextBanks);
@@ -41,16 +45,19 @@ public class TextBankTests
     public void ShiftedBanks_AreFoundAgain(string name, string pikachu, string tackle)
     {
         if (Rom(name) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
-        var b = p.TextBanks;
-        var narc = p.GetNarc(GameFile.TextSystem);
+        TextBankIndices b = p.TextBanks;
+        Narc narc = p.GetNarc(GameFile.TextSystem);
         // Rotation: Pokémon names → bank 3, moves → bank 4, and whatever was there takes their place.
         void Swap(int x, int y) => (narc[x], narc[y]) = (narc[y], narc[x]);
         Swap(b.PokemonNames, 3);
         Swap(b.MoveNames, 4);
         p.MarkDirty(GameFile.TextSystem);
-        var output = Path.Combine(Path.GetTempPath(), $"pokeds_banks_{name}.nds");
+        string output = Path.Combine(Path.GetTempPath(), $"pokeds_banks_{name}.nds");
         try
         {
             p.Save(output);

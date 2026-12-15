@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using PokeDsStudio.Core;
 using PokeDsStudio.Core.Facilities;
 using PokeDsStudio.Core.Games;
@@ -6,6 +5,7 @@ using PokeDsStudio.Core.Items;
 using PokeDsStudio.Core.Pokemon;
 using PokeDsStudio.Core.Projects;
 using PokeDsStudio.Core.Randomizer;
+using PokeDsStudio.Nds.Archives;
 
 namespace PokeDsStudio.Tests;
 
@@ -13,8 +13,8 @@ public class BattleFacilityTests
 {
     private static string? Rom(string name)
     {
-        var dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
-        var path = dir is null ? null : Path.Combine(dir, name + ".nds");
+        string? dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
+        string? path = dir is null ? null : Path.Combine(dir, name + ".nds");
         return TestRoms.Accept(path);
     }
 
@@ -30,17 +30,20 @@ public class BattleFacilityTests
     public void ReadsKnownData_AndRoundTrips(string rom, int trainers, int sets, int species, int item, int nature, int evs)
     {
         if (Rom(rom) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
-        var data = BattleFacility.Load(p)!;
+        BattleFacility data = BattleFacility.Load(p)!;
         Assert.Equal(trainers, data.Trainers.Count);
         Assert.Equal(sets, data.Pokemon.Count);
         Assert.True(data.Pokemon[0].IsEmpty);
-        var first = data.Pokemon[1];
+        BattleFacility.FacilityPokemon first = data.Pokemon[1];
         Assert.Equal((species, item, nature, evs, 0), (first.Species, first.Item, first.Nature, first.EvFlags, first.Form));
 
         int speciesCount = GameFiles.SpeciesCount(p.Game);
-        foreach (var mon in data.Pokemon.Skip(1).Where(m => !m.IsEmpty))
+        foreach (BattleFacility.FacilityPokemon mon in data.Pokemon.Skip(1).Where(m => !m.IsEmpty))
         {
             Assert.InRange(mon.Species, 1, speciesCount);
             Assert.InRange(mon.Nature, 0, 24);
@@ -49,8 +52,8 @@ public class BattleFacilityTests
             Assert.True(mon.Moves[0] > 0);
         }
         // Every trainer (except Gen 5's dummy trainer 0) has a name and a valid class.
-        var classes = p.GetText(p.TextBanks.TrainerClasses).Lines;
-        foreach (var t in data.Trainers.Where(t => p.Game.Generation == 4 || t.Index > 0))
+        List<string> classes = p.GetText(p.TextBanks.TrainerClasses).Lines;
+        foreach (BattleFacility.FacilityTrainer t in data.Trainers.Where(t => p.Game.Generation == 4 || t.Index > 0))
         {
             Assert.False(string.IsNullOrWhiteSpace(t.Name), $"dresseur {t.Index} sans nom");
             Assert.InRange(t.Class, 0, classes.Count - 1);
@@ -58,12 +61,15 @@ public class BattleFacilityTests
         // Last trainer: Battle Tower → Darach (HGSS) / Palmer (DP); Subway → Ingo/Emmet (class "Subway Boss").
         Assert.InRange(data.Trainers[^1].PokemonIndices.Count, 2, 6);
 
-        var pokemonBefore = p.Rom.GetFile(p.Paths[GameFile.FacilityPokemon]);
-        var trainersBefore = p.Rom.GetFile(p.Paths[GameFile.FacilityTrainers]);
+        byte[] pokemonBefore = p.Rom.GetFile(p.Paths[GameFile.FacilityPokemon]);
+        byte[] trainersBefore = p.Rom.GetFile(p.Paths[GameFile.FacilityTrainers]);
         // Forced rewrite of every set: byte for byte identical.
-        var narc = p.GetNarc(GameFile.FacilityPokemon);
-        foreach (var mon in data.Pokemon)
+        Narc narc = p.GetNarc(GameFile.FacilityPokemon);
+        foreach (BattleFacility.FacilityPokemon mon in data.Pokemon)
+        {
             Assert.Equal(narc[mon.Index], mon.Write());
+        }
+
         data.Save(p);
         p.MarkDirty(GameFile.FacilityPokemon);
         p.Flush();
@@ -75,9 +81,12 @@ public class BattleFacilityTests
     public void Black2_ReadsAndWritesTowerAndWorldTournament()
     {
         if (Rom("black2") is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
-        var all = BattleFacility.LoadAll(p);
+        List<BattleFacility> all = BattleFacility.LoadAll(p);
         Assert.Equal(["Métro de Combat", "Tour Noire", "PWT · Tournoi de Port Yoneuve", "PWT · Champions, équipes 1", "PWT · Champions, équipes 2, et Maîtres"],
             all.Select(f => f.Source.Name));
         Assert.Equal((660, "Allen"), (all[1].Trainers.Count - 1, all[1].Trainers[1].Name));
@@ -88,19 +97,22 @@ public class BattleFacilityTests
         Assert.Equal([3, 6, 9, 25, 131, 143], all[4].Trainers[54].PokemonIndices.Select(i => all[4].Pokemon[i].Species).Order());
         // Rewrite without changes: identical files.
         var before = all.Select(f => p.Rom.GetFile(f.Source.PokemonPath).ToArray()).ToList();
-        foreach (var f in all)
+        foreach (BattleFacility f in all)
+        {
             f.Save(p);
+        }
+
         p.Flush();
         Assert.All(all.Zip(before), x => Assert.Equal(x.Second, p.Rom.GetFile(x.First.Source.PokemonPath).ToArray()));
 
         // A Wash Rotom becomes Mew: the form disappears, nothing else changes.
-        var rotom = all[4].Pokemon.First(m => m.Species == 479 && m.Write()[14] != 0);
+        BattleFacility.FacilityPokemon rotom = all[4].Pokemon.First(m => m.Species == 479 && m.Write()[14] != 0);
         rotom.Species = 151;
         all[4].Pokemon[all[4].Trainers[21].PokemonIndices[0]].Species = 150;
         all[4].Save(p);
         p.Flush();
         var q = RomProject.FromRom(path, RomTestTools.Reload(p.Rom));
-        var after = BattleFacility.LoadAll(q);
+        List<BattleFacility> after = BattleFacility.LoadAll(q);
         Assert.Equal((151, 0), (after[4].Pokemon[rotom.Index].Species, after[4].Pokemon[rotom.Index].Write()[14]));
         var changes = Core.Projects.RomDiff.Compare(RomProject.Open(path), q).SelectMany(g => g.Entries).ToList();
         Assert.Equal(2, changes.Count);
@@ -111,8 +123,11 @@ public class BattleFacilityTests
     public void Gen5_TrainerNamesAreShiftedByOne()
     {
         if (Rom("black") is not { } path)
+        {
             return;
-        var data = BattleFacility.Load(RomProject.Open(path))!;
+        }
+
+        BattleFacility data = BattleFacility.Load(RomProject.Open(path))!;
         Assert.Equal("", data.Trainers[0].Name);
         // The two Subway Bosses each have their own class (88 and 102): with the one-line offset,
         // each class still carries the same name, and the two names differ.
@@ -130,32 +145,44 @@ public class BattleFacilityTests
     public void Randomized_SetsAreLegal_AndCompared(string rom)
     {
         if (Rom(rom) is not { } path)
-            return;
-        var p = RomProject.Open(path);
-        var original = BattleFacility.Load(p)!;
-        var result = new Randomizer().Run(p, new RandomizerSettings
         {
-            Seed = 99, RandomizeFacilityPokemon = true, Movesets = MovesetsMode.Random,
+            return;
+        }
+
+        var p = RomProject.Open(path);
+        BattleFacility original = BattleFacility.Load(p)!;
+        RandomizerResult result = new Randomizer().Run(p, new RandomizerSettings
+        {
+            Seed = 99,
+            ShouldRandomizeFacilityPokemon = true,
+            Movesets = MovesetsMode.Random,
             TmCompatibility = TmCompatibilityMode.Random,
         });
-        var tmp = Path.Combine(Path.GetTempPath(), $"facility-{Guid.NewGuid():N}.nds");
+        string tmp = Path.Combine(Path.GetTempPath(), $"facility-{Guid.NewGuid():N}.nds");
         try
         {
             p.Save(tmp);
             var saved = RomProject.Open(tmp);
-            var after = BattleFacility.Load(saved)!;
+            BattleFacility after = BattleFacility.Load(saved)!;
             var learnsets = saved.LoadLearnsets().GroupBy(l => l.Index).ToDictionary(g => g.Key, g => g.First());
-            var personal = saved.LoadPersonal();
-            var machines = saved.LoadMachines()!.Moves;
+            List<PokemonPersonal> personal = saved.LoadPersonal();
+            ushort[] machines = saved.LoadMachines()!.Moves;
             var originalItems = original.Pokemon.Select(m => m.Item).Where(i => i > 0).ToHashSet();
             bool hadLegendaries = original.Pokemon.Any(m => RandomizerContext.IsLegendary(m.Species));
             int changed = 0;
             for (int i = 1; i < original.Pokemon.Count; i++)
             {
-                var (o, n) = (original.Pokemon[i], after.Pokemon[i]);
+                (BattleFacility.FacilityPokemon o, BattleFacility.FacilityPokemon n) = (original.Pokemon[i], after.Pokemon[i]);
                 if (o.IsEmpty)
+                {
                     continue;
-                if (n.Species != o.Species) changed++;
+                }
+
+                if (n.Species != o.Species)
+                {
+                    changed++;
+                }
+
                 Assert.Equal(0, n.Form);
                 Assert.Equal(o.Nature, n.Nature);
                 Assert.Equal(o.EvFlags, n.EvFlags);
@@ -169,34 +196,42 @@ public class BattleFacilityTests
                 Assert.Equal(moves.Count, moves.Distinct().Count());
                 Assert.All(moves, m => Assert.True(legal.Contains(m), $"set {i}: illegal move {m} for {n.Species}"));
             }
+
             Assert.True(changed > original.Pokemon.Count * 9 / 10, $"{changed} sets changed");
             // Short lists (bosses): distinct species and items, as in the original.
-            foreach (var t in after.Trainers.Where(t => t.PokemonIndices.Count is >= 2 and <= 6))
+            foreach (BattleFacility.FacilityTrainer t in after.Trainers.Where(t => t.PokemonIndices.Count is >= 2 and <= 6))
             {
                 var team = t.PokemonIndices.Distinct().Select(k => after.Pokemon[k]).Where(m => !m.IsEmpty).ToList();
                 Assert.Equal(team.Count, team.Select(m => m.Species).Distinct().Count());
                 Assert.Equal(team.Count(m => m.Item > 0), team.Where(m => m.Item > 0).Select(m => m.Item).Distinct().Count());
             }
+
             Assert.Contains("## Installations de combat", result.Log.ToString());
             Assert.Contains("#1 ", result.Log.ToString());
 
-            var groups = RomDiff.Compare(RomProject.Open(path), RomProject.Open(tmp));
-            var facility = Assert.Single(groups, g => g.Name == "Installations de combat");
+            List<DiffGroup> groups = RomDiff.Compare(RomProject.Open(path), RomProject.Open(tmp));
+            DiffGroup facility = Assert.Single(groups, g => g.Name == "Installations de combat");
             Assert.Equal(changed, facility.Entries.Count(e => e.Title.StartsWith(after.Source.Name) && e.Changes.Any(c => c.StartsWith("Espèce"))));
         }
-        finally { File.Delete(tmp); }
+        finally
+        {
+            File.Delete(tmp);
+        }
     }
 
     [Fact]
     public void Monotype_IsRespected()
     {
         if (Rom("black2") is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
-        new Randomizer().Run(p, new RandomizerSettings { Seed = 5, RandomizeFacilityPokemon = true, MonotypeType = 10 });
+        new Randomizer().Run(p, new RandomizerSettings { Seed = 5, ShouldRandomizeFacilityPokemon = true, MonotypeType = 10 });
         p.Flush();
-        var personal = p.LoadPersonal();
-        var data = BattleFacility.Load(p)!;
+        List<PokemonPersonal> personal = p.LoadPersonal();
+        BattleFacility data = BattleFacility.Load(p)!;
         Assert.All(data.Pokemon.Where(m => !m.IsEmpty),
             m => Assert.True(personal[m.Species].Type1 == 10 || personal[m.Species].Type2 == 10, $"species {m.Species}"));
     }
@@ -217,28 +252,37 @@ public class BattleFacilityTests
     public void Off_RomIdentical_On_OnlyFacilityFileChanges(string rom)
     {
         if (Rom(rom) is not { } path)
+        {
             return;
+        }
+
         var settings = new RandomizerSettings
         {
-            Seed = 1234, WildPokemon = WildPokemonMode.Random, TrainerPokemon = TrainerPokemonMode.Random,
-            Movesets = MovesetsMode.Random, RandomizeHiddenGrottoes = true,
+            Seed = 1234,
+            WildPokemon = WildPokemonMode.Random,
+            TrainerPokemon = TrainerPokemonMode.Random,
+            Movesets = MovesetsMode.Random,
+            ShouldRandomizeHiddenGrottoes = true,
         };
         var off = RomProject.Open(path);
         new Randomizer().Run(off, settings);
         string offHash = Hash(off);
-        var facilityPath = off.Paths[GameFile.FacilityPokemon];
+        string facilityPath = off.Paths[GameFile.FacilityPokemon];
         Assert.Equal(RomProject.Open(path).Rom.GetFile(facilityPath), off.Rom.GetFile(facilityPath));
 
         var offAgain = RomProject.Open(path);
-        new Randomizer().Run(offAgain, settings with { FacilitySimilarStrength = true });
+        new Randomizer().Run(offAgain, settings with { ShouldFacilitiesKeepSimilarStrength = true });
         Assert.Equal(offHash, Hash(offAgain));
 
         var on = RomProject.Open(path);
-        new Randomizer().Run(on, settings with { RandomizeFacilityPokemon = true });
+        new Randomizer().Run(on, settings with { ShouldRandomizeFacilityPokemon = true });
         on.Flush();
         Assert.NotEqual(off.Rom.GetFile(facilityPath), on.Rom.GetFile(facilityPath));
-        foreach (var f in BattleFacility.LoadAll(off))
+        foreach (BattleFacility f in BattleFacility.LoadAll(off))
+        {
             on.Rom.SetFile(f.Source.PokemonPath, off.Rom.GetFile(f.Source.PokemonPath));
+        }
+
         Assert.Equal(offHash, Convert.ToHexString(on.Rom.ContentHash()));
     }
 }

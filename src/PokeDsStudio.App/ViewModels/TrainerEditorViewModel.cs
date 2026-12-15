@@ -13,7 +13,7 @@ public partial class TrainerEditorViewModel : ObservableObject
 {
     private readonly RomProject _project;
     private readonly List<TrainerEntryViewModel> _all;
-    private bool _namesModified;
+    private bool _areNamesModified;
 
     [ObservableProperty] private string _filter = "";
     [ObservableProperty] private TrainerEntryViewModel? _selected;
@@ -60,16 +60,19 @@ public partial class TrainerEditorViewModel : ObservableObject
     internal void SetTrainerName(int index, string name)
     {
         if (index >= Names.Count || Names[index] == name)
+        {
             return;
+        }
+
         Names.Lines[index] = name;
-        _namesModified = true;
+        _areNamesModified = true;
     }
 
     partial void OnFilterChanged(string value)
     {
         var selected = Selected; // clearing the list clears the selection
         Entries.Clear();
-        foreach (var e in _all.Where(e => e.Matches(value) && (!OnlyAlerts || e.HasAlert)))
+        foreach (var e in _all.Where(e => e.Matches(value) && (!IsAlertFilterOn || e.HasAlert)))
             Entries.Add(e);
         if (selected is not null && Entries.Contains(selected))
             Selected = selected;
@@ -88,9 +91,14 @@ public partial class TrainerEditorViewModel : ObservableObject
     {
         var modified = _all.Where(e => e.IsModified).Select(e => e.Data).ToList();
         if (modified.Count > 0)
+        {
             _project.SaveTrainers(modified);
-        if (_namesModified)
+        }
+
+        if (_areNamesModified)
+        {
             _project.MarkTrainerNamesDirty();
+        }
     }
 }
 
@@ -116,8 +124,11 @@ public partial class TrainerEntryViewModel : ObservableObject
     public bool Matches(string filter)
     {
         if (string.IsNullOrWhiteSpace(filter))
+        {
             return true;
-        var f = filter.Trim();
+        }
+
+        string f = filter.Trim();
         return Display.Contains(f, StringComparison.CurrentCultureIgnoreCase) ||
                Index.ToString() == f.TrimStart('#');
     }
@@ -126,7 +137,10 @@ public partial class TrainerEntryViewModel : ObservableObject
     {
         IsModified = true;
         if (property is not null)
+        {
             OnPropertyChanged(property);
+        }
+
         _owner.NotifyModified();
     }
 
@@ -138,7 +152,10 @@ public partial class TrainerEntryViewModel : ObservableObject
         set
         {
             if (value == Name)
+            {
                 return;
+            }
+
             _owner.SetTrainerName(Index, value ?? "");
             OnPropertyChanged();
             OnPropertyChanged(nameof(Display));
@@ -155,7 +172,10 @@ public partial class TrainerEntryViewModel : ObservableObject
         set
         {
             if (value < 0 || value > 255 || value == Data.Class)
+            {
                 return;
+            }
+
             Data.Class = (byte)value;
             Changed();
             OnPropertyChanged(nameof(ClassName));
@@ -174,6 +194,7 @@ public partial class TrainerEntryViewModel : ObservableObject
                 _sprite = Imaging.ToBitmap(_owner.TrainerSprites.GetFront(Data.Class));
                 _spriteClass = Data.Class;
             }
+
             return _sprite;
         }
     }
@@ -186,7 +207,10 @@ public partial class TrainerEntryViewModel : ObservableObject
         set
         {
             if (value < 0 || value >= _owner.BattleTypes.Count || value == BattleType)
+            {
                 return;
+            }
+
             Data.BattleType = (BattleType)value;
             Changed();
         }
@@ -197,15 +221,37 @@ public partial class TrainerEntryViewModel : ObservableObject
     private void SetItem(int i, int value, string name)
     {
         if (value < 0 || value == Data.Items[i])
+        {
             return;
+        }
+
         Data.Items[i] = (ushort)value;
         Changed(name);
     }
 
-    public int Item1 { get => GetItem(0); set => SetItem(0, value, nameof(Item1)); }
-    public int Item2 { get => GetItem(1); set => SetItem(1, value, nameof(Item2)); }
-    public int Item3 { get => GetItem(2); set => SetItem(2, value, nameof(Item3)); }
-    public int Item4 { get => GetItem(3); set => SetItem(3, value, nameof(Item4)); }
+    public int Item1
+    {
+        get => GetItem(0);
+        set => SetItem(0, value, nameof(Item1));
+    }
+
+    public int Item2
+    {
+        get => GetItem(1);
+        set => SetItem(1, value, nameof(Item2));
+    }
+
+    public int Item3
+    {
+        get => GetItem(2);
+        set => SetItem(2, value, nameof(Item3));
+    }
+
+    public int Item4
+    {
+        get => GetItem(3);
+        set => SetItem(3, value, nameof(Item4));
+    }
 
     /// <summary>AI flags (bit field: 1 = basic, 2 = evaluates moves, 4 = expert…).</summary>
     public decimal AiFlags
@@ -213,23 +259,29 @@ public partial class TrainerEntryViewModel : ObservableObject
         get => Data.AiFlags;
         set
         {
-            var v = (uint)Math.Clamp(value, 0, uint.MaxValue);
+            uint v = (uint)Math.Clamp(value, 0, uint.MaxValue);
             if (v == Data.AiFlags)
+            {
                 return;
+            }
+
             Data.AiFlags = v;
             Changed(nameof(AiFlags));
         }
     }
 
-    public bool Healer
+    public bool IsHealer
     {
         get => Data.Healer != 0;
         set
         {
-            if (value == Healer)
+            if (value == IsHealer)
+            {
                 return;
+            }
+
             Data.Healer = (byte)(value ? 1 : 0);
-            Changed(nameof(Healer));
+            Changed(nameof(IsHealer));
         }
     }
 
@@ -240,7 +292,10 @@ public partial class TrainerEntryViewModel : ObservableObject
         {
             value = Math.Clamp(value, 0, 255);
             if (value == Data.Money)
+            {
                 return;
+            }
+
             Data.Money = (byte)value;
             Changed(nameof(Money));
         }
@@ -252,7 +307,10 @@ public partial class TrainerEntryViewModel : ObservableObject
         set
         {
             if (value < 0 || value == Data.PrizeItem)
+            {
                 return;
+            }
+
             Data.PrizeItem = (ushort)value;
             Changed(nameof(PrizeItem));
         }
@@ -266,11 +324,16 @@ public partial class TrainerEntryViewModel : ObservableObject
         set
         {
             if (value == Data.HasMoves)
+            {
                 return;
+            }
+
             Data.HasMoves = value;
             Changed(nameof(HasMoves));
-            foreach (var p in Team)
+            foreach (TrainerPokemonViewModel p in Team)
+            {
                 p.RefreshFlags();
+            }
         }
     }
 
@@ -280,11 +343,16 @@ public partial class TrainerEntryViewModel : ObservableObject
         set
         {
             if (value == Data.HasItems)
+            {
                 return;
+            }
+
             Data.HasItems = value;
             Changed(nameof(HasItems));
-            foreach (var p in Team)
+            foreach (TrainerPokemonViewModel p in Team)
+            {
                 p.RefreshFlags();
+            }
         }
     }
 
@@ -299,9 +367,11 @@ public partial class TrainerEntryViewModel : ObservableObject
     private void AddPokemon()
     {
         if (!CanAddPokemon)
+        {
             return;
+        }
         // The new Pokémon copies the last one of the team (or a no. 1 Pokémon at Lv. 5 if the team is empty).
-        var p = Data.Team.LastOrDefault()?.Clone() ?? new TrainerPokemon { Species = 1, Level = 5 };
+        TrainerPokemon p = Data.Team.LastOrDefault()?.Clone() ?? new TrainerPokemon { Species = 1, Level = 5 };
         Data.Team.Add(p);
         Team.Add(new TrainerPokemonViewModel(this, p));
         TeamChanged();
@@ -311,7 +381,10 @@ public partial class TrainerEntryViewModel : ObservableObject
     {
         // The game expects at least one Pokémon per trainer.
         if (Data.Team.Count <= 1)
+        {
             return;
+        }
+
         Data.Team.Remove(vm.Data);
         Team.Remove(vm);
         TeamChanged();
@@ -322,8 +395,10 @@ public partial class TrainerEntryViewModel : ObservableObject
         Changed();
         OnPropertyChanged(nameof(CanAddPokemon));
         OnPropertyChanged(nameof(TeamHeader));
-        foreach (var p in Team)
+        foreach (TrainerPokemonViewModel p in Team)
+        {
             p.RefreshFlags();
+        }
     }
 
     public bool CanRemovePokemon => Data.Team.Count > 1;
@@ -369,7 +444,10 @@ public partial class TrainerPokemonViewModel : ObservableObject
             // Gen 4: the species fits in 10 bits.
             int max = Editor.Generation == 4 ? 1023 : 65535;
             if (value < 0 || value > max || value == Data.Species)
+            {
                 return;
+            }
+
             Data.Species = value;
             Changed(nameof(Species));
             OnPropertyChanged(nameof(Sprite));
@@ -388,6 +466,7 @@ public partial class TrainerPokemonViewModel : ObservableObject
                 _sprite = Imaging.ToBitmap(Editor.Sprites.GetFront(Data.Species));
                 _spriteSpecies = Data.Species;
             }
+
             return _sprite;
         }
     }
@@ -399,7 +478,10 @@ public partial class TrainerPokemonViewModel : ObservableObject
         {
             value = Math.Clamp(value, 1, 100);
             if (value == Data.Level)
+            {
                 return;
+            }
+
             Data.Level = value;
             Changed(nameof(Level));
         }
@@ -413,7 +495,10 @@ public partial class TrainerPokemonViewModel : ObservableObject
             // Gen 4: the form fits in 6 bits.
             value = Math.Clamp(value, 0, Editor.Generation == 4 ? 63 : 65535);
             if (value == Data.Form)
+            {
                 return;
+            }
+
             Data.Form = value;
             Changed(nameof(Form));
         }
@@ -425,7 +510,10 @@ public partial class TrainerPokemonViewModel : ObservableObject
         set
         {
             if (value < 0 || value == Data.HeldItem)
+            {
                 return;
+            }
+
             Data.HeldItem = (ushort)value;
             Changed(nameof(HeldItem));
         }
@@ -434,15 +522,37 @@ public partial class TrainerPokemonViewModel : ObservableObject
     private void SetMove(int i, int value, string name)
     {
         if (value < 0 || value == Data.Moves[i])
+        {
             return;
+        }
+
         Data.Moves[i] = (ushort)value;
         Changed(name);
     }
 
-    public int Move1 { get => Data.Moves[0]; set => SetMove(0, value, nameof(Move1)); }
-    public int Move2 { get => Data.Moves[1]; set => SetMove(1, value, nameof(Move2)); }
-    public int Move3 { get => Data.Moves[2]; set => SetMove(2, value, nameof(Move3)); }
-    public int Move4 { get => Data.Moves[3]; set => SetMove(3, value, nameof(Move4)); }
+    public int Move1
+    {
+        get => Data.Moves[0];
+        set => SetMove(0, value, nameof(Move1));
+    }
+
+    public int Move2
+    {
+        get => Data.Moves[1];
+        set => SetMove(1, value, nameof(Move2));
+    }
+
+    public int Move3
+    {
+        get => Data.Moves[2];
+        set => SetMove(2, value, nameof(Move3));
+    }
+
+    public int Move4
+    {
+        get => Data.Moves[3];
+        set => SetMove(3, value, nameof(Move4));
+    }
 
     /// <summary>"Difficulté" 0-255: sets the IVs (0 → 0, 255 → 31).</summary>
     public int Difficulty
@@ -452,7 +562,10 @@ public partial class TrainerPokemonViewModel : ObservableObject
         {
             value = Math.Clamp(value, 0, 255);
             if (value == Data.Difficulty)
+            {
                 return;
+            }
+
             Data.Difficulty = (byte)value;
             Changed(nameof(Difficulty));
             OnPropertyChanged(nameof(IvText));

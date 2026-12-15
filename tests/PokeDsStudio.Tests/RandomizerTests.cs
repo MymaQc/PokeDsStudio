@@ -1,11 +1,12 @@
 using PokeDsStudio.Core;
-using PokeDsStudio.Core.Games;
 using PokeDsStudio.Core.Encounters;
+using PokeDsStudio.Core.Games;
 using PokeDsStudio.Core.Items;
+using PokeDsStudio.Core.Moves;
 using PokeDsStudio.Core.Pokemon;
 using PokeDsStudio.Core.Randomizer;
-using PokeDsStudio.Core.Trainers;
 using PokeDsStudio.Core.Text;
+using PokeDsStudio.Core.Trainers;
 using PokeDsStudio.Nds.Patching;
 
 namespace PokeDsStudio.Tests;
@@ -14,8 +15,8 @@ public class RandomizerTests
 {
     private static string? Rom(string name)
     {
-        var dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
-        var path = dir is null ? null : Path.Combine(dir, name + ".nds");
+        string? dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
+        string? path = dir is null ? null : Path.Combine(dir, name + ".nds");
         return TestRoms.Accept(path);
     }
 
@@ -26,8 +27,8 @@ public class RandomizerTests
         for (int t = 0; t < 1000; t++)
         {
             int total = rng.Next(180, 721);
-            var weights = Enumerable.Range(0, 6).Select(_ => 0.5 + rng.NextDouble()).ToArray();
-            var stats = BaseStatsStep.Redistribute(total, weights, keepHpOne: false);
+            double[] weights = Enumerable.Range(0, 6).Select(_ => 0.5 + rng.NextDouble()).ToArray();
+            int[] stats = BaseStatsStep.Redistribute(total, weights, keepHpOne: false);
             Assert.Equal(total, stats.Sum());
             Assert.True(stats[0] >= 20 && stats.All(s => s is >= 10 and <= 255));
         }
@@ -37,7 +38,7 @@ public class RandomizerTests
     public void ShareCode_RoundTrip()
     {
         var s = new RandomizerSettings { Seed = 123456789, BaseStats = BaseStatsMode.Shuffle, Types = TypesMode.Random, DualTypePercent = 42 };
-        var code = s.ToShareCode();
+        string code = s.ToShareCode();
         Assert.StartsWith("PDS1-", code);
         Assert.Equal(s, RandomizerSettings.FromShareCode(code));
         Assert.Equal(s, RandomizerSettings.FromJson(s.ToJson()));
@@ -46,14 +47,14 @@ public class RandomizerTests
     [Fact]
     public void Bps_RoundTrip_WithMovedBlocks()
     {
-        var source = CompressionTests.MakeData(200_000, 5);
+        byte[] source = CompressionTests.MakeData(200_000, 5);
         // Target: reordered blocks + a few modified bytes + data appended at the end.
-        var target = source.AsSpan(100_000).ToArray().Concat(source.AsSpan(0, 100_000).ToArray()).ToArray();
+        byte[] target = source.AsSpan(100_000).ToArray().Concat(source.AsSpan(0, 100_000).ToArray()).ToArray();
         target[500] ^= 0xFF;
         target[150_000] ^= 0x55;
         target = [.. target, .. new byte[] { 1, 2, 3 }];
 
-        var patch = BpsPatch.Create(source, target, "test");
+        byte[] patch = BpsPatch.Create(source, target, "test");
         Assert.True(patch.Length < 2000, $"Patch trop gros : {patch.Length}");
         Assert.Equal(target, BpsPatch.Apply(source, patch));
     }
@@ -61,8 +62,8 @@ public class RandomizerTests
     [Fact]
     public void Bps_RejectsWrongSource()
     {
-        var source = CompressionTests.MakeData(10_000, 1);
-        var patch = BpsPatch.Create(source, CompressionTests.MakeData(10_000, 2));
+        byte[] source = CompressionTests.MakeData(10_000, 1);
+        byte[] patch = BpsPatch.Create(source, CompressionTests.MakeData(10_000, 2));
         Assert.Throws<InvalidDataException>(() => BpsPatch.Apply(CompressionTests.MakeData(10_000, 3), patch));
     }
 
@@ -74,7 +75,10 @@ public class RandomizerTests
     public void Randomizer_IsDeterministic_AndSaves(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
+        }
+
         var settings = new RandomizerSettings
         {
             Seed = 42,
@@ -92,37 +96,40 @@ public class RandomizerTests
             return string.Join(";", project.LoadPersonal().Take(494).Select(p => Convert.ToHexString(p.Write())));
         }
 
-        var first = Run();
+        string first = Run();
         Assert.Equal(first, Run());
 
         var p1 = RomProject.Open(path);
-        var original = p1.LoadPersonal();
-        var result = new Randomizer().Run(p1, settings);
-        var randomized = p1.LoadPersonal();
+        List<PokemonPersonal> original = p1.LoadPersonal();
+        RandomizerResult result = new Randomizer().Run(p1, settings);
+        List<PokemonPersonal> randomized = p1.LoadPersonal();
         Assert.Contains("Graine : 42", result.Log.ToString());
         for (int s = 1; s <= 493; s++)
         {
             Assert.Equal(original[s].BaseStatTotal, randomized[s].BaseStatTotal);
             Assert.True(randomized[s].CatchRate >= 100);
             if (p1.Game.Generation == 4)
+            {
                 Assert.True(randomized[s].Type1 != 9 && randomized[s].Type2 != 9);
+            }
+
             Assert.NotEqual(25, randomized[s].Abilities[0]);
         }
 
-        var output = Path.Combine(Path.GetTempPath(), $"pokeds_rando_{name}.nds");
+        string output = Path.Combine(Path.GetTempPath(), $"pokeds_rando_{name}.nds");
         try
         {
             p1.Save(output);
-            var reloaded = RomProject.Open(output).LoadPersonal();
+            List<PokemonPersonal> reloaded = RomProject.Open(output).LoadPersonal();
             Assert.Equal(randomized[25].Write(), reloaded[25].Write());
 
             // The BPS patch exactly reproduces the randomized ROM from the original
             // (checked on ROMs of 128 MiB at most: the patch loads both whole ROMs into memory).
             if (new FileInfo(path).Length <= 128L << 20)
             {
-                var src = File.ReadAllBytes(path);
-                var dst = File.ReadAllBytes(output);
-                var patch = BpsPatch.Create(src, dst);
+                byte[] src = File.ReadAllBytes(path);
+                byte[] dst = File.ReadAllBytes(output);
+                byte[] patch = BpsPatch.Create(src, dst);
                 Assert.True(patch.Length < dst.Length / 50, $"Patch trop gros : {patch.Length:N0} octets");
                 Assert.Equal(dst, BpsPatch.Apply(src, patch));
             }
@@ -139,15 +146,18 @@ public class RandomizerTests
     public void TextTools_SearchReplaceAndCsv(string name, string pikachu)
     {
         if (Rom(name) is not { } path)
+        {
             return;
-        var project = RomProject.Open(path);
-        Assert.NotEmpty(TextTools.Search(project, pikachu, caseSensitive: true));
+        }
 
-        var csv = Path.Combine(Path.GetTempPath(), $"pokeds_text_{name}.csv");
+        var project = RomProject.Open(path);
+        Assert.NotEmpty(TextTools.Search(project, pikachu, isCaseSensitive: true));
+
+        string csv = Path.Combine(Path.GetTempPath(), $"pokeds_text_{name}.csv");
         try
         {
             TextTools.ExportCsv(project, csv);
-            var lines = File.ReadAllText(csv).Replace(pikachu, "Pikatchou");
+            string lines = File.ReadAllText(csv).Replace(pikachu, "Pikatchou");
             File.WriteAllText(csv, lines, new System.Text.UTF8Encoding(true));
 
             var fresh = RomProject.Open(path);
@@ -173,17 +183,20 @@ public class RandomizerTests
     public void ContentSteps_KeepGamePlayable(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
+        }
+
         var original = RomProject.Open(path);
-        var origPersonal = original.LoadPersonal();
-        var origMachines = original.LoadMachines()!;
+        List<PokemonPersonal> origPersonal = original.LoadPersonal();
+        MachineTable origMachines = original.LoadMachines()!;
         var settings = new RandomizerSettings
         {
             Seed = 7,
             TmMoves = TmMovesMode.Random,
             TmCompatibility = TmCompatibilityMode.PreferSameType,
             Evolutions = EvolutionsMode.RandomSimilarStrength,
-            FixImpossibleEvolutions = true,
+            ShouldFixImpossibleEvolutions = true,
             Movesets = MovesetsMode.PreferSameType,
             WildPokemon = WildPokemonMode.GlobalOneToOne,
             WildLevelPercent = 150,
@@ -191,19 +204,19 @@ public class RandomizerTests
             TrainerLevelPercent = 120,
         };
         var project = RomProject.Open(path);
-        var result = new Randomizer().Run(project, settings);
+        RandomizerResult result = new Randomizer().Run(project, settings);
         Assert.Empty(result.Log.Warnings);
 
         int species = GameFiles.SpeciesCount(project.Game);
-        var output = Path.Combine(Path.GetTempPath(), $"pokeds_content_{name}.nds");
+        string output = Path.Combine(Path.GetTempPath(), $"pokeds_content_{name}.nds");
         try
         {
             project.Save(output);
             var r = RomProject.Open(output);
 
             // HMs: original moves and compatibilities (otherwise the adventure can be blocked).
-            var machines = r.LoadMachines()!;
-            var personal = r.LoadPersonal();
+            MachineTable machines = r.LoadMachines()!;
+            List<PokemonPersonal> personal = r.LoadPersonal();
             int changedTms = 0;
             for (int i = 0; i < machines.Count; i++)
             {
@@ -211,34 +224,43 @@ public class RandomizerTests
                 {
                     Assert.Equal(origMachines.Moves[i], machines.Moves[i]);
                     for (int s = 1; s <= species; s++)
+                    {
                         Assert.Equal(origPersonal[s].TmCompatibility[i], personal[s].TmCompatibility[i]);
+                    }
                 }
                 else if (machines.Moves[i] != origMachines.Moves[i])
                 {
                     changedTms++;
                 }
             }
+
             Assert.True(changedTms > machines.Count / 2);
 
             // Evolutions: no loop, no legendary target.
             var parent = new Dictionary<int, int>();
-            foreach (var set in r.LoadEvolutions().Where(e => e.Index >= 1 && e.Index <= species))
-                foreach (var e in set.Evolutions.Where(e => e.Target >= 1 && e.Target <= species))
+            foreach (EvolutionSet set in r.LoadEvolutions().Where(e => e.Index >= 1 && e.Index <= species))
+            {
+                foreach (Evolution e in set.Evolutions.Where(e => e.Target >= 1 && e.Target <= species))
                 {
                     Assert.False(RandomizerContext.IsLegendary(e.Target), $"{set.Index} → {e.Target}");
                     Assert.DoesNotContain(set.MethodOf(e), new[] { EvolutionMethod.Trade, EvolutionMethod.TradeItem, EvolutionMethod.TradeSpecies });
                     parent[e.Target] = set.Index;
                 }
+            }
+
             foreach (int s in parent.Keys)
             {
-                int cur = s, depth = 0;
+                int cur = s;
+                int depth = 0;
                 while (parent.TryGetValue(cur, out cur))
+                {
                     Assert.True(++depth < 10, $"evolution loop around {s}");
+                }
             }
 
             // Moves: at least one offensive move at the start, never Struggle.
-            var moves = r.LoadMoves();
-            foreach (var ls in r.LoadLearnsets().Where(l => l.Index >= 1 && l.Index <= species && l.Entries.Count > 0))
+            List<MoveData> moves = r.LoadMoves();
+            foreach (Learnset ls in r.LoadLearnsets().Where(l => l.Index >= 1 && l.Index <= species && l.Entries.Count > 0))
             {
                 Assert.DoesNotContain(ls.Entries, e => e.Move == 165);
                 int first = Math.Max(1, ls.Entries.Min(e => e.Level));
@@ -246,28 +268,36 @@ public class RandomizerTests
             }
 
             // Trainers: valid species, learnable moves (or empty), increased levels.
-            var origTrainers = original.LoadTrainers();
-            var trainers = r.LoadTrainers();
+            List<Trainer> origTrainers = original.LoadTrainers();
+            List<Trainer> trainers = r.LoadTrainers();
             Assert.Equal(origTrainers.Count, trainers.Count);
             var learn = r.LoadLearnsets().ToDictionary(l => l.Index);
             for (int t = 0; t < trainers.Count; t++)
+            {
                 for (int i = 0; i < trainers[t].Team.Count; i++)
                 {
-                    var mon = trainers[t].Team[i];
+                    TrainerPokemon mon = trainers[t].Team[i];
                     Assert.InRange(mon.Species, 1, species);
                     Assert.True(mon.Level >= origTrainers[t].Team[i].Level);
                     if (trainers[t].HasMoves)
-                        foreach (var m in mon.Moves.Where(m => m != 0 && m != 33))
+                    {
+                        foreach (ushort m in mon.Moves.Where(m => m != 0 && m != 33))
+                        {
                             Assert.Contains(learn[mon.Species].Entries, e => e.Move == m);
+                        }
+                    }
                 }
+            }
 
             // Wild: valid species, non-legendary, levels within 1..100.
-            foreach (var slot in r.LoadEncounters(false).SelectMany(z => z.AllSlots).Where(x => x.Species != 0))
+            foreach (EncounterSlot slot in r.LoadEncounters(false).SelectMany(z => z.AllSlots).Where(x => x.Species != 0))
             {
                 Assert.InRange(slot.Species, 1, species);
                 Assert.False(RandomizerContext.IsLegendary(slot.Species));
                 if (slot.HasLevels)
+                {
                     Assert.InRange(slot.MinLevel, 1, 100);
+                }
             }
         }
         finally
@@ -284,14 +314,17 @@ public class RandomizerTests
     public void Gen4Starters_CustomAreWrittenEverywhere(string name, int firstOriginal)
     {
         if (Rom(name) is not { } path)
+        {
             return;
+        }
+
         var project = RomProject.Open(path);
         Assert.Equal(firstOriginal, Starters.Load(project)![0]);
         Assert.True(Starters.FindLocations(project).Count >= 2);
 
         var settings = new RandomizerSettings { Seed = 1, Starters = StartersMode.Custom, CustomStarters = [25, 133, 147] };
         Assert.Empty(new Randomizer().Run(project, settings).Log.Warnings);
-        var output = Path.Combine(Path.GetTempPath(), $"pokeds_starters_{name}.nds");
+        string output = Path.Combine(Path.GetTempPath(), $"pokeds_starters_{name}.nds");
         try
         {
             project.Save(output);
@@ -299,7 +332,7 @@ public class RandomizerTests
             // The original pattern has disappeared everywhere, and the new trio is present in the same number of
             // places.
             Assert.False(Starters.IsSupported(reloaded));
-            var arm9 = reloaded.GetArm9View();
+            byte[] arm9 = reloaded.GetArm9View();
             var blobs = new List<byte[]> { arm9 };
             blobs.AddRange(reloaded.Rom.Arm9Overlays.Select(o => reloaded.Rom.GetOverlay((int)o.Id)));
             byte[] trio = [25, 0, 0, 0, 133, 0, 0, 0, 147, 0, 0, 0];

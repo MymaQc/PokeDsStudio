@@ -16,12 +16,17 @@ public sealed partial class SpecialPlaces
     private const string ContestPath = "data/mushi/mushi_encount.bin";
 
     /// <summary>Text banks: Safari Zone sectors, Pokéwalker courses (from line 91), Underground treasures.</summary>
-    private const int SafariNames = 428, WalkerNames = 274, WalkerFirstName = 91, TreasureNames = 569;
+    private const int SafariNames = 428;
+    private const int WalkerNames = 274;
+    private const int WalkerFirstName = 91;
+    private const int TreasureNames = 569;
 
-    private const int WalkerOverlay = 112, HeartGoldFossilOverlay = 21, UndergroundOverlay = 18;
+    private const int WalkerOverlay = 112;
+    private const int HeartGoldFossilOverlay = 21;
+    private const int UndergroundOverlay = 18;
 
     /// <summary>Items traded for a Pokémon at the museum, in table order.</summary>
-    private static readonly int[] FossilItems = [103, 101, 102, 99, 100, 104, 105];
+    private static readonly int[] s_fossilItems = [103, 101, 102, 99, 100, 104, 105];
 
     private static int U16(ReadOnlySpan<byte> d, int o) => BinaryPrimitives.ReadUInt16LittleEndian(d[o..]);
     private static uint U32(ReadOnlySpan<byte> d, int o) => BinaryPrimitives.ReadUInt32LittleEndian(d[o..]);
@@ -63,7 +68,7 @@ public sealed partial class SpecialPlaces
 
     // ------------------------------------------------------------------ HGSS: Headbutt
 
-    private static readonly int[] HeadbuttChances = [50, 15, 15, 10, 5, 5];
+    private static readonly int[] s_headbuttChances = [50, 15, 15, 10, 5, 5];
 
     /// <summary>
     /// One file per map header: u16 ordinary trees, u16 special trees, then (if there are trees)
@@ -72,36 +77,51 @@ public sealed partial class SpecialPlaces
     private static PlaceTable? Headbutt(RomProject p)
     {
         if (!p.Rom.FileExists(HeadbuttPath))
+        {
             return null;
+        }
+
         var narc = Narc.Parse(p.Rom.GetFile(HeadbuttPath));
-        var headers = EncounterLocations.LoadMapHeaders(p, p.GetNarc(GameFile.WildEncounters).Count);
-        var places = EncounterLocations.LoadLocationNames(p);
+        List<(int Encounter, int Location)> headers = EncounterLocations.LoadMapHeaders(p, p.GetNarc(GameFile.WildEncounters).Count);
+        IReadOnlyList<string> places = EncounterLocations.LoadLocationNames(p);
         var groups = new List<PlaceGroup>();
         for (int i = 0; i < narc.Count; i++)
         {
             if (narc[i].Length < 4 + 18 * 4)
+            {
                 continue;
+            }
+
             var r = new Reader(p, PlaceSource.Narc(HeadbuttPath, i), narc[i]);
-            PlaceSection Section(int table, string title, string note) => new(title, note, [.. HeadbuttChances.Select((c, k) =>
+            PlaceSection Section(int table, string title, string note) => new(title, note, [.. s_headbuttChances.Select((c, k) =>
             {
                 int o = 4 + (table * 6 + k) * 4;
                 return new PlaceRow($"{c} %", r.Species(o), r.Number(o + 2, 1, "Niv. min", 1, 100, PlaceRole.MinLevel),
                     r.Number(o + 3, 1, "Niv. max", 1, 100, PlaceRole.MaxLevel));
             })]);
-            int normal = U16(narc[i], 0), special = U16(narc[i], 2);
+            int normal = U16(narc[i], 0);
+            int special = U16(narc[i], 2);
             var sections = new List<PlaceSection>();
             if (normal > 0)
             {
                 sections.Add(Section(0, "Arbres ordinaires, table A", "Pokémon courants."));
                 sections.Add(Section(1, "Arbres ordinaires, table B", "Niveaux un peu plus élevés. Le jeu attribue l'une des tables à chaque arbre."));
             }
+
             if (special > 0)
+            {
                 sections.Add(Section(2, "Arbres spéciaux", "Quelques arbres à part, aux Pokémon différents."));
+            }
+
             if (sections.Count == 0)
+            {
                 continue;
+            }
+
             string name = i < headers.Count && places.ElementAtOrDefault(headers[i].Location) is { Length: > 0 } n ? n : $"Zone {i}";
             groups.Add(new PlaceGroup(name, $"zone {i} · {normal} arbre(s)" + (special > 0 ? $" + {special} spécial(aux)" : ""), sections));
         }
+
         return new PlaceTable("Coup d'Boule",
             "Pokémon qui tombent des arbres frappés avec Coup d'Boule. Les arbres eux-mêmes ne se déplacent pas ici.",
             PlaceContent.Pokemon, groups);
@@ -109,9 +129,9 @@ public sealed partial class SpecialPlaces
 
     // ------------------------------------------------------------------ HGSS: Safari Zone
 
-    private static readonly string[] SafariMethods = ["Hautes herbes", "Surf", "Canne", "Super Canne", "Méga Canne"];
-    private static readonly string[] DayTimes = ["Matin", "Jour", "Nuit"];
-    private static readonly string[] BlockTypes = ["(aucun)", "Plaine", "Forêt", "Rochers", "Eau"];
+    private static readonly string[] s_safariMethods = ["Hautes herbes", "Surf", "Canne", "Super Canne", "Méga Canne"];
+    private static readonly string[] s_dayTimes = ["Matin", "Jour", "Nuit"];
+    private static readonly string[] s_blockTypes = ["(aucun)", "Plaine", "Forêt", "Rochers", "Eau"];
 
     /// <summary>
     /// 12 sectors. 8-byte header: number of conditional slots for each method. Then, per method:
@@ -121,23 +141,34 @@ public sealed partial class SpecialPlaces
     private static PlaceTable? Safari(RomProject p)
     {
         if (!p.Rom.FileExists(SafariPath))
+        {
             return null;
+        }
+
         var narc = Narc.Parse(p.Rom.GetFile(SafariPath));
         var groups = new List<PlaceGroup>();
         for (int i = 0; i < narc.Count; i++)
         {
-            var d = narc[i];
+            byte[] d = narc[i];
             if (d.Length < 8 || 8 + Enumerable.Range(0, 5).Sum(m => 3 * 10 * 4 + d[m] * 16) != d.Length)
+            {
                 return null; // unexpected format
+            }
+
             var r = new Reader(p, PlaceSource.Narc(SafariPath, i), d);
             string area = TextLine(p, SafariNames, i, $"Secteur {i + 1}");
             int at = 8;
             for (int m = 0; m < 5; m++)
             {
-                int special = d[m], first = at, conditions = at + 3 * (10 + special) * 4;
+                int special = d[m];
+                int first = at;
+                int conditions = at + 3 * (10 + special) * 4;
                 at = conditions + special * 4;
                 if (Enumerable.Range(0, 3 * (10 + special)).All(k => U16(d, first + k * 4) == 0))
+                {
                     continue; // no water in this sector…
+                }
+
                 var sections = new List<PlaceSection>();
                 for (int t = 0; t < 3; t++)
                 {
@@ -147,16 +178,19 @@ public sealed partial class SpecialPlaces
                         int o = k < 10 ? first + (t * 10 + k) * 4 : first + (30 + t * special + k - 10) * 4;
                         rows.Add(new PlaceRow(k < 10 ? $"n°{k + 1}" : $"Condition {k - 9}", r.Species(o), r.Number(o + 2, 2, "Niveau", 1, 100, PlaceRole.Level)));
                     }
-                    sections.Add(new PlaceSection(DayTimes[t], null, rows));
+
+                    sections.Add(new PlaceSection(s_dayTimes[t], null, rows));
                 }
+
                 sections.Add(new PlaceSection("Décors demandés",
                     "Chaque Pokémon « Condition » n'apparaît que si le secteur compte assez de décors.",
                     [.. Enumerable.Range(0, special).Select(k => new PlaceRow($"Condition {k + 1}",
-                        r.Option(conditions + k * 4, "Décor", BlockTypes), r.Number(conditions + k * 4 + 1, 1, "Nombre", 0, 255),
-                        r.Option(conditions + k * 4 + 2, "et", BlockTypes), r.Number(conditions + k * 4 + 3, 1, "Nombre", 0, 255)))]));
-                groups.Add(new PlaceGroup(area, SafariMethods[m], sections));
+                        r.Option(conditions + k * 4, "Décor", s_blockTypes), r.Number(conditions + k * 4 + 1, 1, "Nombre", 0, 255),
+                        r.Option(conditions + k * 4 + 2, "et", s_blockTypes), r.Number(conditions + k * 4 + 3, 1, "Nombre", 0, 255)))]));
+                groups.Add(new PlaceGroup(area, s_safariMethods[m], sections));
             }
         }
+
         return new PlaceTable("Parc Safari", "Pokémon de chaque secteur, par méthode et par moment de la journée.", PlaceContent.Pokemon, groups);
     }
 
@@ -166,19 +200,24 @@ public sealed partial class SpecialPlaces
     /// zero bytes.</summary>
     private static PlaceTable? BugContest(RomProject p)
     {
-        const int sets = 4, slots = 10, size = 8;
-        if (!p.Rom.FileExists(ContestPath) || p.Rom.GetFile(ContestPath) is not { } d || d.Length < sets * slots * size)
+        const int Sets = 4;
+        const int Slots = 10;
+        const int Size = 8;
+        if (!p.Rom.FileExists(ContestPath) || p.Rom.GetFile(ContestPath) is not { } d || d.Length < Sets * Slots * Size)
+        {
             return null;
+        }
+
         var r = new Reader(p, PlaceSource.File(ContestPath), d);
         string[] names = ["Avant le Pokédex National", "Après, mardi", "Après, jeudi", "Après, samedi"];
         return new PlaceTable("Concours de capture",
             "Concours de capture d'insectes du Parc Naturel. Les points comptent dans la note du Pokémon présenté : plus l'espèce est rare, plus elle en donne.",
             PlaceContent.Pokemon,
             [.. names.Select((n, s) => new PlaceGroup(n, "Parc Naturel", [new PlaceSection("Pokémon", null,
-                [.. Enumerable.Range(0, slots).Select(k =>
+                [.. Enumerable.Range(0, Slots).Select(k =>
                 {
-                    int o = (s * slots + k) * size;
-                    int chance = (k == 0 ? 100 : d[o - size + 4]) - d[o + 4];
+                    int o = (s * Slots + k) * Size;
+                    int chance = (k == 0 ? 100 : d[o - Size + 4]) - d[o + 4];
                     return new PlaceRow($"{chance} %", r.Species(o), r.Number(o + 2, 1, "Niv. min", 1, 100, PlaceRole.MinLevel),
                         r.Number(o + 3, 1, "Niv. max", 1, 100, PlaceRole.MaxLevel), r.Number(o + 5, 1, "Points", 0, 255));
                 })])]))]);
@@ -186,7 +225,8 @@ public sealed partial class SpecialPlaces
 
     // ------------------------------------------------------------------ HGSS: Pokéwalker
 
-    private const int WalkerCourses = 27, WalkerSize = 192;
+    private const int WalkerCourses = 27;
+    private const int WalkerSize = 192;
 
     /// <summary>
     /// Overlay 112: 27 courses of 192 bytes. u32 watts, u32 image (1 to 8), 6 Pokémon of 20 bytes (u16 species, u16
@@ -195,12 +235,18 @@ public sealed partial class SpecialPlaces
     private static PlaceTable? Pokewalker(RomProject p)
     {
         if (p.Rom.Arm9Overlays.All(o => o.Id != WalkerOverlay))
+        {
             return null;
-        var d = p.Rom.GetOverlay(WalkerOverlay);
+        }
+
+        byte[] d = p.Rom.GetOverlay(WalkerOverlay);
         int start = FindOnly(d, WalkerCourses * WalkerSize, 4, o =>
             Enumerable.Range(0, WalkerCourses).All(c => IsCourse(d.AsSpan(o + c * WalkerSize, WalkerSize))));
         if (start < 0)
+        {
             return null;
+        }
+
         var r = new Reader(p, PlaceSource.Overlay(WalkerOverlay), d);
         var personal = new Lazy<List<PokemonPersonal>>(p.LoadPersonal);
         var learnsets = new Lazy<List<Learnset>>(p.LoadLearnsets);
@@ -236,16 +282,27 @@ public sealed partial class SpecialPlaces
         static bool IsCourse(ReadOnlySpan<byte> c)
         {
             if (U32(c, 4) is < 1 or > 8)
+            {
                 return false;
+            }
+
             for (int k = 0; k < 6; k++)
             {
-                var m = c.Slice(8 + k * 20, 20);
+                ReadOnlySpan<byte> m = c.Slice(8 + k * 20, 20);
                 if (U16(m, 0) is < 1 or > 493 || U16(m, 2) is < 1 or > 100 || U16(m, 4) > 600 || m[6] != 0 || m[7] > 2 || U16(m, 18) > 100)
+                {
                     return false;
+                }
             }
+
             for (int k = 0; k < 10; k++)
+            {
                 if (U16(c, 128 + k * 6) is < 1 or > 600 || U16(c, 128 + k * 6 + 4) > 100)
+                {
                     return false;
+                }
+            }
+
             return true;
         }
     }
@@ -258,7 +315,7 @@ public sealed partial class SpecialPlaces
     /// </summary>
     private static PlaceTable? AthleteShop(RomProject p)
     {
-        var arm9 = p.GetArm9View();
+        byte[] arm9 = p.GetArm9View();
         uint ram = p.Rom.Header.Arm9RamAddress;
         int items = p.ItemNames.Count;
 
@@ -266,23 +323,36 @@ public sealed partial class SpecialPlaces
         int Length(uint address)
         {
             if (address < ram || (address & 1) != 0 || address - ram >= arm9.Length)
+            {
                 return 0;
+            }
+
             int o = (int)(address - ram);
             for (int n = 0; n <= 12 && o + 4 <= arm9.Length; n++, o += 4)
             {
                 if (U16(arm9, o) == 0xFFFF)
+                {
                     return U16(arm9, o + 2) == 0 ? n : 0;
+                }
+
                 if (U16(arm9, o) is 0 || U16(arm9, o) >= items || U16(arm9, o + 2) is 0 or > 9999)
+                {
                     return 0;
+                }
             }
+
             return 0;
         }
+
         bool Lists(int at, int count, int length) =>
             at >= 0 && at + count * 4 <= arm9.Length && Enumerable.Range(0, count).All(k => Length(U32(arm9, at + k * 4)) == length);
 
         int days = FindOnly(arm9, 14 * 4, 4, o => Lists(o, 7, 6) && Lists(o + 28, 7, 12));
         if (days < 0)
+        {
             return null;
+        }
+
         int cards = FindOnly(arm9, 4 * 4, 4, o => (o + 16 <= days || o >= days + 56) && Lists(o, 4, 6) && !Lists(o - 4, 1, 6) && !Lists(o + 16, 1, 6));
 
         var r = new Reader(p, PlaceSource.Arm9, arm9);
@@ -295,12 +365,16 @@ public sealed partial class SpecialPlaces
                 return new PlaceRow($"n°{k + 1}", r.Item(o), r.Number(o + 2, 2, "Points", 1, 9999));
             })]);
         }
+
         string[] week = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
         var groups = week.Select((n, k) => new PlaceGroup(n, "Lots du jour",
             [Section("Avant le Pokédex National", days + k * 4), Section("Après le Pokédex National", days + (7 + k) * 4)])).ToList();
         if (cards >= 0)
+        {
             groups.Add(new PlaceGroup("Cartes de données", "Quatre séries",
                 [.. Enumerable.Range(0, 4).Select(k => Section($"Série {k + 1}", cards + k * 4))]));
+        }
+
         return new PlaceTable("Boutique du Pokéathlon", "Lots échangés contre des points d'athlète, et leur prix.", PlaceContent.Prizes, groups);
     }
 
@@ -308,52 +382,72 @@ public sealed partial class SpecialPlaces
 
     /// <summary>7 × (u16 fossil, u16 species), in the ARM9 (DP) or a small overlay (HGSS). Located via the fossils,
     /// which are not editable.</summary>
-    private static int FindFossils(byte[] d) => FindOnly(d, FossilItems.Length * 4, 2, o =>
+    private static int FindFossils(byte[] d) => FindOnly(d, s_fossilItems.Length * 4, 2, o =>
     {
-        for (int k = 0; k < FossilItems.Length; k++)
-            if (U16(d, o + k * 4) != FossilItems[k])
+        for (int k = 0; k < s_fossilItems.Length; k++)
+        {
+            if (U16(d, o + k * 4) != s_fossilItems[k])
+            {
                 return false;
+            }
+        }
+
         return true;
     });
 
     private static PlaceTable? Fossils(RomProject p)
     {
-        bool hgss = p.Game.Family == GameFamily.HeartGoldSoulSilver;
-        if (hgss && p.Rom.Arm9Overlays.All(o => o.Id != HeartGoldFossilOverlay))
+        bool isHgss = p.Game.Family == GameFamily.HeartGoldSoulSilver;
+        if (isHgss && p.Rom.Arm9Overlays.All(o => o.Id != HeartGoldFossilOverlay))
+        {
             return null;
-        var d = hgss ? p.Rom.GetOverlay(HeartGoldFossilOverlay) : p.GetArm9View();
+        }
+
+        byte[] d = isHgss ? p.Rom.GetOverlay(HeartGoldFossilOverlay) : p.GetArm9View();
         int start = FindFossils(d);
         if (start < 0)
+        {
             return null;
-        var r = new Reader(p, hgss ? PlaceSource.Overlay(HeartGoldFossilOverlay) : PlaceSource.Arm9, d);
+        }
+
+        var r = new Reader(p, isHgss ? PlaceSource.Overlay(HeartGoldFossilOverlay) : PlaceSource.Arm9, d);
         return new PlaceTable("Fossiles", "Pokémon ranimé à partir de chaque fossile.", PlaceContent.Pokemon,
-            [new PlaceGroup("Fossiles", hgss ? "Musée d'Argenta" : "Musée de Charbourg", [new PlaceSection("Fossiles", null,
-                [.. FossilItems.Select((item, k) => new PlaceRow(p.ItemNames.ElementAtOrDefault(item) ?? $"Objet {item}", r.Species(start + k * 4 + 2)))])])]);
+            [new PlaceGroup("Fossiles", isHgss ? "Musée d'Argenta" : "Musée de Charbourg", [new PlaceSection("Fossiles", null,
+                [.. s_fossilItems.Select((item, k) => new PlaceRow(p.ItemNames.ElementAtOrDefault(item) ?? $"Objet {item}", r.Species(start + k * 4 + 2)))])])]);
     }
 
     /// <summary>DP: 19 × (u16 item, u16 coins), right after the fossil table. The menus read names and prices from this
     /// table.</summary>
     private static PlaceTable? Casino(RomProject p)
     {
-        const int count = 19;
-        var arm9 = p.GetArm9View();
+        const int Count = 19;
+        byte[] arm9 = p.GetArm9View();
         int fossils = FindFossils(arm9);
-        int start = fossils + FossilItems.Length * 4;
-        if (fossils < 0 || start + count * 4 > arm9.Length)
+        int start = fossils + s_fossilItems.Length * 4;
+        if (fossils < 0 || start + Count * 4 > arm9.Length)
+        {
             return null;
-        for (int k = 0; k < count; k++)
+        }
+
+        for (int k = 0; k < Count; k++)
+        {
             if (U16(arm9, start + k * 4) is var item && (item == 0 || item >= p.ItemNames.Count) || U16(arm9, start + k * 4 + 2) > 50_000)
+            {
                 return null;
+            }
+        }
+
         var r = new Reader(p, PlaceSource.Arm9, arm9);
         return new PlaceTable("Casino", "Lots de l'échange du Casino de Voilaroc, et leur prix en jetons (50 000 au plus dans la Boîte Jetons).",
             PlaceContent.Prizes,
-            [new PlaceGroup("Lots du Casino", "Voilaroc", [new PlaceSection("Lots", null, [.. Enumerable.Range(0, count).Select(k =>
+            [new PlaceGroup("Lots du Casino", "Voilaroc", [new PlaceSection("Lots", null, [.. Enumerable.Range(0, Count).Select(k =>
                 new PlaceRow($"n°{k + 1}", r.Item(start + k * 4), r.Number(start + k * 4 + 2, 2, "Jetons", 1, 50_000)))])])]);
     }
 
     // ------------------------------------------------------------------ DP: Underground
 
-    private const int TreasureSize = 20, LastTreasure = 59;
+    private const int TreasureSize = 20;
+    private const int LastTreasure = 59;
 
     /// <summary>
     /// Overlay 18: wall objects, 20 bytes each. +0 shape, +4/+6 weights before the National Pokédex (Diamond/Pearl),
@@ -363,38 +457,57 @@ public sealed partial class SpecialPlaces
     private static PlaceTable? Underground(RomProject p)
     {
         if (p.Rom.Arm9Overlays.All(o => o.Id != UndergroundOverlay))
+        {
             return null;
-        var d = p.Rom.GetOverlay(UndergroundOverlay);
+        }
+
+        byte[] d = p.Rom.GetOverlay(UndergroundOverlay);
         static int Rows(byte[] d, int o)
         {
-            int previous = 0, n = 0;
+            int previous = 0;
+            int n = 0;
             for (; o + n * TreasureSize + TreasureSize <= d.Length; n++)
             {
                 int id = U16(d, o + n * TreasureSize + 14);
                 if (id > LastTreasure && previous == LastTreasure)
+                {
                     return n;
+                }
+
                 if (id != previous && id != previous + 1 && id != previous + 2 || id == 0)
+                {
                     return 0;
+                }
+
                 previous = id;
             }
+
             return 0;
         }
+
         int start = FindOnly(d, TreasureSize * LastTreasure, 4, o => U16(d, o + 14) == 1 && U16(d, o + 34) == 2 && Rows(d, o) > 0);
         if (start < 0)
+        {
             return null;
+        }
+
         int column = p.Game.Version == GameVersion.Pearl ? 2 : 0;
         var r = new Reader(p, PlaceSource.Overlay(UndergroundOverlay), d);
         var rows = new Dictionary<string, List<PlaceRow>>();
-        foreach (var (o, id) in Enumerable.Range(0, Rows(d, start)).Select(k => start + k * TreasureSize).Select(o => (o, U16(d, o + 14))))
+        foreach ((int o, int id) in Enumerable.Range(0, Rows(d, start)).Select(k => start + k * TreasureSize).Select(o => (o, U16(d, o + 14))))
         {
             string kind = id <= 10 ? "Sphères" : id is >= 23 and <= 27 or 36 or 37 ? "Fossiles" : id >= 44 ? "Plaques" : "Pierres et objets";
-            if (!rows.TryGetValue(kind, out var list))
+            if (!rows.TryGetValue(kind, out List<PlaceRow>? list))
+            {
                 rows[kind] = list = [];
+            }
+
             string name = TextLine(p, TreasureNames, id, $"Objet {id}") + (id <= 10 ? id <= 5 ? " (petite)" : " (grande)" : "");
             list.Add(new PlaceRow($"{name} · {d[o + 12] / 2}×{d[o + 13] / 2}",
                 r.Number(o + 4 + column, 2, "Avant le Pokédex National", 0, 999, share: "avant"),
                 r.Number(o + 8 + column, 2, "Après", 0, 999, share: "après")));
         }
+
         return new PlaceTable("Souterrain",
             "Objets trouvés en fouillant les murs. Chaque nombre est un poids : le pourcentage montre la chance de chaque objet. 0 = introuvable. Un même objet peut avoir plusieurs orientations.",
             PlaceContent.Other,
@@ -411,11 +524,18 @@ public sealed partial class SpecialPlaces
         for (int o = 0; o + size <= d.Length; o += step)
         {
             if (!matches(o))
+            {
                 continue;
+            }
+
             if (found >= 0)
+            {
                 return -1;
+            }
+
             found = o;
         }
+
         return found;
     }
 }

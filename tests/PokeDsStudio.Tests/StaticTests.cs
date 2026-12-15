@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using PokeDsStudio.Core;
 using PokeDsStudio.Core.Games;
 using PokeDsStudio.Core.Pokemon;
+using PokeDsStudio.Core.Projects;
 using PokeDsStudio.Core.Randomizer;
 using PokeDsStudio.Core.Scripts;
 using PokeDsStudio.Core.Statics;
@@ -15,10 +16,13 @@ public class StaticTests
 {
     private static string? Rom(string name)
     {
-        var dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
+        string? dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
         if (string.IsNullOrEmpty(dir))
+        {
             return null;
-        var path = Path.Combine(dir, name + ".nds");
+        }
+
+        string path = Path.Combine(dir, name + ".nds");
         return TestRoms.Accept(path);
     }
 
@@ -38,17 +42,18 @@ public class StaticTests
         var data = new List<byte>();
         data.AddRange(BitConverter.GetBytes(2u));             // entry → 4 + 2 = 6
         data.AddRange(BitConverter.GetBytes((ushort)0xFD13));
-        data.AddRange([0x16, 0x00]); data.AddRange(BitConverter.GetBytes(2)); // Jump +2 (6..11)
+        data.AddRange([0x16, 0x00]);
+        data.AddRange(BitConverter.GetBytes(2)); // Jump +2 (6..11)
         data.AddRange([0xFF, 0xFF]);                          // never executed (12..13)
         data.AddRange([0x28, 0x00, 0x04, 0x80, 0x83, 0x01]);  // SetVar 0x8004 = 387 (14..19)
         data.AddRange([0x02, 0x00]);                          // End
-        var bytes = data.ToArray();
-        var original = bytes.ToArray();
+        byte[] bytes = data.ToArray();
+        byte[] original = bytes.ToArray();
 
         var script = ScriptFile.Parse(bytes, ScriptCommandTable.For(GameFamily.DiamondPearl));
         Assert.Equal(0, script.Errors);
         Assert.Equal([0x16, 0x28, 0x02], script.Commands.Select(c => (int)c.Opcode));
-        var setVar = script.Commands[1];
+        ScriptCommand setVar = script.Commands[1];
         Assert.Equal(0x8004, script.ReadParam(setVar, 0));
         Assert.Equal(387, script.ReadParam(setVar, 1));
 
@@ -87,25 +92,37 @@ public class StaticTests
     public void Scripts_ParseWithoutChangingAnything(string rom, int maxErrorFiles)
     {
         if (Rom(rom) is not { } path)
+        {
             return;
+        }
+
         var project = RomProject.Open(path);
         var table = ScriptCommandTable.For(project.Game.Family);
-        var raw = project.Rom.GetFile(project.Paths[GameFile.Scripts]);
+        byte[] raw = project.Rom.GetFile(project.Paths[GameFile.Scripts]);
         var narc = Narc.Parse(raw);
         var copies = narc.Files.Select(f => f.ToArray()).ToList();
 
-        int withCode = 0, errorFiles = 0, commands = 0;
+        int withCode = 0;
+        int errorFiles = 0;
+        int commands = 0;
         for (int i = 0; i < narc.Count; i++)
         {
             var s = ScriptFile.Parse(narc[i], table);
             if (s.IsCodeless)
+            {
                 continue;
+            }
+
             withCode++;
             commands += s.Commands.Count;
             if (s.Errors > 0)
+            {
                 errorFiles++;
+            }
+
             Assert.Equal(copies[i], narc[i]);
         }
+
         Assert.True(withCode > 300, $"{withCode} script files");
         Assert.True(commands > 20000, $"{commands} commandes");
         Assert.True(errorFiles <= maxErrorFiles, $"{errorFiles} files with errors");
@@ -118,10 +135,13 @@ public class StaticTests
     public void Statics_SaveWithoutChangeKeepsScriptsIdentical(string rom, int _)
     {
         if (Rom(rom) is not { } path)
+        {
             return;
+        }
+
         var project = RomProject.Open(path);
-        var before = project.Rom.GetFile(project.Paths[GameFile.Scripts]).ToArray();
-        var statics = project.LoadStaticEncounters();
+        byte[] before = project.Rom.GetFile(project.Paths[GameFile.Scripts]).ToArray();
+        List<StaticEncounter> statics = project.LoadStaticEncounters();
         Assert.NotEmpty(statics);
         project.SaveStaticEncounters(statics);
         Assert.False(project.IsDirty);
@@ -178,8 +198,11 @@ public class StaticTests
     public void Statics_KnownValues(string rom, StaticKind kind, int species, int level, string location)
     {
         if (Rom(rom) is not { } path)
+        {
             return;
-        var statics = RomProject.Open(path).LoadStaticEncounters();
+        }
+
+        List<StaticEncounter> statics = RomProject.Open(path).LoadStaticEncounters();
         Assert.Contains(statics, s => s.Kind == kind && s.Species == species && s.Level == level
             && s.Location.StartsWith(location, StringComparison.Ordinal));
     }
@@ -195,20 +218,30 @@ public class StaticTests
     public void Statics_ExcludeStarterGiftsAndHaveValidValues(string rom)
     {
         if (Rom(rom) is not { } path)
+        {
             return;
+        }
+
         var project = RomProject.Open(path);
-        var starters = Starters.Originals(project.Game.Family);
+        int[] starters = Starters.Originals(project.Game.Family);
         int max = GameFiles.SpeciesCount(project.Game);
-        foreach (var s in project.LoadStaticEncounters())
+        foreach (StaticEncounter s in project.LoadStaticEncounters())
         {
             Assert.InRange(s.Species, 1, max);
             Assert.True(s.Occurrences >= 1 || s.CodeSlot >= 0);
             if (s.Kind == StaticKind.Egg)
+            {
                 Assert.False(s.HasLevel);
+            }
             else if (s.HasLevel)
+            {
                 Assert.InRange(s.Level, 1, 100);
+            }
+
             if (s.Kind != StaticKind.Battle)
+            {
                 Assert.DoesNotContain(s.Species, starters);
+            }
         }
     }
 
@@ -223,10 +256,13 @@ public class StaticTests
     public void Statics_ModifySaveReload(string rom, int species, int level)
     {
         if (Rom(rom) is not { } path)
+        {
             return;
+        }
+
         var project = RomProject.Open(path);
-        var statics = project.LoadStaticEncounters();
-        var target = statics.First(s => s.Species == species && s.Level == level);
+        List<StaticEncounter> statics = project.LoadStaticEncounters();
+        StaticEncounter target = statics.First(s => s.Species == species && s.Level == level);
         int otherCount = statics.Count;
         int levelRefs = target.HasLevel ? 1 : 0;
         target.Species = 25;
@@ -234,12 +270,12 @@ public class StaticTests
         project.SaveStaticEncounters(statics);
         Assert.True(project.IsDirty);
 
-        var reloaded = SaveAndReload(project, rom, out var output);
+        RomProject reloaded = SaveAndReload(project, rom, out string? output);
         try
         {
-            var after = reloaded.LoadStaticEncounters();
+            List<StaticEncounter> after = reloaded.LoadStaticEncounters();
             Assert.Equal(otherCount, after.Count);
-            var changed = after.Single(s => s.ScriptFile == target.ScriptFile && s.Kind == target.Kind && s.Species == 25);
+            StaticEncounter changed = after.Single(s => s.ScriptFile == target.ScriptFile && s.Kind == target.Kind && s.Species == 25);
             Assert.Equal(level - 5, changed.Level);
             Assert.Equal(target.Occurrences, changed.Occurrences);
             Assert.DoesNotContain(after, s => s.ScriptFile == target.ScriptFile && s.Species == species && s.Level == level);
@@ -261,31 +297,40 @@ public class StaticTests
     public void Roamers_AndMysteryEgg_EditReload(string rom)
     {
         if (Rom(rom) is not { } path)
+        {
             return;
+        }
+
         var project = RomProject.Open(path);
-        var statics = project.LoadStaticEncounters();
+        List<StaticEncounter> statics = project.LoadStaticEncounters();
         var roamers = statics.Where(s => s.Kind == StaticKind.Roaming).ToList();
-        bool shared = project.Game.Generation == 5; // a single level for both roamers
+        bool isShared = project.Game.Generation == 5; // a single level for both roamers
         int[] species = [300, 151, 493, 25];
         for (int i = 0; i < roamers.Count; i++)
         {
             roamers[i].Species = species[i];
-            roamers[i].Level = shared ? 33 : 60 + i;
+            roamers[i].Level = isShared ? 33 : 60 + i;
         }
-        var egg = statics.FirstOrDefault(s => s.Location == "Œuf Mystère");
+
+        StaticEncounter? egg = statics.FirstOrDefault(s => s.Location == "Œuf Mystère");
         if (egg is not null)
+        {
             egg.Species = 133;
+        }
+
         project.SaveStaticEncounters(statics);
-        var reloaded = SaveAndReload(project, rom, out var output);
+        RomProject reloaded = SaveAndReload(project, rom, out string? output);
         try
         {
-            var after = reloaded.LoadStaticEncounters();
+            List<StaticEncounter> after = reloaded.LoadStaticEncounters();
             Assert.Equal(statics.Count, after.Count);
             Assert.Equal(roamers.Select(r => (r.Species, r.Level)), after.Where(s => s.Kind == StaticKind.Roaming).Select(r => (r.Species, r.Level)));
             if (egg is not null)
+            {
                 Assert.Equal(133, after.Single(s => s.Location == "Œuf Mystère").Species);
+            }
             // The rewritten form of the code can still be modified.
-            var first = after.First(s => s.Kind == StaticKind.Roaming);
+            StaticEncounter first = after.First(s => s.Kind == StaticKind.Roaming);
             first.Species = 649 > GameFiles.SpeciesCount(reloaded.Game) ? 487 : 649;
             reloaded.SaveStaticEncounters(after);
             Assert.Contains(reloaded.LoadStaticEncounters(), s => s.Kind == StaticKind.Roaming && s.Species == first.Species);
@@ -293,8 +338,8 @@ public class StaticTests
             first.Species = after.Last(s => s.Kind == StaticKind.Roaming).Species;
             Assert.Throws<InvalidOperationException>(() => reloaded.SaveStaticEncounters(after));
             // The comparison finds every change, without inventing any.
-            var diff = PokeDsStudio.Core.Projects.RomDiff.Compare(RomProject.Open(path), reloaded);
-            var group = diff.Single(g => g.Name == "Pokémon fixes");
+            List<DiffGroup> diff = PokeDsStudio.Core.Projects.RomDiff.Compare(RomProject.Open(path), reloaded);
+            DiffGroup group = diff.Single(g => g.Name == "Pokémon fixes");
             Assert.Equal(roamers.Count + (egg is null ? 0 : 1), group.Entries.Count);
         }
         finally
@@ -307,10 +352,13 @@ public class StaticTests
     public void KantoStarter_ComparisonsFollowTheSpecies()
     {
         if (Rom("heartgold") is not { } path)
+        {
             return;
+        }
+
         var project = RomProject.Open(path);
-        var statics = project.LoadStaticEncounters();
-        var bulbasaur = statics.Single(s => s.Kind == StaticKind.Gift && s.Species == 1);
+        List<StaticEncounter> statics = project.LoadStaticEncounters();
+        StaticEncounter bulbasaur = statics.Single(s => s.Kind == StaticKind.Gift && s.Species == 1);
         bulbasaur.Species = 152;
         project.SaveStaticEncounters([bulbasaur]);
         var script = ScriptFile.Parse(project.GetNarc(GameFile.Scripts)[740], ScriptCommandTable.For(GameFamily.HeartGoldSoulSilver));
@@ -326,17 +374,20 @@ public class StaticTests
     {
         // Ho-Oh (HG): SetVar level = 45 or 70 depending on progress; +10 → 55 and 80.
         if (Rom("heartgold") is not { } path)
+        {
             return;
+        }
+
         var project = RomProject.Open(path);
-        var statics = project.LoadStaticEncounters();
-        var hooh = statics.First(s => s.Species == 250);
+        List<StaticEncounter> statics = project.LoadStaticEncounters();
+        StaticEncounter hooh = statics.First(s => s.Species == 250);
         hooh.Level += 10;
         project.SaveStaticEncounters(statics);
-        var reloaded = SaveAndReload(project, "levels", out var output);
+        RomProject reloaded = SaveAndReload(project, "levels", out string? output);
         try
         {
             Assert.Contains(reloaded.LoadStaticEncounters(), s => s.Species == 250 && s.Level == 55);
-            var data = reloaded.GetNarc(GameFile.Scripts)[hooh.ScriptFile];
+            byte[] data = reloaded.GetNarc(GameFile.Scripts)[hooh.ScriptFile];
             var script = ScriptFile.Parse(data, ScriptCommandTable.For(GameFamily.HeartGoldSoulSilver));
             var values = script.Commands.Where(c => c.Opcode == 0x29 && c.ParamSizes.Length == 2)
                 .Select(c => script.ReadParam(c, 1)).ToList();
@@ -359,11 +410,14 @@ public class StaticTests
     public void Gen5Starters_AreWrittenEverywhere(string rom)
     {
         if (Rom(rom) is not { } path)
+        {
             return;
+        }
+
         var project = RomProject.Open(path);
         Assert.True(Starters.IsSupported(project));
         Assert.Equal([495, 498, 501], Starters.Load(project)!);
-        var locations = Starters.FindLocations(project);
+        IReadOnlyList<StarterLocation> locations = Starters.FindLocations(project);
         Assert.Contains(locations, l => l.IsTrio && l.Overlay is not null && l.Size == 2);
         Assert.True(locations.Count(l => l.Script is not null) >= 9, $"{locations.Count} emplacements");
         // The three starters appear in the scripts.
@@ -371,18 +425,24 @@ public class StaticTests
 
         int[] chosen = [25, 133, 147];
         Starters.Save(project, chosen);
-        var reloaded = SaveAndReload(project, rom, out var output);
+        RomProject reloaded = SaveAndReload(project, rom, out string? output);
         try
         {
-            var scripts = reloaded.GetNarc(GameFile.Scripts);
-            foreach (var loc in locations)
+            Narc scripts = reloaded.GetNarc(GameFile.Scripts);
+            foreach (StarterLocation loc in locations)
             {
-                var data = loc.Script is { } f ? scripts[f] : reloaded.Rom.GetOverlay(loc.Overlay!.Value);
+                byte[] data = loc.Script is { } f ? scripts[f] : reloaded.Rom.GetOverlay(loc.Overlay!.Value);
                 if (loc.IsTrio)
+                {
                     for (int i = 0; i < 3; i++)
+                    {
                         Assert.Equal(chosen[i], BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(loc.Offset + i * 2)));
+                    }
+                }
                 else
+                {
                     Assert.Equal(chosen[loc.Slot], BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(loc.Offset)));
+                }
             }
             // No original "starter gift" is recognized anymore.
             Assert.False(Starters.IsSupported(reloaded));
@@ -403,8 +463,11 @@ public class StaticTests
     public void Rivals_AreFound(string rom, int mainRivalBattles)
     {
         if (Rom(rom) is not { } path)
+        {
             return;
-        var groups = RivalBattles.Find(RomProject.Open(path));
+        }
+
+        IReadOnlyList<RivalGroup> groups = RivalBattles.Find(RomProject.Open(path));
         Assert.Contains(groups, g => g.Trainers.Count == mainRivalBattles
             && g.Slots.Select(s => s.StarterIndex).Distinct().Count() == 3);
     }
@@ -417,9 +480,12 @@ public class StaticTests
     public void Randomizer_StaticsAndRivalStarters(string rom)
     {
         if (Rom(rom) is not { } path)
+        {
             return;
+        }
+
         var project = RomProject.Open(path);
-        var originalStatics = project.LoadStaticEncounters();
+        List<StaticEncounter> originalStatics = project.LoadStaticEncounters();
         var settings = new RandomizerSettings
         {
             Seed = 42,
@@ -432,31 +498,37 @@ public class StaticTests
             new StaticPokemonStep(new StaticPokemonOptions(StaticPokemonMode.LegendaryForLegendary, 110)),
             new RivalStartersStep(true),
         ]);
-        var result = randomizer.Run(project, settings);
+        RandomizerResult result = randomizer.Run(project, settings);
         Assert.Empty(result.Log.Warnings);
 
-        var reloaded = SaveAndReload(project, "rando_" + rom, out var output);
+        RomProject reloaded = SaveAndReload(project, "rando_" + rom, out string? output);
         try
         {
             // Static Pokémon: legendaries replaced by legendaries, the others by non-legendaries.
             // (One-to-one comparison only if no grouping changed: two Pokémon of the same
             // script that became identical are merged on reload.)
-            var after = reloaded.LoadStaticEncounters();
+            List<StaticEncounter> after = reloaded.LoadStaticEncounters();
             Assert.True(after.Count >= originalStatics.Count - 3, $"{after.Count} / {originalStatics.Count}");
             if (after.Count == originalStatics.Count)
+            {
                 for (int i = 0; i < after.Count; i++)
                 {
                     Assert.Equal(originalStatics[i].ScriptFile, after[i].ScriptFile);
                     Assert.Equal(RandomizerContext.IsLegendary(originalStatics[i].Species), RandomizerContext.IsLegendary(after[i].Species));
                     if (originalStatics[i].HasLevel)
+                    {
                         Assert.Equal(Math.Clamp((int)Math.Round(originalStatics[i].Level * 1.1), 1, 100), after[i].Level);
+                    }
                 }
+            }
 
             // Rivals: each Pokémon of a starter line became the matching stage of the new line.
             var trainers = reloaded.LoadTrainers().ToDictionary(t => t.Index);
             int[][] lines = [[1, 2, 3], [4, 5, 6], [7, 8, 9]];
-            foreach (var slot in RivalBattles.Find(project).SelectMany(g => g.Slots))
+            foreach (RivalSlot slot in RivalBattles.Find(project).SelectMany(g => g.Slots))
+            {
                 Assert.Equal(lines[slot.StarterIndex][slot.Stage], trainers[slot.Trainer].Team[slot.Slot].Species);
+            }
         }
         finally
         {

@@ -17,26 +17,37 @@ public static class Blz
     public static bool HasFooter(ReadOnlySpan<byte> data)
     {
         if (data.Length < 8)
+        {
             return false;
+        }
+
         uint inc = BinaryPrimitives.ReadUInt32LittleEndian(data[^4..]);
         uint hdr = BinaryPrimitives.ReadUInt32LittleEndian(data[^8..]);
-        int hdrLen = (int)(hdr >> 24), encLen = (int)(hdr & 0xFFFFFF);
+        int hdrLen = (int)(hdr >> 24);
+        int encLen = (int)(hdr & 0xFFFFFF);
         return inc != 0 && hdrLen >= 8 && hdrLen <= 0x0B && encLen >= hdrLen && encLen <= data.Length;
     }
 
+    /// <summary>
+    /// Decompresses ARM9 or overlay data that ends with a backward LZ footer, or returns the data unchanged if there is
+    /// none.
+    /// </summary>
     public static byte[] Decompress(ReadOnlySpan<byte> data)
     {
         if (!HasFooter(data))
+        {
             return data.ToArray();
+        }
 
         int inc = BinaryPrimitives.ReadInt32LittleEndian(data[^4..]);
         uint hdr = BinaryPrimitives.ReadUInt32LittleEndian(data[^8..]);
-        int hdrLen = (int)(hdr >> 24), encLen = (int)(hdr & 0xFFFFFF);
+        int hdrLen = (int)(hdr >> 24);
+        int encLen = (int)(hdr & 0xFFFFFF);
         int decLen = data.Length - encLen;          // uncompressed prefix
         int pakLen = encLen - hdrLen;               // compressed stream
         int rawLen = data.Length + inc;
 
-        var output = new byte[rawLen];
+        byte[] output = new byte[rawLen];
         data[..decLen].CopyTo(output);
 
         int pak = decLen + pakLen;
@@ -44,7 +55,10 @@ public static class Blz
         while (raw > decLen)
         {
             if (pak <= decLen)
+            {
                 throw new InvalidDataException("Flux BLZ tronqué.");
+            }
+
             byte flags = data[--pak];
             for (int mask = 0x80; mask != 0 && raw > decLen; mask >>= 1)
             {
@@ -59,9 +73,15 @@ public static class Blz
                 int len = (pos >> 12) + 3;
                 int disp = (pos & 0xFFF) + 3;
                 if (len > raw - decLen)
+                {
                     len = raw - decLen;
+                }
+
                 if (raw + disp - 1 >= rawLen)
+                {
                     throw new InvalidDataException("Flux BLZ corrompu (référence hors limites).");
+                }
+
                 while (len-- > 0)
                 {
                     raw--;
@@ -69,6 +89,7 @@ public static class Blz
                 }
             }
         }
+
         return output;
     }
 
@@ -77,6 +98,7 @@ public static class Blz
     /// (as done by the game) never overwrites bytes that have not been read yet.
     /// Returns null if compression yields no gain.
     /// </summary>
+    /// <param name="raw">Uncompressed data.</param>
     /// <param name="minRawPrefix">Number of bytes that must be left uncompressed at the start (e.g. 0x4000 for the
     /// ARM9).</param>
     public static byte[]? Compress(ReadOnlySpan<byte> raw, int minRawPrefix = 0)
@@ -84,11 +106,15 @@ public static class Blz
         int prefix = Math.Clamp(minRawPrefix, 0, raw.Length);
         while (prefix < raw.Length)
         {
-            var (stream, deficit) = EncodeTail(raw[prefix..]);
+            (byte[] stream, int deficit) = EncodeTail(raw[prefix..]);
             if (deficit <= 0)
+            {
                 return Assemble(raw, prefix, stream);
+            }
+
             prefix += deficit;   // leave the problematic part uncompressed, then try again
         }
+
         return null;
     }
 
@@ -99,9 +125,11 @@ public static class Blz
     private static (byte[] Stream, int Deficit) EncodeTail(ReadOnlySpan<byte> region)
     {
         int n = region.Length;
-        var reversed = new byte[n];
+        byte[] reversed = new byte[n];
         for (int i = 0; i < n; i++)
+        {
             reversed[i] = region[n - 1 - i];
+        }
 
         // "Forward" LZ encoding of the reversed data, recording for each symbol
         // the stream position and the amount of data produced, to check safety.
@@ -117,7 +145,7 @@ public static class Blz
             for (int i = 0; i < 8 && pos < n; i++)
             {
                 checkpoints.Add((i == 0 ? flagIndex : stream.Count, pos));
-                var (len, disp) = finder.Find(pos, MaxLen);
+                (int len, int disp) = finder.Find(pos, MaxLen);
                 if (len >= 3)
                 {
                     flags |= 0x80 >> i;
@@ -134,6 +162,7 @@ public static class Blz
                     pos++;
                 }
             }
+
             stream[flagIndex] = (byte)flags;
         }
 
@@ -141,8 +170,10 @@ public static class Blz
         // The write must never fall below the read: (pakLen - streamPos) <= (n - out).
         int pakLen = stream.Count;
         int deficit = 0;
-        foreach (var (streamPos, outPos) in checkpoints)
+        foreach ((int streamPos, int outPos) in checkpoints)
+        {
             deficit = Math.Max(deficit, (pakLen - streamPos) - (n - outPos));
+        }
         // The final bytes of the uncompressed stream: leave at least the deficit size uncompressed.
         return (stream.ToArray(), deficit);
     }
@@ -156,15 +187,23 @@ public static class Blz
         int encLen = pakLen + hdrLen;
         int inc = raw.Length - padded;
         if (inc <= 0)
+        {
             return null;
+        }
 
-        var result = new byte[padded];
+        byte[] result = new byte[padded];
         raw[..prefix].CopyTo(result);
         // The stream is read backwards by the decompressor: write it reversed.
         for (int i = 0; i < pakLen; i++)
+        {
             result[prefix + i] = stream[pakLen - 1 - i];
+        }
+
         for (int i = bodyLen; i < padded - 8; i++)
+        {
             result[i] = 0xFF;
+        }
+
         BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(padded - 8), (uint)(encLen | hdrLen << 24));
         BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(padded - 4), inc);
         return result;

@@ -14,10 +14,13 @@ public static class GraphicsFile
     public static byte[] Unpack(byte[] data)
     {
         if (data.Length < 8 || data[0] is not (Lz.TypeLz10 or Lz.TypeLz11))
+        {
             return data;
+        }
+
         try
         {
-            var result = Lz.Decompress(data);
+            byte[] result = Lz.Decompress(data);
             return result.Length >= 4 && result[0] == (byte)'R' ? result : data;
         }
         catch (Exception)

@@ -63,7 +63,7 @@ public partial class TutorEditorViewModel : ObservableObject
             .Select(g => new TutorGroupViewModel(_table.GroupName(g.Key), g.ToList()))
             .ToList();
 
-        var names = project.PokemonNames;
+        IReadOnlyList<string> names = project.PokemonNames;
         _allPokemon = Enumerable.Range(1, Math.Max(0, _table.Compatibility.Length - 1))
             .Where(i => _table.Compatibility[i].Length > 0)
             .Select(i => new TutorPokemonViewModel(this, _table, i,
@@ -89,7 +89,10 @@ public partial class TutorEditorViewModel : ObservableObject
         get
         {
             if (_table is null)
+            {
                 return 0;
+            }
+
             int moves = _table.Moves.Where((m, i) => (m.Move, m.Cost) != _originalMoves[i]).Count();
             int pokemon = _table.Compatibility.Where((r, i) => !r.AsSpan().SequenceEqual(_originalCompat[i])).Count();
             return moves + pokemon;
@@ -103,8 +106,11 @@ public partial class TutorEditorViewModel : ObservableObject
 
     internal void MoveChanged()
     {
-        foreach (var p in _allPokemon)
+        foreach (TutorPokemonViewModel p in _allPokemon)
+        {
             p.RefreshNames();
+        }
+
         NotifyModified();
     }
 
@@ -115,7 +121,10 @@ public partial class TutorEditorViewModel : ObservableObject
     public void ApplyChanges()
     {
         if (_table is null || ModifiedCount == 0)
+        {
             return;
+        }
+
         _project.SaveTutors(_table);
         _originalMoves = Snapshot();
         _originalCompat = _table.Compatibility.Select(r => (bool[])r.Clone()).ToArray();
@@ -150,7 +159,10 @@ public partial class TutorMoveViewModel : ObservableObject
         set
         {
             if (value <= 0 || value >= _owner.MoveNames.Count || value == Data.Move)
+            {
                 return;
+            }
+
             Data.Move = value;
             OnPropertyChanged();
             _owner.MoveChanged();
@@ -165,7 +177,10 @@ public partial class TutorMoveViewModel : ObservableObject
         {
             int v = (int)Math.Clamp(value ?? 0, 0, 255);
             if (v == Data.Cost)
+            {
                 return;
+            }
+
             Data.Cost = v;
             OnPropertyChanged();
             _owner.NotifyModified();
@@ -178,7 +193,7 @@ public partial class TutorPokemonViewModel : ObservableObject
     private readonly TutorEditorViewModel _owner;
     private readonly TutorTable _table;
     private Bitmap? _sprite;
-    private bool _spriteLoaded;
+    private bool _isSpriteLoaded;
 
     public int Index { get; }
     public string Name { get; }
@@ -203,13 +218,16 @@ public partial class TutorPokemonViewModel : ObservableObject
     {
         get
         {
-            if (!_spriteLoaded)
+            if (!_isSpriteLoaded)
             {
-                _spriteLoaded = true;
+                _isSpriteLoaded = true;
                 // Indices beyond the species are forms: no reliable image.
                 if (_owner.Sprites is { } s && Index <= (_owner.IsB2W2 ? 649 : 493))
+                {
                     _sprite = Imaging.ToBitmap(s.GetFront(Index));
+                }
             }
+
             return _sprite;
         }
     }
@@ -221,8 +239,10 @@ public partial class TutorPokemonViewModel : ObservableObject
 
     internal void RefreshNames()
     {
-        foreach (var m in Moves)
+        foreach (TutorCompatViewModel m in Moves)
+        {
             m.RefreshName();
+        }
     }
 
     internal void Changed()
@@ -239,8 +259,10 @@ public partial class TutorPokemonViewModel : ObservableObject
 
     private void SetAll(bool value)
     {
-        foreach (var m in Moves)
+        foreach (TutorCompatViewModel m in Moves)
+        {
             m.IsChecked = value;
+        }
     }
 }
 
@@ -265,7 +287,10 @@ public partial class TutorCompatViewModel : ObservableObject
         set
         {
             if (value == _pokemon.Row[_move.Index])
+            {
                 return;
+            }
+
             _pokemon.Row[_move.Index] = value;
             OnPropertyChanged();
             _pokemon.Changed();

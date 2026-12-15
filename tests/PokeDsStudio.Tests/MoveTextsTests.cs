@@ -1,6 +1,6 @@
 using PokeDsStudio.Core;
 using PokeDsStudio.Core.Moves;
-using PokeDsStudio.Nds.Rom;
+using PokeDsStudio.Core.Text;
 
 namespace PokeDsStudio.Tests;
 
@@ -9,8 +9,8 @@ public class MoveTextsTests
 {
     private static string? Rom(string name)
     {
-        var dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
-        var path = dir is null ? null : Path.Combine(dir, name + ".nds");
+        string? dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
+        string? path = dir is null ? null : Path.Combine(dir, name + ".nds");
         return TestRoms.Accept(path);
     }
 
@@ -21,7 +21,10 @@ public class MoveTextsTests
     public void ReadsAndWritesNamesAndDescriptions(string rom)
     {
         if (Rom(rom) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
         var texts = MoveTexts.Load(p);
         Assert.True(texts.HasDescriptions);
@@ -44,7 +47,14 @@ public class MoveTextsTests
 
     private static string? TryLine(RomProject p, int bank, int line)
     {
-        try { var t = p.GetText(bank); return t.Count > line ? t.Lines[line] : null; }
-        catch (Exception) { return null; }
+        try
+        {
+            TextBank t = p.GetText(bank);
+            return t.Count > line ? t.Lines[line] : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 }

@@ -2,7 +2,16 @@ using System.Buffers.Binary;
 
 namespace PokeDsStudio.Core.Moves;
 
-public enum MoveCategory { Physical, Special, Status }
+/// <summary>Category of a move.</summary>
+public enum MoveCategory
+{
+    /// <summary>Physical move, using Attack and Defense.</summary>
+    Physical,
+    /// <summary>Special move, using Special Attack and Special Defense.</summary>
+    Special,
+    /// <summary>Status move that deals no damage.</summary>
+    Status,
+}
 
 /// <summary>
 /// Data for a move. Gen 4: 16 bytes — [u16 effect][category][power][type][accuracy][PP]
@@ -14,48 +23,95 @@ public enum MoveCategory { Physical, Special, Status }
 /// </summary>
 public sealed class MoveData
 {
+    /// <summary>Size in bytes of a move entry in Gen 4.</summary>
     public const int SizeGen4 = 16;
+
+    /// <summary>Size in bytes of a move entry in Gen 5.</summary>
     public const int SizeGen5 = 36;
 
     private readonly byte[] _raw;
 
+    /// <summary>Game generation of the data, 4 or 5.</summary>
     public int Generation { get; }
+
+    /// <summary>Move number, which is its index in the move archive.</summary>
     public int Index { get; }
 
+    /// <summary>Type index of the move.</summary>
     public byte Type { get; set; }
+
+    /// <summary>Whether the move is physical, special or status.</summary>
     public MoveCategory Category { get; set; }
+
+    /// <summary>Base power, 0 for moves without fixed power.</summary>
     public byte Power { get; set; }
+
     /// <summary>Accuracy in % (Gen 5: 101 = never misses; Gen 4: 0 = never misses).</summary>
     public byte Accuracy { get; set; }
+
+    /// <summary>Base Power Points of the move.</summary>
     public byte PP { get; set; }
+
+    /// <summary>Priority bracket of the move: higher values act first, 0 is the normal order.</summary>
     public sbyte Priority { get; set; }
+
     /// <summary>Chance (in %) of the secondary effect.</summary>
     public byte EffectChance { get; set; }
+
     /// <summary>Battle effect ID (script sequence).</summary>
     public ushort Effect { get; set; }
+
     /// <summary>Target (Gen 4: 16-bit mask; Gen 5: value 0-13).</summary>
     public ushort Target { get; set; }
+
     /// <summary>Flags (Gen 4: 8 bits; Gen 5: 32 bits), see <see cref="MoveFlags"/>.</summary>
     public uint Flags { get; set; }
 
     // Gen 4 only
+    /// <summary>Contest effect number.</summary>
     public byte ContestEffect { get; set; }
+
+    /// <summary>Contest type number.</summary>
     public byte ContestType { get; set; }
 
     // Gen 5 only
+    /// <summary>Move quality number (Gen 5 only).</summary>
     public byte Quality { get; set; }
+
+    /// <summary>Minimum number of hits for multi-hit moves.</summary>
     public byte MinHits { get; set; }
+
+    /// <summary>Maximum number of hits for multi-hit moves.</summary>
     public byte MaxHits { get; set; }
+
+    /// <summary>Number of the status condition the move inflicts.</summary>
     public ushort InflictedStatus { get; set; }
+
+    /// <summary>Minimum number of turns the effect lasts.</summary>
     public byte MinTurns { get; set; }
+
+    /// <summary>Maximum number of turns the effect lasts.</summary>
     public byte MaxTurns { get; set; }
+
+    /// <summary>Critical hit stage bonus of the move.</summary>
     public byte CritStage { get; set; }
+
+    /// <summary>Chance in percent that the move makes the target flinch.</summary>
     public byte FlinchChance { get; set; }
+
     /// <summary>Recoil (negative) or drain (positive), in %.</summary>
     public sbyte Recoil { get; set; }
+
+    /// <summary>Healing amount of the move, as stored in the data.</summary>
     public byte Heal { get; set; }
+
+    /// <summary>Stats changed by the move, up to three.</summary>
     public byte[] StatChangeStats { get; } = new byte[3];
+
+    /// <summary>Stage changes applied to each of the three stats, signed.</summary>
     public sbyte[] StatChangeStages { get; } = new sbyte[3];
+
+    /// <summary>Chance in percent of each of the three stat changes.</summary>
     public byte[] StatChangeChances { get; } = new byte[3];
 
     private MoveData(int generation, int index, byte[] raw)
@@ -65,13 +121,17 @@ public sealed class MoveData
         _raw = raw;
     }
 
+    /// <summary>True if the raw data is long enough for the generation.</summary>
     public bool IsValid => _raw.Length >= (Generation == 4 ? SizeGen4 : SizeGen5);
 
+    /// <summary>Parses the data of one move for the given generation, returning it unparsed if too short.</summary>
     public static MoveData Read(int generation, int index, ReadOnlySpan<byte> d)
     {
         var m = new MoveData(generation, index, d.ToArray());
         if (!m.IsValid)
+        {
             return m;
+        }
 
         if (generation == 4)
         {
@@ -115,17 +175,23 @@ public sealed class MoveData
                 m.StatChangeStages[i] = (sbyte)d[24 + i];
                 m.StatChangeChances[i] = d[27 + i];
             }
+
             m.Flags = BinaryPrimitives.ReadUInt32LittleEndian(d[32..]);
         }
+
         return m;
     }
 
+    /// <summary>Returns the move's data bytes, starting from the original and rewriting the edited fields.</summary>
     public byte[] Write()
     {
-        var d = (byte[])_raw.Clone();
+        byte[] d = (byte[])_raw.Clone();
         if (!IsValid)
+        {
             return d;
-        var s = d.AsSpan();
+        }
+
+        Span<byte> s = d.AsSpan();
 
         if (Generation == 4)
         {
@@ -168,8 +234,10 @@ public sealed class MoveData
                 s[24 + i] = (byte)StatChangeStages[i];
                 s[27 + i] = StatChangeChances[i];
             }
+
             BinaryPrimitives.WriteUInt32LittleEndian(s[32..], Flags);
         }
+
         return d;
     }
 }
@@ -177,12 +245,14 @@ public sealed class MoveData
 /// <summary>Move flag names, per bit, depending on the generation.</summary>
 public static class MoveFlags
 {
+    /// <summary>French names of the Gen 4 move flags, one per bit.</summary>
     public static readonly string[] Gen4 =
     [
         "Contact", "Bloquée par Abri", "Renvoyée par Reflet Magik", "Volable par Saisie",
         "Copiable par Mimique", "Active Roche Royale", "Garde la barre de PV (animation)", "Cache l'ombre (animation)",
     ];
 
+    /// <summary>French names of the Gen 5 move flags, one per bit.</summary>
     public static readonly string[] Gen5 =
     [
         "Contact", "Chargement (2 tours)", "Recharge après usage", "Bloquée par Abri",
@@ -191,8 +261,12 @@ public static class MoveFlags
         "Soin", "Ignore le Clone",
     ];
 
+    /// <summary>Returns the flag names for a generation.</summary>
     public static string[] For(int generation) => generation == 4 ? Gen4 : Gen5;
 
+    /// <summary>Bit mask of the contact flag in Gen 4.</summary>
     public const uint Gen4Contact = 0x01;
+
+    /// <summary>Bit mask of the contact flag in Gen 5.</summary>
     public const uint Gen5Contact = 0x01;
 }

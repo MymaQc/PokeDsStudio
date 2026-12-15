@@ -10,6 +10,7 @@ namespace PokeDsStudio.Core.Text;
 /// </summary>
 public sealed class Gen4TextCodec : ITextCodec
 {
+    /// <summary>Shared instance of the Gen 4 text codec.</summary>
     public static readonly Gen4TextCodec Instance = new();
 
     private const ushort Terminator = 0xFFFF;
@@ -24,17 +25,23 @@ public sealed class Gen4TextCodec : ITextCodec
 
     private Gen4TextCodec()
     {
-        using var stream = typeof(Gen4TextCodec).Assembly
+        using Stream stream = typeof(Gen4TextCodec).Assembly
             .GetManifestResourceStream("PokeDsStudio.Core.Resources.gen4_charmap.txt")
             ?? throw new InvalidOperationException("Table de caractères Gen 4 introuvable.");
         using var reader = new StreamReader(stream, Encoding.UTF8);
         while (reader.ReadLine() is { } line)
         {
             if (line.Length < 6 || line[0] == '#' || line[4] != '=')
+            {
                 continue;
-            var value = line[5..];
+            }
+
+            string value = line[5..];
             if (value.Length != 1)
+            {
                 continue;   // characters outside the BMP (none in practice) are ignored
+            }
+
             ushort code = ushort.Parse(line.AsSpan(0, 4), NumberStyles.HexNumber);
             _decode[code] = value[0];
             _encode.TryAdd(value[0], code);   // in case of duplicates, the first code wins
@@ -47,12 +54,16 @@ public sealed class Gen4TextCodec : ITextCodec
         _encode.TryAdd('»', _encode['》']);
     }
 
+    /// <summary>True if the character exists in the Gen 4 character table.</summary>
     public bool CanEncode(char c) => _encode.ContainsKey(c);
 
+    /// <inheritdoc />
     public TextBank Decode(ReadOnlySpan<byte> data)
     {
         if (data.Length < 4)
+        {
             return new TextBank([]);
+        }
 
         int count = BinaryPrimitives.ReadUInt16LittleEndian(data);
         ushort seed = BinaryPrimitives.ReadUInt16LittleEndian(data[2..]);
@@ -66,20 +77,25 @@ public sealed class Gen4TextCodec : ITextCodec
             int offset = (int)(BinaryPrimitives.ReadUInt32LittleEndian(data[(4 + i * 8)..]) ^ key);
             int length = (int)(BinaryPrimitives.ReadUInt32LittleEndian(data[(8 + i * 8)..]) ^ key);
             if (offset < 0 || length < 0 || offset + length * 2L > data.Length)
+            {
                 throw new InvalidDataException($"Entrée de texte {i} invalide.");
+            }
 
-            var chars = new ushort[length];
+            ushort[] chars = new ushort[length];
             int charKey = (0x91BD3 * (i + 1)) & 0xFFFF;
             for (int c = 0; c < length; c++)
             {
                 chars[c] = (ushort)(BinaryPrimitives.ReadUInt16LittleEndian(data[(offset + c * 2)..]) ^ charKey);
                 charKey = (charKey + 0x493D) & 0xFFFF;
             }
+
             lines.Add(CharsToString(chars));
         }
+
         return new TextBank(lines) { Gen4Seed = seed };
     }
 
+    /// <inheritdoc />
     public byte[] Encode(TextBank bank)
     {
         int count = bank.Lines.Count;
@@ -87,7 +103,7 @@ public sealed class Gen4TextCodec : ITextCodec
         int tableSize = 4 + count * 8;
         int total = tableSize + encoded.Sum(e => e.Length * 2);
 
-        var data = new byte[total];
+        byte[] data = new byte[total];
         ushort seed = bank.Gen4Seed;
         BinaryPrimitives.WriteUInt16LittleEndian(data, (ushort)count);
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(2), seed);
@@ -98,7 +114,7 @@ public sealed class Gen4TextCodec : ITextCodec
         {
             uint k = (uint)((baseKey * (i + 1)) & 0xFFFF);
             uint key = k | k << 16;
-            var chars = encoded[i];
+            ushort[] chars = encoded[i];
             BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4 + i * 8), (uint)offset ^ key);
             BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(8 + i * 8), (uint)chars.Length ^ key);
 
@@ -108,8 +124,10 @@ public sealed class Gen4TextCodec : ITextCodec
                 BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(offset + c * 2), (ushort)(chars[c] ^ charKey));
                 charKey = (charKey + 0x493D) & 0xFFFF;
             }
+
             offset += chars.Length * 2;
         }
+
         return data;
     }
 
@@ -123,9 +141,15 @@ public sealed class Gen4TextCodec : ITextCodec
             {
                 case Terminator:
                     return sb.ToString();
-                case NewLine: sb.Append(@"\n"); break;
-                case Scroll: sb.Append(@"\r"); break;
-                case Clear: sb.Append(@"\f"); break;
+                case NewLine:
+                    sb.Append(@"\n");
+                    break;
+                case Scroll:
+                    sb.Append(@"\r");
+                    break;
+                case Clear:
+                    sb.Append(@"\f");
+                    break;
                 case CommandMarker when i + 2 < chars.Length:
                 {
                     ushort id = chars[++i];
@@ -142,6 +166,7 @@ public sealed class Gen4TextCodec : ITextCodec
                     break;
             }
         }
+
         return sb.ToString();
     }
 
@@ -149,9 +174,13 @@ public sealed class Gen4TextCodec : ITextCodec
     {
         // A code is displayed as a character only if it re-encodes identically (round trip guaranteed).
         if (_decode.TryGetValue(code, out char ch) && _encode[ch] == code)
+        {
             TextSyntax.AppendChar(sb, ch);
+        }
         else
+        {
             TextSyntax.AppendRaw(sb, code);
+        }
     }
 
     /// <summary>
@@ -160,7 +189,8 @@ public sealed class Gen4TextCodec : ITextCodec
     /// </summary>
     private void AppendCompressed(StringBuilder sb, ReadOnlySpan<ushort> words)
     {
-        int container = 0, bits = 0;
+        int container = 0;
+        int bits = 0;
         foreach (ushort w in words)
         {
             container |= (w & 0x7FFF) << bits;
@@ -171,7 +201,10 @@ public sealed class Gen4TextCodec : ITextCodec
                 container >>= 9;
                 bits -= 9;
                 if (v == 0x1FF)
+                {
                     return;
+                }
+
                 AppendCode(sb, (ushort)v);
             }
         }
@@ -180,19 +213,30 @@ public sealed class Gen4TextCodec : ITextCodec
     internal ushort[] StringToChars(string text)
     {
         var result = new List<ushort>(text.Length + 1);
-        foreach (var token in TextSyntax.Parse(text))
+        foreach (TextSyntax.Token token in TextSyntax.Parse(text))
         {
             switch (token)
             {
                 case TextSyntax.CharToken(var ch):
                     if (!_encode.TryGetValue(ch, out ushort code))
+                    {
                         throw new FormatException($"Caractère « {ch} » impossible à encoder en Gen 4.");
+                    }
+
                     result.Add(code);
                     break;
-                case TextSyntax.RawToken(var raw): result.Add(raw); break;
-                case TextSyntax.NewLineToken: result.Add(NewLine); break;
-                case TextSyntax.ScrollToken: result.Add(Scroll); break;
-                case TextSyntax.ClearToken: result.Add(Clear); break;
+                case TextSyntax.RawToken(var raw):
+                    result.Add(raw);
+                    break;
+                case TextSyntax.NewLineToken:
+                    result.Add(NewLine);
+                    break;
+                case TextSyntax.ScrollToken:
+                    result.Add(Scroll);
+                    break;
+                case TextSyntax.ClearToken:
+                    result.Add(Clear);
+                    break;
                 case TextSyntax.CommandToken(var id, var args):
                     result.Add(CommandMarker);
                     result.Add(id);
@@ -201,6 +245,7 @@ public sealed class Gen4TextCodec : ITextCodec
                     break;
             }
         }
+
         result.Add(Terminator);
         return result.ToArray();
     }

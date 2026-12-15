@@ -49,7 +49,7 @@ public partial class TweaksEditorViewModel : ObservableObject
         : "";
 
     // --- Experience speed ---
-    private readonly bool _xpSupported;
+    private readonly bool _isExperienceSupported;
 
     public IReadOnlyList<ExperienceOption> ExperienceOptions { get; } =
         ExperienceRate.SupportedPercents.Select(p => new ExperienceOption(p, ExperienceRate.Describe(p))).ToList();
@@ -58,9 +58,9 @@ public partial class TweaksEditorViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ExperienceExample))]
     private ExperienceOption? _selectedExperience;
 
-    public bool IsExperienceSupported => _xpSupported;
+    public bool IsExperienceSupported => _isExperienceSupported;
 
-    public string ExperienceStatus => !_xpSupported
+    public string ExperienceStatus => !_isExperienceSupported
         ? "Courbes d'expérience introuvables dans cette ROM : réglage indisponible."
         : SelectedExperience is null
             ? "Les courbes d'expérience de cette ROM ont été modifiées par un autre outil : choisir une valeur les remplace."
@@ -72,51 +72,75 @@ public partial class TweaksEditorViewModel : ObservableObject
         : "";
 
     // --- Code tweaks (Gen 4) ---
-    public bool InstantTextSupported { get; }
-    public bool ReusableTmsSupported { get; }
-    public bool NationalDexSupported { get; }
-    public bool AnyCodeTweakSupported => InstantTextSupported || ReusableTmsSupported || NationalDexSupported;
-    [ObservableProperty] private bool _instantTextEnabled;
-    [ObservableProperty] private bool _reusableTmsEnabled;
-    [ObservableProperty] private bool _nationalDexEnabled;
+    public bool IsInstantTextSupported { get; }
+    public bool AreReusableTmsSupported { get; }
+    public bool IsNationalDexSupported { get; }
+    public bool HasSupportedCodeTweak => IsInstantTextSupported || AreReusableTmsSupported || IsNationalDexSupported;
+    [ObservableProperty] private bool _isInstantTextEnabled;
+    [ObservableProperty] private bool _areReusableTmsEnabled;
+    [ObservableProperty] private bool _isNationalDexEnabled;
 
     public TweaksEditorViewModel(RomProject project)
     {
-        InstantTextSupported = Safe(() => InstantText.IsSupported(project));
-        ReusableTmsSupported = Safe(() => ReusableTms.IsSupported(project));
-        NationalDexSupported = Safe(() => NationalDexAtStart.IsSupported(project));
-        _instantTextEnabled = InstantTextSupported && InstantText.IsEnabled(project);
-        _reusableTmsEnabled = ReusableTmsSupported && ReusableTms.IsEnabled(project);
-        _nationalDexEnabled = NationalDexSupported && NationalDexAtStart.IsEnabled(project);
+        IsInstantTextSupported = Safe(() => InstantText.IsSupported(project));
+        AreReusableTmsSupported = Safe(() => ReusableTms.IsSupported(project));
+        IsNationalDexSupported = Safe(() => NationalDexAtStart.IsSupported(project));
+        _isInstantTextEnabled = IsInstantTextSupported && InstantText.IsEnabled(project);
+        _areReusableTmsEnabled = AreReusableTmsSupported && ReusableTms.IsEnabled(project);
+        _isNationalDexEnabled = IsNationalDexSupported && NationalDexAtStart.IsEnabled(project);
         _project = project;
         _originalOdds = ShinyRate.GetOdds(project);
         _selectedShiny = ShinyOptions.FirstOrDefault(o => o.Odds == _originalOdds);
-        _xpSupported = ExperienceRate.IsSupported(project);
-        if (_xpSupported)
+        _isExperienceSupported = ExperienceRate.IsSupported(project);
+        if (_isExperienceSupported)
+        {
             _selectedExperience = ExperienceOptions.FirstOrDefault(o => o.Percent == ExperienceRate.GetPercent(project));
+        }
+
         InitLevelCaps();
         InitStart();
     }
 
     private static bool Safe(Func<bool> f)
     {
-        try { return f(); }
-        catch (Exception) { return false; }
+        try
+        {
+            return f();
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     /// <summary>Carries the tweaks over into the project (touching nothing if they have not changed).</summary>
     public void ApplyChanges()
     {
         if (_originalOdds is not null && SelectedShiny is { } shiny && ShinyRate.GetOdds(_project) != shiny.Odds)
+        {
             ShinyRate.SetOdds(_project, shiny.Odds);
-        if (_xpSupported && SelectedExperience is { } xp && ExperienceRate.GetPercent(_project) != xp.Percent)
+        }
+
+        if (_isExperienceSupported && SelectedExperience is { } xp && ExperienceRate.GetPercent(_project) != xp.Percent)
+        {
             ExperienceRate.SetPercent(_project, xp.Percent);
-        if (InstantTextSupported && InstantText.IsEnabled(_project) != InstantTextEnabled)
-            InstantText.SetEnabled(_project, InstantTextEnabled);
-        if (ReusableTmsSupported && ReusableTms.IsEnabled(_project) != ReusableTmsEnabled)
-            ReusableTms.SetEnabled(_project, ReusableTmsEnabled);
-        if (NationalDexSupported && NationalDexAtStart.IsEnabled(_project) != NationalDexEnabled)
-            NationalDexAtStart.SetEnabled(_project, NationalDexEnabled);
+        }
+
+        if (IsInstantTextSupported && InstantText.IsEnabled(_project) != IsInstantTextEnabled)
+        {
+            InstantText.SetEnabled(_project, IsInstantTextEnabled);
+        }
+
+        if (AreReusableTmsSupported && ReusableTms.IsEnabled(_project) != AreReusableTmsEnabled)
+        {
+            ReusableTms.SetEnabled(_project, AreReusableTmsEnabled);
+        }
+
+        if (IsNationalDexSupported && NationalDexAtStart.IsEnabled(_project) != IsNationalDexEnabled)
+        {
+            NationalDexAtStart.SetEnabled(_project, IsNationalDexEnabled);
+        }
+
         ApplyLevelCaps();
         ApplyStart();
     }

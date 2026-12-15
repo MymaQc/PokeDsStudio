@@ -3,7 +3,6 @@ using PokeDsStudio.Core;
 using PokeDsStudio.Core.Encounters;
 using PokeDsStudio.Core.Pokemon;
 using PokeDsStudio.Core.Randomizer;
-using PokeDsStudio.Nds.Rom;
 
 namespace PokeDsStudio.Tests;
 
@@ -12,8 +11,8 @@ public class ShinyRateTests
 {
     private static string? Rom(string name)
     {
-        var dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
-        var path = dir is null ? null : Path.Combine(dir, name + ".nds");
+        string? dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
+        string? path = dir is null ? null : Path.Combine(dir, name + ".nds");
         return TestRoms.Accept(path);
     }
 
@@ -29,19 +28,20 @@ public class ShinyRateTests
         int op = BinaryPrimitives.ReadUInt16LittleEndian(arm9.AsSpan(site.Offset));
         int branch = BinaryPrimitives.ReadUInt16LittleEndian(arm9.AsSpan(site.Offset + 2));
         int cond = (branch >> 8) & 0xF;
-        bool taken;
+        bool isTaken;
         if ((op & 0xF800) == 0x2800)
         {
-            bool carry = (uint)value >= (uint)(op & 0xFF); // cmp: C = no borrow
-            taken = cond switch { 2 => carry, 3 => !carry, _ => throw new InvalidOperationException() };
+            bool isCarrySet = (uint)value >= (uint)(op & 0xFF); // cmp: C = no borrow
+            isTaken = cond switch { 2 => isCarrySet, 3 => !isCarrySet, _ => throw new InvalidOperationException() };
         }
         else
         {
             Assert.Equal(0x0800, op & 0xF800);
-            bool zero = (value >> ((op >> 6) & 0x1F)) == 0; // lsrs: Z = zero result
-            taken = cond switch { 0 => zero, 1 => !zero, _ => throw new InvalidOperationException() };
+            bool isZero = (value >> ((op >> 6) & 0x1F)) == 0; // lsrs: Z = zero result
+            isTaken = cond switch { 0 => isZero, 1 => !isZero, _ => throw new InvalidOperationException() };
         }
-        return site.BranchIfShiny ? taken : !taken;
+
+        return site.IsShinyBranch ? isTaken : !isTaken;
     }
 
     [Theory]
@@ -55,13 +55,16 @@ public class ShinyRateTests
     public void Original_HasExpectedSitesAndOdds(string name, int expectedSites)
     {
         if (Rom(name) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
-        var sites = ShinyRate.FindSites(EncounterLocations.DecompressedArm9Copy(p.Rom));
+        IReadOnlyList<ShinyRate.Site> sites = ShinyRate.FindSites(EncounterLocations.DecompressedArm9Copy(p.Rom));
         Assert.Equal(expectedSites, sites.Count);
         Assert.All(sites, s => Assert.Equal(8, s.Threshold));
         // The test function ("not shiny" branch); in Gen 4, plus the Pokémon creation loop.
-        Assert.Single(sites, s => !s.BranchIfShiny);
+        Assert.Single(sites, s => !s.IsShinyBranch);
         Assert.Equal(ShinyRate.OriginalOdds, ShinyRate.GetOdds(p));
     }
 
@@ -73,21 +76,28 @@ public class ShinyRateTests
     public void SetOdds_PatchedCodeBehavesExactly(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
-        var original = EncounterLocations.DecompressedArm9Copy(p.Rom);
+        byte[] original = EncounterLocations.DecompressedArm9Copy(p.Rom);
 
         foreach (int odds in ShinyRate.SupportedOdds.Reverse())
         {
             ShinyRate.SetOdds(p, odds);
-            var reloaded = Reload(p);
+            RomProject reloaded = Reload(p);
             Assert.Equal(odds, ShinyRate.GetOdds(reloaded));
 
-            var arm9 = EncounterLocations.DecompressedArm9Copy(reloaded.Rom);
+            byte[] arm9 = EncounterLocations.DecompressedArm9Copy(reloaded.Rom);
             int threshold = 65536 / odds;
-            foreach (var site in ShinyRate.FindSites(arm9))
+            foreach (ShinyRate.Site site in ShinyRate.FindSites(arm9))
+            {
                 for (int v = 0; v < 65536; v += v < 300 ? 1 : 97)
+                {
                     Assert.Equal(v < threshold, IsShinyFor(arm9, site, v));
+                }
+            }
             // Only the test instructions change.
             int compEnd = p.Rom.FindModuleParamsOffset() + 0x14; // zeroed by the ARM9 decompression
             int diff = Enumerable.Range(0, original.Length).Count(i => (i < compEnd || i >= compEnd + 4) && original[i] != arm9[i]);
@@ -96,19 +106,24 @@ public class ShinyRateTests
 
         // Back to the original rate: the code is identical to the original again.
         ShinyRate.SetOdds(p, ShinyRate.OriginalOdds);
-        var restored = EncounterLocations.DecompressedArm9Copy(p.Rom);
-        foreach (var site in ShinyRate.FindSites(original))
+        byte[] restored = EncounterLocations.DecompressedArm9Copy(p.Rom);
+        foreach (ShinyRate.Site site in ShinyRate.FindSites(original))
+        {
             Assert.True(original.AsSpan(site.Offset, 4).SequenceEqual(restored.AsSpan(site.Offset, 4)));
+        }
     }
 
     [Fact]
     public void Randomizer_AppliesShinyOdds()
     {
         if (Rom("black2") is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
         var settings = new RandomizerSettings { Seed = 1, ShinyOdds = 64 };
-        var result = new Randomizer().Run(p, settings);
+        RandomizerResult result = new Randomizer().Run(p, settings);
         Assert.Equal(64, ShinyRate.GetOdds(Reload(p)));
         Assert.Contains("1 sur 64", result.Log.ToString());
     }

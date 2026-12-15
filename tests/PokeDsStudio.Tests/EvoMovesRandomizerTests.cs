@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using PokeDsStudio.Core;
 using PokeDsStudio.Core.Games;
 using PokeDsStudio.Core.Items;
+using PokeDsStudio.Core.Moves;
 using PokeDsStudio.Core.Pokemon;
 using PokeDsStudio.Core.Randomizer;
 using PokeDsStudio.Core.Trainers;
@@ -13,8 +14,8 @@ public class EvoMovesRandomizerTests
 {
     private static string? Rom(string name)
     {
-        var dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
-        var path = dir is null ? null : Path.Combine(dir, name + ".nds");
+        string? dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
+        string? path = dir is null ? null : Path.Combine(dir, name + ".nds");
         return TestRoms.Accept(path);
     }
 
@@ -24,7 +25,7 @@ public class EvoMovesRandomizerTests
     private static (RomProject Project, RandomizerResult Result) Run(string path, RandomizerSettings settings)
     {
         var project = RomProject.Open(path);
-        var result = new Randomizer().Run(project, settings);
+        RandomizerResult result = new Randomizer().Run(project, settings);
         project.Flush();
         return (project, result);
     }
@@ -37,12 +38,12 @@ public class EvoMovesRandomizerTests
     public void NewOptions_DefaultToOff()
     {
         var s = new RandomizerSettings();
-        Assert.False(s.EvolutionsSameType);
-        Assert.False(s.EvolutionsLimitThreeStages);
+        Assert.False(s.ShouldKeepEvolutionType);
+        Assert.False(s.ShouldLimitEvolutionsToThreeStages);
         Assert.Equal(0, s.EvolutionsMaxLevel);
-        Assert.False(s.RemoveTimeBasedEvolutions);
-        Assert.False(s.MovesetsReorderDamaging);
-        Assert.False(s.MovesetsBanBrokenMoves);
+        Assert.False(s.ShouldRemoveTimeBasedEvolutions);
+        Assert.False(s.ShouldReorderDamagingMoves);
+        Assert.False(s.ShouldBanBrokenMoves);
         Assert.Equal(0, s.MovesetsGoodDamagingPercent);
         // An old share code (without these fields) gives the same settings as before.
         var old = RandomizerSettings.FromJson("{\"Seed\":5,\"Movesets\":\"Random\"}");
@@ -54,9 +55,15 @@ public class EvoMovesRandomizerTests
     {
         var s = new RandomizerSettings
         {
-            Seed = 77, EvolutionsSameType = true, EvolutionsLimitThreeStages = true, EvolutionsMaxLevel = 35,
-            RemoveTimeBasedEvolutions = true, Movesets = MovesetsMode.MetronomeOnly, MovesetsReorderDamaging = true,
-            MovesetsBanBrokenMoves = true, MovesetsGoodDamagingPercent = 40,
+            Seed = 77,
+            ShouldKeepEvolutionType = true,
+            ShouldLimitEvolutionsToThreeStages = true,
+            EvolutionsMaxLevel = 35,
+            ShouldRemoveTimeBasedEvolutions = true,
+            Movesets = MovesetsMode.MetronomeOnly,
+            ShouldReorderDamagingMoves = true,
+            ShouldBanBrokenMoves = true,
+            MovesetsGoodDamagingPercent = 40,
         };
         Assert.Equal(s, RandomizerSettings.FromShareCode(s.ToShareCode()));
     }
@@ -79,20 +86,29 @@ public class EvoMovesRandomizerTests
     public void NewOptionsOff_GiveTheSameRomAsBefore(string name, string set, string expected)
     {
         if (Rom(name) is not { } path)
+        {
             return;
-        var settings = set == "A"
+        }
+
+        RandomizerSettings settings = set == "A"
             ? new RandomizerSettings
             {
-                Seed = 20261214, Types = TypesMode.Random, BaseStats = BaseStatsMode.Shuffle,
-                Evolutions = EvolutionsMode.RandomSimilarStrength, FixImpossibleEvolutions = true,
+                Seed = 20261214,
+                Types = TypesMode.Random,
+                BaseStats = BaseStatsMode.Shuffle,
+                Evolutions = EvolutionsMode.RandomSimilarStrength,
+                ShouldFixImpossibleEvolutions = true,
                 Movesets = MovesetsMode.PreferSameType,
             }
             : new RandomizerSettings
             {
-                Seed = 99, Evolutions = EvolutionsMode.Random, EvolutionsNoWeaker = false,
-                Movesets = MovesetsMode.Random, MovesetsGuaranteeDamagingStart = false,
+                Seed = 99,
+                Evolutions = EvolutionsMode.Random,
+                ShouldAvoidWeakerEvolutions = false,
+                Movesets = MovesetsMode.Random,
+                ShouldGuaranteeDamagingStart = false,
             };
-        var (project, _) = Run(path, settings);
+        (RomProject project, RandomizerResult _) = Run(path, settings);
         Assert.Equal(expected, RomTestTools.SavedFileHash(project.Rom));
     }
 
@@ -103,33 +119,49 @@ public class EvoMovesRandomizerTests
     public void RandomEvolutions_SameTypeAndThreeStages(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
+        }
+
         var settings = new RandomizerSettings
         {
-            Seed = 314, Evolutions = EvolutionsMode.RandomSimilarStrength, EvolutionsSameType = true,
-            EvolutionsLimitThreeStages = true, FixImpossibleEvolutions = true,
+            Seed = 314,
+            Evolutions = EvolutionsMode.RandomSimilarStrength,
+            ShouldKeepEvolutionType = true,
+            ShouldLimitEvolutionsToThreeStages = true,
+            ShouldFixImpossibleEvolutions = true,
         };
-        var (project, result) = Run(path, settings);
+        (RomProject project, RandomizerResult result) = Run(path, settings);
         int species = GameFiles.SpeciesCount(project.Game);
-        var personal = project.LoadPersonal();
+        List<PokemonPersonal> personal = project.LoadPersonal();
         var parent = new Dictionary<int, int>();
-        int edges = 0, sameType = 0;
-        foreach (var set in project.LoadEvolutions().Where(e => e.Index >= 1 && e.Index <= species))
-            foreach (var e in set.Evolutions.Where(e => e.Target >= 1 && e.Target <= species))
+        int edges = 0;
+        int sameType = 0;
+        foreach (EvolutionSet set in project.LoadEvolutions().Where(e => e.Index >= 1 && e.Index <= species))
+        {
+            foreach (Evolution e in set.Evolutions.Where(e => e.Target >= 1 && e.Target <= species))
             {
                 Assert.False(RandomizerContext.IsLegendary(e.Target));
                 Assert.True(parent.TryAdd(e.Target, set.Index), $"{e.Target} has two pre-evolutions");
                 edges++;
-                var (a, b) = (personal[set.Index], personal[e.Target]);
+                (PokemonPersonal a, PokemonPersonal b) = (personal[set.Index], personal[e.Target]);
                 if (a.Type1 == b.Type1 || a.Type1 == b.Type2 || a.Type2 == b.Type1 || a.Type2 == b.Type2)
+                {
                     sameType++;
+                }
             }
+        }
+
         foreach (int s in parent.Keys)
         {
-            int cur = s, depth = 0;
+            int cur = s;
+            int depth = 0;
             while (parent.TryGetValue(cur, out cur))
+            {
                 Assert.True(++depth <= 2, $"line with more than 3 stages around {project.PokemonNames[s]}");
+            }
         }
+
         Assert.True(edges > 250, $"only {edges} evolutions");
         Assert.True(sameType >= edges * 0.95, $"{sameType}/{edges} evolutions of the same type");
         Assert.True(result.Log.Warnings.Count < 15, string.Join("\n", result.Log.Warnings));
@@ -145,36 +177,39 @@ public class EvoMovesRandomizerTests
     public void RemoveTimeBasedEvolutions_KeepsEverySpeciesObtainable(string name)
     {
         if (Rom(name) is not { } path)
-            return;
-        var original = RomProject.Open(path).LoadEvolutions();
-        foreach (bool fixImpossible in new[] { false, true })
         {
-            var (project, result) = Run(path, new RandomizerSettings { Seed = 1, RemoveTimeBasedEvolutions = true, FixImpossibleEvolutions = fixImpossible });
+            return;
+        }
+
+        List<EvolutionSet> original = RomProject.Open(path).LoadEvolutions();
+        foreach (bool shouldFixImpossible in new[] { false, true })
+        {
+            (RomProject project, RandomizerResult result) = Run(path, new RandomizerSettings { Seed = 1, ShouldRemoveTimeBasedEvolutions = true, ShouldFixImpossibleEvolutions = shouldFixImpossible });
             Assert.Empty(result.Log.Warnings);
-            var sets = project.LoadEvolutions();
+            List<EvolutionSet> sets = project.LoadEvolutions();
             Assert.Equal(original.Count, sets.Count);
             for (int i = 1; i < sets.Count; i++)
             {
-                var set = sets[i];
+                EvolutionSet set = sets[i];
                 // All the original evolutions still exist (same targets).
                 Assert.True(original[i].Evolutions.Select(e => e.Target).Where(t => t > 0).ToHashSet()
                     .SetEquals(set.Evolutions.Select(e => e.Target).Where(t => t > 0)), $"species {i}");
-                foreach (var e in set.Evolutions)
+                foreach (Evolution e in set.Evolutions)
                 {
-                    var m = set.MethodOf(e);
+                    EvolutionMethod m = set.MethodOf(e);
                     Assert.DoesNotContain(m, new[] { EvolutionMethod.FriendshipDay, EvolutionMethod.FriendshipNight });
                     if (m is EvolutionMethod.HeldItemDay or EvolutionMethod.HeldItemNight)
                     {
-                        var other = m == EvolutionMethod.HeldItemDay ? EvolutionMethod.HeldItemNight : EvolutionMethod.HeldItemDay;
+                        EvolutionMethod other = m == EvolutionMethod.HeldItemDay ? EvolutionMethod.HeldItemNight : EvolutionMethod.HeldItemDay;
                         Assert.Contains(set.Evolutions, x => set.MethodOf(x) == other && x.Parameter == e.Parameter && x.Target == e.Target);
                     }
                 }
                 // Distinct branches never share the same condition.
-                var conditions = set.Evolutions.GroupBy(e => (e.MethodCode, e.Parameter));
+                IEnumerable<IGrouping<(int MethodCode, int Parameter), Evolution>> conditions = set.Evolutions.GroupBy(e => (e.MethodCode, e.Parameter));
                 Assert.All(conditions, g => Assert.Single(g.Select(e => e.Target).Distinct()));
             }
             // Eevee: Espeon with the Sun Stone, Umbreon with the Moon Stone.
-            var eevee = sets[133];
+            EvolutionSet eevee = sets[133];
             Assert.Contains(eevee.Evolutions, e => e.Target == 196 && eevee.MethodOf(e) == EvolutionMethod.UseItem && e.Parameter == TimeBasedEvolutionsStep.SunStone);
             Assert.Contains(eevee.Evolutions, e => e.Target == 197 && eevee.MethodOf(e) == EvolutionMethod.UseItem && e.Parameter == TimeBasedEvolutionsStep.MoonStone);
             Assert.Equal("Sun Stone", project.ItemNames[TimeBasedEvolutionsStep.SunStone], ignoreCase: true);
@@ -189,13 +224,19 @@ public class EvoMovesRandomizerTests
     public void RemoveTimeBasedEvolutions_WithRandomEvolutions(string name)
     {
         if (Rom(name) is not { } path)
-            return;
-        var (project, result) = Run(path, new RandomizerSettings
         {
-            Seed = 8, Evolutions = EvolutionsMode.Random, FixImpossibleEvolutions = true, RemoveTimeBasedEvolutions = true,
+            return;
+        }
+
+        (RomProject project, RandomizerResult result) = Run(path, new RandomizerSettings
+        {
+            Seed = 8,
+            Evolutions = EvolutionsMode.Random,
+            ShouldFixImpossibleEvolutions = true,
+            ShouldRemoveTimeBasedEvolutions = true,
         });
         Assert.True(result.Log.Warnings.Count == 0, string.Join("\n", result.Log.Warnings));
-        foreach (var set in project.LoadEvolutions().Where(s => s.Index >= 1))
+        foreach (EvolutionSet set in project.LoadEvolutions().Where(s => s.Index >= 1))
         {
             Assert.DoesNotContain(set.Evolutions, e => set.MethodOf(e) is EvolutionMethod.FriendshipDay or EvolutionMethod.FriendshipNight);
             Assert.All(set.Evolutions.GroupBy(e => (e.MethodCode, e.Parameter)), g => Assert.Single(g.Select(e => e.Target).Distinct()));
@@ -209,18 +250,21 @@ public class EvoMovesRandomizerTests
     public void EasierEvolutions_LowerLevels(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
-        var original = RomProject.Open(path).LoadEvolutions();
-        var (project, result) = Run(path, new RandomizerSettings { Seed = 1, EvolutionsMaxLevel = 40 });
+        }
+
+        List<EvolutionSet> original = RomProject.Open(path).LoadEvolutions();
+        (RomProject project, RandomizerResult result) = Run(path, new RandomizerSettings { Seed = 1, EvolutionsMaxLevel = 40 });
         Assert.Empty(result.Log.Warnings);
-        var sets = project.LoadEvolutions();
+        List<EvolutionSet> sets = project.LoadEvolutions();
         int lowered = 0;
         for (int i = 1; i < sets.Count; i++)
         {
             Assert.Equal(original[i].Evolutions.Count, sets[i].Evolutions.Count);
             for (int k = 0; k < sets[i].Evolutions.Count; k++)
             {
-                var (before, after) = (original[i].Evolutions[k], sets[i].Evolutions[k]);
+                (Evolution before, Evolution after) = (original[i].Evolutions[k], sets[i].Evolutions[k]);
                 Assert.Equal(before.Target, after.Target);
                 Assert.Equal(before.MethodCode, after.MethodCode);
                 if (sets[i].MethodOf(after).ParameterKind() != EvolutionParameterKind.Level)
@@ -228,13 +272,17 @@ public class EvoMovesRandomizerTests
                     Assert.Equal(before.Parameter, after.Parameter);
                     continue;
                 }
-                bool intermediate = after.Target < sets.Count && sets[after.Target].Evolutions.Count > 0;
-                Assert.True(after.Parameter <= (intermediate ? 30 : 40));
-                Assert.Equal(Math.Min(before.Parameter, intermediate ? 30 : 40), after.Parameter);
+
+                bool isIntermediate = after.Target < sets.Count && sets[after.Target].Evolutions.Count > 0;
+                Assert.True(after.Parameter <= (isIntermediate ? 30 : 40));
+                Assert.Equal(Math.Min(before.Parameter, isIntermediate ? 30 : 40), after.Parameter);
                 if (after.Parameter != before.Parameter)
+                {
                     lowered++;
+                }
             }
         }
+
         Assert.True(lowered >= 10, $"{lowered} evolutions lowered");
         // Dratini 30 → Dragonair (unchanged), Dragonair 55 → Dragonite 40; Larvitar 30 → Pupitar, Pupitar 55 →
         // Tyranitar 40.
@@ -250,23 +298,33 @@ public class EvoMovesRandomizerTests
     public void RandomMovesets_BanReorderAndGoodMoves(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
+        }
+
         var settings = new RandomizerSettings
         {
-            Seed = 2718, Movesets = MovesetsMode.PreferSameType, MovesetsBanBrokenMoves = true,
-            MovesetsReorderDamaging = true, MovesetsGoodDamagingPercent = 50,
+            Seed = 2718,
+            Movesets = MovesetsMode.PreferSameType,
+            ShouldBanBrokenMoves = true,
+            ShouldReorderDamagingMoves = true,
+            MovesetsGoodDamagingPercent = 50,
         };
-        var (project, result) = Run(path, settings);
+        (RomProject project, RandomizerResult result) = Run(path, settings);
         Assert.Empty(result.Log.Warnings);
         int species = GameFiles.SpeciesCount(project.Game);
-        var moves = project.LoadMoves();
+        List<MoveData> moves = project.LoadMoves();
         int Power(int m) => moves[m].Category == Core.Moves.MoveCategory.Status ? 0 : moves[m].Power;
         bool Good(int m) => Power(m) >= 100 || (Power(m) >= 50 && (moves[m].Accuracy >= 90 || moves[m].Accuracy == 0));
-        int total = 0, good = 0;
-        foreach (var ls in project.LoadLearnsets().Where(l => l.Index >= 1 && l.Index <= species && l.Entries.Count > 0))
+        int total = 0;
+        int good = 0;
+        foreach (Learnset ls in project.LoadLearnsets().Where(l => l.Index >= 1 && l.Index <= species && l.Entries.Count > 0))
         {
-            foreach (var e in ls.Entries)
+            foreach (LearnsetEntry e in ls.Entries)
+            {
                 Assert.DoesNotContain(e.Move, MovesetOptions.BrokenMoves);
+            }
+
             var damaging = ls.Entries.Select(e => Power(e.Move)).Where(p => p > 1).ToList();
             Assert.Equal(damaging.Order(), damaging);
             int first = Math.Max(1, ls.Entries.Min(e => e.Level));
@@ -279,7 +337,7 @@ public class EvoMovesRandomizerTests
         Assert.Equal(Hash(project, GameFile.Learnsets), Hash(Run(path, settings).Project, GameFile.Learnsets));
 
         // Without the option, the banned moves do appear (the ban has an effect).
-        var (plain, _) = Run(path, settings with { MovesetsBanBrokenMoves = false, MovesetsGoodDamagingPercent = 0 });
+        (RomProject plain, RandomizerResult _) = Run(path, settings with { ShouldBanBrokenMoves = false, MovesetsGoodDamagingPercent = 0 });
         Assert.Contains(plain.LoadLearnsets().SelectMany(l => l.Entries), e => MovesetOptions.BrokenMoves.Contains(e.Move));
     }
 
@@ -288,27 +346,38 @@ public class EvoMovesRandomizerTests
     public void ReorderOnly_KeepsOriginalMovesAndStatusSlots(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
-        var original = RomProject.Open(path).LoadLearnsets();
-        var (project, result) = Run(path, new RandomizerSettings { Seed = 1, MovesetsReorderDamaging = true });
+        }
+
+        List<Learnset> original = RomProject.Open(path).LoadLearnsets();
+        (RomProject project, RandomizerResult result) = Run(path, new RandomizerSettings { Seed = 1, ShouldReorderDamagingMoves = true });
         Assert.Empty(result.Log.Warnings);
-        var moves = project.LoadMoves();
+        List<MoveData> moves = project.LoadMoves();
         int Power(int m) => moves[m].Category == Core.Moves.MoveCategory.Status ? 0 : moves[m].Power;
-        var learnsets = project.LoadLearnsets();
+        List<Learnset> learnsets = project.LoadLearnsets();
         int changed = 0;
         for (int i = 0; i < learnsets.Count; i++)
         {
-            var (before, after) = (original[i].Entries, learnsets[i].Entries);
+            (List<LearnsetEntry> before, List<LearnsetEntry> after) = (original[i].Entries, learnsets[i].Entries);
             Assert.Equal(before.Select(e => e.Level), after.Select(e => e.Level));
             Assert.Equal(before.Select(e => e.Move).Order(), after.Select(e => e.Move).Order());
             for (int k = 0; k < before.Count; k++)
+            {
                 if (Power(before[k].Move) <= 1)
+                {
                     Assert.Equal(before[k].Move, after[k].Move);
+                }
+            }
+
             var damaging = after.Select(e => Power(e.Move)).Where(p => p > 1).ToList();
             Assert.Equal(damaging.Order(), damaging);
             if (!before.SequenceEqual(after))
+            {
                 changed++;
+            }
         }
+
         Assert.True(changed > 50, $"{changed} lists reordered");
     }
 
@@ -317,28 +386,39 @@ public class EvoMovesRandomizerTests
     public void MetronomeOnly_LearnsetsAndTrainers(string name)
     {
         if (Rom(name) is not { } path)
+        {
             return;
-        foreach (var trainers in new[] { TrainerPokemonMode.Unchanged, TrainerPokemonMode.Random })
+        }
+
+        foreach (TrainerPokemonMode trainers in new[] { TrainerPokemonMode.Unchanged, TrainerPokemonMode.Random })
         {
             var project = RomProject.Open(path);
-            var result = new Randomizer().Run(project, new RandomizerSettings
+            RandomizerResult result = new Randomizer().Run(project, new RandomizerSettings
             {
-                Seed = 3, Movesets = MovesetsMode.MetronomeOnly, MovesetsReorderDamaging = true, TrainerPokemon = trainers,
+                Seed = 3,
+                Movesets = MovesetsMode.MetronomeOnly,
+                ShouldReorderDamagingMoves = true,
+                TrainerPokemon = trainers,
             });
             Assert.Empty(result.Log.Warnings);
-            var output = Path.Combine(Path.GetTempPath(), $"pokeds_metronome_{name}_{trainers}.nds");
+            string output = Path.Combine(Path.GetTempPath(), $"pokeds_metronome_{name}_{trainers}.nds");
             try
             {
                 project.Save(output);
                 var r = RomProject.Open(output);
                 int species = GameFiles.SpeciesCount(r.Game);
-                var learnsets = r.LoadLearnsets();
+                List<Learnset> learnsets = r.LoadLearnsets();
                 for (int s = 1; s <= species; s++)
+                {
                     Assert.Equal(new[] { new LearnsetEntry(1, MovesetOptions.Metronome) }, learnsets[s].Entries);
+                }
+
                 var withMoves = r.LoadTrainers().Where(t => t.HasMoves).ToList();
                 Assert.NotEmpty(withMoves);
-                foreach (var mon in withMoves.SelectMany(t => t.Team))
+                foreach (TrainerPokemon mon in withMoves.SelectMany(t => t.Team))
+                {
                     Assert.Equal(new ushort[] { MovesetOptions.Metronome, 0, 0, 0 }, mon.Moves);
+                }
             }
             finally
             {

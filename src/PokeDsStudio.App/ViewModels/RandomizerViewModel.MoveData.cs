@@ -12,47 +12,48 @@ public partial class RandomizerViewModel
     public static IReadOnlyList<string> UpdateGenerationLabels { get; } =
         [.. UpdateGenerations.Select(g => g == 0 ? "Inchangées" : $"Valeurs de la {g}e génération ({ModernData.GameNames(g)})")];
 
-    [ObservableProperty] private bool _randomizeMovePower;
-    [ObservableProperty] private bool _randomizeMoveAccuracy;
-    [ObservableProperty] private bool _randomizeMovePP;
-    [ObservableProperty] private bool _randomizeMoveTypes;
-    [ObservableProperty] private bool _randomizeMoveCategories;
+    [ObservableProperty] private bool _shouldRandomizeMovePower;
+    [ObservableProperty] private bool _shouldRandomizeMoveAccuracy;
+    [ObservableProperty] private bool _shouldRandomizeMovePP;
+    [ObservableProperty] private bool _shouldRandomizeMoveTypes;
+    [ObservableProperty] private bool _shouldRandomizeMoveCategories;
     [ObservableProperty] private int _updateMovesIndex;
     [ObservableProperty] private int _updateBaseStatsIndex;
-    [ObservableProperty] private bool _wildTypeThemedAreas;
-    [ObservableProperty] private bool _randomizePickupItems;
-    [ObservableProperty] private bool _trainersSmartAi;
-    [ObservableProperty] private bool _randomizeHiddenGrottoes;
+    [ObservableProperty] private bool _hasWildTypeThemedAreas;
+    [ObservableProperty] private bool _shouldRandomizePickupItems;
+    [ObservableProperty] private bool _hasSmartTrainerAi;
+    [ObservableProperty] private bool _shouldRandomizeHiddenGrottoes;
+
     /// <summary>B2W2 only.</summary>
     public bool HasHiddenGrottoes => _project.Game.Family == PokeDsStudio.Core.Games.GameFamily.Black2White2;
 
     private RandomizerSettings WithMoveData(RandomizerSettings s) => s with
     {
-        RandomizeMovePower = RandomizeMovePower,
-        RandomizeMoveAccuracy = RandomizeMoveAccuracy,
-        RandomizeMovePP = RandomizeMovePP,
-        RandomizeMoveTypes = RandomizeMoveTypes,
-        RandomizeMoveCategories = RandomizeMoveCategories,
+        ShouldRandomizeMovePower = ShouldRandomizeMovePower,
+        ShouldRandomizeMoveAccuracy = ShouldRandomizeMoveAccuracy,
+        ShouldRandomizeMovePP = ShouldRandomizeMovePP,
+        ShouldRandomizeMoveTypes = ShouldRandomizeMoveTypes,
+        ShouldRandomizeMoveCategories = ShouldRandomizeMoveCategories,
         UpdateMovesGeneration = UpdateGenerations[Math.Clamp(UpdateMovesIndex, 0, UpdateGenerations.Count - 1)],
         UpdateBaseStatsGeneration = UpdateGenerations[Math.Clamp(UpdateBaseStatsIndex, 0, UpdateGenerations.Count - 1)],
-        WildTypeThemedAreas = WildTypeThemedAreas,
-        RandomizePickupItems = RandomizePickupItems,
-        TrainersSmartAi = TrainersSmartAi,
-        RandomizeHiddenGrottoes = RandomizeHiddenGrottoes,
+        HasWildTypeThemedAreas = HasWildTypeThemedAreas,
+        ShouldRandomizePickupItems = ShouldRandomizePickupItems,
+        HasSmartTrainerAi = HasSmartTrainerAi,
+        ShouldRandomizeHiddenGrottoes = ShouldRandomizeHiddenGrottoes,
     };
 
     private void LoadMoveData(RandomizerSettings s)
     {
-        RandomizeMovePower = s.RandomizeMovePower;
-        RandomizeMoveAccuracy = s.RandomizeMoveAccuracy;
-        RandomizeMovePP = s.RandomizeMovePP;
-        RandomizeMoveTypes = s.RandomizeMoveTypes;
-        RandomizeMoveCategories = s.RandomizeMoveCategories;
+        ShouldRandomizeMovePower = s.ShouldRandomizeMovePower;
+        ShouldRandomizeMoveAccuracy = s.ShouldRandomizeMoveAccuracy;
+        ShouldRandomizeMovePP = s.ShouldRandomizeMovePP;
+        ShouldRandomizeMoveTypes = s.ShouldRandomizeMoveTypes;
+        ShouldRandomizeMoveCategories = s.ShouldRandomizeMoveCategories;
         UpdateMovesIndex = Math.Max(0, UpdateGenerations.ToList().IndexOf(s.UpdateMovesGeneration));
         UpdateBaseStatsIndex = Math.Max(0, UpdateGenerations.ToList().IndexOf(s.UpdateBaseStatsGeneration));
-        WildTypeThemedAreas = s.WildTypeThemedAreas;
-        RandomizePickupItems = s.RandomizePickupItems;
-        TrainersSmartAi = s.TrainersSmartAi;
-        RandomizeHiddenGrottoes = s.RandomizeHiddenGrottoes;
+        HasWildTypeThemedAreas = s.HasWildTypeThemedAreas;
+        ShouldRandomizePickupItems = s.ShouldRandomizePickupItems;
+        HasSmartTrainerAi = s.HasSmartTrainerAi;
+        ShouldRandomizeHiddenGrottoes = s.ShouldRandomizeHiddenGrottoes;
     }
 }

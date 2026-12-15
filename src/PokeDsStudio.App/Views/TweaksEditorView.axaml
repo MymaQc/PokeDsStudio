@@ -29,18 +29,18 @@
       <Border Classes="card">
         <StackPanel Spacing="8">
           <TextBlock Classes="h2" Margin="0" Text="Confort de jeu" />
-          <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !AnyCodeTweakSupported}"
+          <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !HasSupportedCodeTweak}"
                      Text="Ces retouches existent pour Diamant, Perle, Platine, HeartGold, SoulSilver, Noir, Blanc, Noir 2 et Blanc 2. Elles ne sont pas encore disponibles pour ce jeu." />
-          <CheckBox IsVisible="{Binding InstantTextSupported}" IsChecked="{Binding InstantTextEnabled}">
+          <CheckBox IsVisible="{Binding IsInstantTextSupported}" IsChecked="{Binding IsInstantTextEnabled}">
             <TextBlock TextWrapping="Wrap" Text="Texte instantané : chaque boîte de dialogue s'affiche d'un coup (dialogues, combats). Les attentes d'appui sur A sont conservées." />
           </CheckBox>
-          <CheckBox IsVisible="{Binding ReusableTmsSupported}" IsChecked="{Binding ReusableTmsEnabled}">
+          <CheckBox IsVisible="{Binding AreReusableTmsSupported}" IsChecked="{Binding AreReusableTmsEnabled}">
             <TextBlock TextWrapping="Wrap" Text="CT réutilisables : une CT n'est plus consommée quand on l'apprend à un Pokémon (comme à partir de la Gen 5)." />
           </CheckBox>
-          <CheckBox IsVisible="{Binding NationalDexSupported}" IsChecked="{Binding NationalDexEnabled}">
+          <CheckBox IsVisible="{Binding IsNationalDexSupported}" IsChecked="{Binding IsNationalDexEnabled}">
             <TextBlock TextWrapping="Wrap" Text="Pokédex National dès le départ : le Pokédex reçu au début est directement le National (les événements « après le National » deviennent disponibles plus tôt, ex. Parc des Amis en Gen 4)." />
           </CheckBox>
-          <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding AnyCodeTweakSupported}" FontSize="12"
+          <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasSupportedCodeTweak}" FontSize="12"
                      Text="Testé en jeu sur Diamant, Noir et Noir 2 (et HeartGold et Blanc pour le texte instantané). Courir à l'intérieur est déjà possible dans tous les jeux pris en charge." />
         </StackPanel>
       </Border>
@@ -48,20 +48,20 @@
       <Border Classes="card">
         <StackPanel Spacing="8">
           <TextBlock Classes="h2" Margin="0" Text="Début de partie" />
-          <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !AnyStartTweakSupported}"
+          <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !HasSupportedStartTweak}"
                      Text="Le script qui donne le starter et le tirage du Pokérus sont introuvables dans cette ROM : réglages indisponibles." />
           <StackPanel Spacing="8" IsVisible="{Binding StartingItemList.IsSupported}">
             <TextBlock TextWrapping="Wrap" Text="Objets de départ : ils arrivent dans le sac en même temps que le starter, sans message." />
             <views:StartingItemsView DataContext="{Binding StartingItemList}" />
           </StackPanel>
-          <CheckBox IsVisible="{Binding FrequentPokerusSupported}" IsChecked="{Binding FrequentPokerusEnabled}">
+          <CheckBox IsVisible="{Binding IsFrequentPokerusSupported}" IsChecked="{Binding IsFrequentPokerusEnabled}">
             <TextBlock TextWrapping="Wrap" Text="Pokérus fréquent : un Pokémon de l'équipe l'attrape dès la fin du premier combat (points d'effort doublés), au lieu de 3 chances sur 65 536." />
           </CheckBox>
-          <StackPanel Spacing="4" IsVisible="{Binding DifficultyModeSupported}">
+          <StackPanel Spacing="4" IsVisible="{Binding IsDifficultyModeSupported}">
             <TextBlock TextWrapping="Wrap" Text="Modes Facile et Défi : d'origine, ils demandent une clé gagnée après la Ligue. « Au choix dès le début » ouvre les deux dans le menu titre (« Unova Link », puis « Key System »). L'écart de niveau des dresseurs se règle dans l'onglet Zones." />
             <ComboBox Width="380" HorizontalAlignment="Left" ItemsSource="{Binding DifficultyModes}" SelectedIndex="{Binding DifficultyModeIndex, Mode=TwoWay}" />
           </StackPanel>
-          <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding AnyStartTweakSupported}" FontSize="12"
+          <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasSupportedStartTweak}" FontSize="12"
                      Text="Testé en jeu sur Diamant, HeartGold (objets) et Noir. Les objets de départ demandent une nouvelle partie." />
         </StackPanel>
       </Border>
@@ -84,11 +84,11 @@
         <StackPanel Spacing="8">
           <TextBlock Classes="h2" Margin="0" Text="Plafonds de niveau" />
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding LevelCapsStatus}" />
-          <StackPanel Spacing="8" IsVisible="{Binding LevelCapsSupported}">
-            <CheckBox IsChecked="{Binding LevelCapsEnabled}">
+          <StackPanel Spacing="8" IsVisible="{Binding AreLevelCapsSupported}">
+            <CheckBox IsChecked="{Binding AreLevelCapsEnabled}">
               <TextBlock TextWrapping="Wrap" Text="{Binding LevelCapsDescription}" />
             </CheckBox>
-            <ItemsControl ItemsSource="{Binding LevelCaps}" IsEnabled="{Binding LevelCapsEnabled}">
+            <ItemsControl ItemsSource="{Binding LevelCaps}" IsEnabled="{Binding AreLevelCapsEnabled}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
                   <WrapPanel />
@@ -105,7 +105,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <DockPanel>
-              <Button DockPanel.Dock="Left" Margin="0,0,8,0" Content="Valeurs par défaut" Command="{Binding ResetLevelCapsCommand}" IsEnabled="{Binding LevelCapsEnabled}" />
+              <Button DockPanel.Dock="Left" Margin="0,0,8,0" Content="Valeurs par défaut" Command="{Binding ResetLevelCapsCommand}" IsEnabled="{Binding AreLevelCapsEnabled}" />
               <TextBlock Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12"
                          Text="Par défaut : niveau du Pokémon le plus fort du prochain champion d'arène (puis du Conseil 4 / Maître), lu dans les dresseurs de la ROM. 100 = pas de plafond." />
             </DockPanel>

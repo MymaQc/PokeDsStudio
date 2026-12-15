@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 namespace PokeDsStudio.Core.Randomizer;
 
 // Progression: evolutions for everyone, added held items, difficulty curve (ProgressionSteps.cs).
@@ -7,11 +8,12 @@ public sealed partial record RandomizerSettings
     /// "Everyone evolves": each Pokémon that does not evolve (except legendaries) receives a level-based evolution
     /// into a stronger species that has no pre-evolution (a single pre-evolution per species, never a loop).
     /// </summary>
-    public bool EveryoneEvolves { get; init; }
+    [JsonPropertyName("EveryoneEvolves")]
+    public bool ShouldEveryoneEvolve { get; init; }
 
     /// <summary>
     /// Percentage of species WITHOUT a wild held item that receive one (common slot, 50%);
-    /// 0 = none. Independent of <see cref="RandomizeWildHeldItems"/> (which changes items already present).
+    /// 0 = none. Independent of <see cref="ShouldRandomizeWildHeldItems"/> (which changes items already present).
     /// </summary>
     public int WildHeldItemsAddPercent { get; init; }
 
@@ -32,7 +34,8 @@ public sealed partial record RandomizerSettings
     public int[] StartingItems { get; init; } = [];
 
     /// <summary>Pokérus is caught from the very first battle (see <see cref="Tweaks.FrequentPokerus"/>).</summary>
-    public bool FrequentPokerus { get; init; }
+    [JsonPropertyName("FrequentPokerus")]
+    public bool HasFrequentPokerus { get; init; }
 
     /// <summary>B2W2: Easy and Challenge Modes (see <see cref="Tweaks.DifficultyMode"/>).</summary>
     public Tweaks.DifficultySetting DifficultyMode { get; init; }

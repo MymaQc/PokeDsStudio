@@ -143,7 +143,7 @@
                              IsVisible="{Binding !!$parent[UserControl].((vm:MovesetEditorViewModel)DataContext).EggSpaceText.Length}" />
                   <TextBlock Foreground="#E53935" FontWeight="SemiBold" TextWrapping="Wrap"
                              Text="Place dépassée : retirez des capacités Œuf (ici ou sur d'autres Pokémon) avant d'enregistrer."
-                             IsVisible="{Binding $parent[UserControl].((vm:MovesetEditorViewModel)DataContext).EggSpaceExceeded}" />
+                             IsVisible="{Binding $parent[UserControl].((vm:MovesetEditorViewModel)DataContext).IsEggSpaceExceeded}" />
                   <ItemsControl ItemsSource="{Binding EggMoves}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate>

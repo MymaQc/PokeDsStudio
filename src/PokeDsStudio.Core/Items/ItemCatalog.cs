@@ -6,8 +6,20 @@ namespace PokeDsStudio.Core.Items;
 /// </summary>
 public sealed class ItemCatalog
 {
-    public const int MasterBall = 1, PokeBall = 4, CherishBall = 16, Potion = 17;
-    private const int FirstTm = 328, LastTm92 = 419, FirstHm = 420;
+    /// <summary>Item number of the Master Ball.</summary>
+    public const int MasterBall = 1;
+
+    /// <summary>Item number of the Poké Ball.</summary>
+    public const int PokeBall = 4;
+
+    /// <summary>Item number of the Cherish Ball.</summary>
+    public const int CherishBall = 16;
+
+    /// <summary>Item number of the Potion.</summary>
+    public const int Potion = 17;
+    private const int FirstTm = 328;
+    private const int LastTm92 = 419;
+    private const int FirstHm = 420;
 
     private readonly int _generation;
     private readonly IReadOnlyList<string> _names;
@@ -20,47 +32,62 @@ public sealed class ItemCatalog
         _data = data;
     }
 
+    /// <summary>Builds the item catalog of a ROM project from its item names and item data.</summary>
     public static ItemCatalog Load(RomProject project)
     {
-        var names = project.ItemNames;
+        IReadOnlyList<string> names = project.ItemNames;
         var data = new ItemData?[names.Count];
         try
         {
-            var all = project.LoadItemData();
-            foreach (var e in project.GetItemIndex())
+            List<ItemData> all = project.LoadItemData();
+            foreach (ItemIndexEntry e in project.GetItemIndex())
+            {
                 if (e.ItemId >= 0 && e.ItemId < data.Length && e.DataIndex >= 0 && e.DataIndex < all.Count && all[e.DataIndex].IsValid)
+                {
                     data[e.ItemId] = all[e.DataIndex];
+                }
+            }
         }
         catch (Exception)
         {
             // Unreadable item data: only the names are used for classification.
         }
+
         return new ItemCatalog(project.Game.Generation, names, data);
     }
 
+    /// <summary>Number of items, including item 0.</summary>
     public int Count => _names.Count;
 
+    /// <summary>Returns the name of an item, or a placeholder text if the number is out of range.</summary>
     public string Name(int item) => item >= 0 && item < _names.Count ? _names[item] : $"Objet #{item}";
 
     /// <summary>Real item: name present (not "???"), number within bounds.</summary>
     public bool IsValid(int item)
     {
         if (item <= 0 || item >= _names.Count)
+        {
             return false;
-        var n = _names[item].Trim();
+        }
+
+        string n = _names[item].Trim();
         return n.Length > 0 && n != "???" && !n.StartsWith("---", StringComparison.Ordinal);
     }
 
+    /// <summary>True if the item is a TM.</summary>
     public bool IsTm(int item) => item is >= FirstTm and <= LastTm92 || _generation == 5 && item is >= 618 and <= 620;
 
+    /// <summary>True if the item is an HM.</summary>
     public bool IsHm(int item) => _generation == 4 ? item is >= FirstHm and <= 427 : item is >= FirstHm and <= 425;
 
+    /// <summary>True if the item is a mail.</summary>
     public bool IsMail(int item) => item is >= 137 and <= 148;
 
     /// <summary>Key item ("Key Items" pocket): never moved or handed out.</summary>
     public bool IsKeyItem(int item) =>
         item > 0 && item < _data.Length && _data[item] is { } d && d.Pocket == (_generation == 4 ? 7 : 4);
 
+    /// <summary>Returns the price of an item in Pokémon dollars, or 0 if unknown.</summary>
     public int Price(int item) => item > 0 && item < _data.Length && _data[item] is { } d ? d.Price : 0;
 
     /// <summary>Item with an effect when held (Berries included).</summary>
@@ -83,5 +110,6 @@ public sealed class ItemCatalog
     public List<int> HeldPool() =>
         Enumerable.Range(1, Count - 1).Where(i => IsOrdinary(i) && HasHoldEffect(i) && !IsTm(i)).ToList();
 
+    /// <summary>Returns the item numbers of all valid TMs.</summary>
     public List<int> Tms() => Enumerable.Range(1, Count - 1).Where(i => IsTm(i) && IsValid(i)).ToList();
 }

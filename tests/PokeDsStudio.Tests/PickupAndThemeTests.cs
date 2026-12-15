@@ -1,7 +1,10 @@
 using PokeDsStudio.Core;
 using PokeDsStudio.Core.Encounters;
 using PokeDsStudio.Core.Items;
+using PokeDsStudio.Core.Pokemon;
+using PokeDsStudio.Core.Projects;
 using PokeDsStudio.Core.Randomizer;
+using PokeDsStudio.Core.Trainers;
 
 namespace PokeDsStudio.Tests;
 
@@ -10,8 +13,8 @@ public class PickupAndThemeTests
 {
     private static string? Rom(string name)
     {
-        var dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
-        var path = dir is null ? null : Path.Combine(dir, name + ".nds");
+        string? dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
+        string? path = dir is null ? null : Path.Combine(dir, name + ".nds");
         return TestRoms.Accept(path);
     }
 
@@ -26,7 +29,10 @@ public class PickupAndThemeTests
     public void Pickup_IsFoundInEveryGame(string rom, int overlay, int twelfthCommon)
     {
         if (Rom(rom) is not { } path)
+        {
             return;
+        }
+
         var pickup = PickupItems.Load(RomProject.Open(path));
         Assert.NotNull(pickup);
         Assert.Equal(overlay, pickup!.Overlay);
@@ -45,19 +51,22 @@ public class PickupAndThemeTests
     public void Pickup_RandomizedAndSaved(string rom)
     {
         if (Rom(rom) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
-        var original = PickupItems.Load(p)!;
-        var result = new Randomizer().Run(p, new RandomizerSettings { Seed = 3, RandomizePickupItems = true });
+        PickupItems original = PickupItems.Load(p)!;
+        RandomizerResult result = new Randomizer().Run(p, new RandomizerSettings { Seed = 3, ShouldRandomizePickupItems = true });
         Assert.Contains("Objets courants", result.Log.ToString());
 
-        var output = Path.Combine(Path.GetTempPath(), $"pokeds-pickup-{rom}.nds");
+        string output = Path.Combine(Path.GetTempPath(), $"pokeds-pickup-{rom}.nds");
         try
         {
             p.Save(output);
             var reloaded = RomProject.Open(output);
             // The modified lists are no longer recognized by their content: read back at the same positions.
-            var data = reloaded.Rom.GetOverlay(original.Overlay);
+            byte[] data = reloaded.Rom.GetOverlay(original.Overlay);
             var common = Enumerable.Range(0, 18).Select(k => (int)BitConverter.ToUInt16(data, original.CommonOffset + k * 2)).ToList();
             var rare = Enumerable.Range(0, 11).Select(k => (int)BitConverter.ToUInt16(data, original.RareOffset + k * 2)).ToList();
             var cat = ItemCatalog.Load(reloaded);
@@ -67,7 +76,10 @@ public class PickupAndThemeTests
             Assert.All(common, i => Assert.True(cat.IsOrdinary(i) && !cat.IsTm(i), cat.Name(i)));
             Assert.All(rare, i => Assert.True(cat.IsOrdinary(i), cat.Name(i)));
         }
-        finally { File.Delete(output); }
+        finally
+        {
+            File.Delete(output);
+        }
     }
 
     [Theory]
@@ -76,27 +88,37 @@ public class PickupAndThemeTests
     public void ThemedAreas_OneTypePerZone(string rom)
     {
         if (Rom(rom) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
-        var result = new Randomizer().Run(p, new RandomizerSettings
+        RandomizerResult result = new Randomizer().Run(p, new RandomizerSettings
         {
             Seed = 11,
             WildPokemon = WildPokemonMode.AreaOneToOne,
-            WildTypeThemedAreas = true,
+            HasWildTypeThemedAreas = true,
         });
-        var personal = p.LoadPersonal();
+        List<PokemonPersonal> personal = p.LoadPersonal();
         int checkedZones = 0;
-        foreach (var zone in p.LoadEncounters(withLocationNames: false).Where(z => z.HasEncounters))
+        foreach (EncounterZone zone in p.LoadEncounters(shouldIncludeLocationNames: false).Where(z => z.HasEncounters))
         {
             var species = zone.AllSlots.Select(s => s.Species).Where(s => s > 0 && s < personal.Count).Distinct().ToList();
             if (species.Count < 2)
+            {
                 continue;
+            }
             // A type shared by all the species of the zone.
-            var common = species.Select(s => new[] { (int)personal[s].Type1, (int)personal[s].Type2 }.ToHashSet())
-                .Aggregate((a, b) => { a.IntersectWith(b); return a; });
+            HashSet<int> common = species.Select(s => new[] { (int)personal[s].Type1, (int)personal[s].Type2 }.ToHashSet())
+                .Aggregate((a, b) =>
+                {
+                    a.IntersectWith(b);
+                    return a;
+                });
             Assert.NotEmpty(common);
             checkedZones++;
         }
+
         Assert.True(checkedZones > 20, $"{checkedZones} areas checked");
         Assert.Matches(@"\[[^\]]+\] :", result.Log.ToString());
     }
@@ -105,16 +127,19 @@ public class PickupAndThemeTests
     public void Pickup_ReRandomizedProject_AndComparison()
     {
         if (Rom("diamond") is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
-        new Randomizer().Run(p, new RandomizerSettings { Seed = 1, RandomizePickupItems = true });
+        new Randomizer().Run(p, new RandomizerSettings { Seed = 1, ShouldRandomizePickupItems = true });
         // Second pass on an already modified project: lists found thanks to the original ROM.
-        var second = new Randomizer().Run(p, new RandomizerSettings { Seed = 2, RandomizePickupItems = true });
+        RandomizerResult second = new Randomizer().Run(p, new RandomizerSettings { Seed = 2, ShouldRandomizePickupItems = true });
         Assert.DoesNotContain(second.Log.Warnings, w => w.Contains("Ramassage"));
         Assert.Contains("Objets courants", second.Log.ToString());
         p.Flush();
-        var groups = PokeDsStudio.Core.Projects.RomDiff.Compare(RomProject.Open(path), p);
-        var pickup = Assert.Single(groups, g => g.Name == "Ramassage");
+        List<DiffGroup> groups = PokeDsStudio.Core.Projects.RomDiff.Compare(RomProject.Open(path), p);
+        DiffGroup pickup = Assert.Single(groups, g => g.Name == "Ramassage");
         Assert.Contains(pickup.Entries, e => e.Title == "Objets courants" && e.Changes.Count > 0);
     }
 }
@@ -124,8 +149,8 @@ public class TrainerAiTests
 {
     private static string? Rom(string name)
     {
-        var dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
-        var path = dir is null ? null : Path.Combine(dir, name + ".nds");
+        string? dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
+        string? path = dir is null ? null : Path.Combine(dir, name + ".nds");
         return TestRoms.Accept(path);
     }
 
@@ -137,18 +162,26 @@ public class TrainerAiTests
     public void SmartAi_AddsExpertFlags_KeepsTutorials(string rom)
     {
         if (Rom(rom) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
-        var before = PokeDsStudio.Core.Trainers.TrainerData.LoadTrainers(p);
-        new Randomizer().Run(p, new RandomizerSettings { Seed = 1, TrainersSmartAi = true });
-        var after = PokeDsStudio.Core.Trainers.TrainerData.LoadTrainers(p);
+        List<Trainer> before = PokeDsStudio.Core.Trainers.TrainerData.LoadTrainers(p);
+        new Randomizer().Run(p, new RandomizerSettings { Seed = 1, HasSmartTrainerAi = true });
+        List<Trainer> after = PokeDsStudio.Core.Trainers.TrainerData.LoadTrainers(p);
         for (int i = 0; i < before.Count; i++)
         {
-            var (o, n) = (before[i], after[i]);
+            (Trainer o, Trainer n) = (before[i], after[i]);
             if (o.Team.Count == 0 || p.Game.Generation == 5 && (o.AiFlags & 0x10) != 0)
+            {
                 Assert.Equal(o.AiFlags, n.AiFlags);
+            }
             else
+            {
                 Assert.Equal(o.AiFlags | 0x7u, n.AiFlags);
+            }
+
             Assert.Equal(o.Team.Select(m => m.Species), n.Team.Select(m => m.Species));
         }
     }

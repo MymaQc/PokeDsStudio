@@ -52,12 +52,17 @@ public sealed class TrainerRoles
         {
             var data = Narc.Parse(p.Rom.GetFile(p.Paths[GameFile.TrainerData]));
             for (int i = 0; i < data.Count; i++)
+            {
                 if (data[i].Length >= 2)
+                {
                     classOf[i] = data[i][1];
+                }
+            }
         }
+
         var rivals = RivalBattles.Find(p).SelectMany(g => g.Trainers).ToHashSet();
-        var (important, partners) = ClassTables(p.Game.Family);
-        var (always, potential) = MultiBattles(p.Game);
+        (HashSet<int> important, HashSet<int> partners) = ClassTables(p.Game.Family);
+        (HashSet<int> always, HashSet<int> potential) = MultiBattles(p.Game);
         return new TrainerRoles(rivals, important, partners, always, potential, classOf);
     }
 
@@ -117,13 +122,13 @@ public sealed class TrainerRoles
             case GameFamily.BlackWhite:
                 return ([62, 63, 401, 402], []);
             default:
-                bool black2 = game.Version == GameVersion.Black2;
+                bool isBlack2 = game.Version == GameVersion.Black2;
                 HashSet<int> always =
                 [
                     342, 347, 356, 374, 375, 376, 377, 494, 495, 496, 614, 615, 643, 644, 704, 705, 797, 798, 799, 807, 809,
                 ];
                 HashSet<int> potential = [513, 522, 602, 603, 788, 790, 791, 792, 793];
-                if (black2)
+                if (isBlack2)
                 {
                     always.UnionWith([521, 789]);
                     potential.UnionWith([520, 786]);
@@ -133,23 +138,35 @@ public sealed class TrainerRoles
                     always.UnionWith([519, 787]);
                     potential.UnionWith([514, 521]);
                 }
+
                 return (always, potential);
         }
     }
 
+    /// <summary>Returns the trainer class number of a trainer, or -1 if unknown.</summary>
     public int ClassOf(int trainer) => _classOf.TryGetValue(trainer, out int c) ? c : -1;
 
+    /// <summary>Returns the role of a trainer, such as partner or important trainer.</summary>
     public TrainerRole RoleOf(int trainer)
     {
         int cls = ClassOf(trainer);
         if (_partnerClasses.Contains(cls))
+        {
             return TrainerRole.Partner;
+        }
+
         if (_importantClasses.Contains(cls) || _importantTrainers.Contains(trainer))
+        {
             return TrainerRole.Important;
+        }
+
         return TrainerRole.Regular;
     }
 
+    /// <summary>True if the trainer class is considered important, such as a Gym Leader or Elite Four member.</summary>
     public bool IsImportantClass(int cls) => _importantClasses.Contains(cls);
+
+    /// <summary>True if the trainer class is one of an ally who fights beside the player.</summary>
     public bool IsPartnerClass(int cls) => _partnerClasses.Contains(cls);
 
     /// <summary>The trainer fights alongside another opposing trainer (always or sometimes): at most 3

@@ -11,19 +11,27 @@ public partial class ComparisonView : UserControl
 
     private ComparisonViewModel? ViewModel => DataContext as ComparisonViewModel;
 
-    private async void OnRefresh(object? sender, RoutedEventArgs e)
+    private async void OnRefreshAsync(object? sender, RoutedEventArgs e)
     {
         if (ViewModel is { } vm)
+        {
             await vm.RefreshAsync();
+        }
     }
 
-    private async void OnExport(object? sender, RoutedEventArgs e)
+    private async void OnExportAsync(object? sender, RoutedEventArgs e)
     {
         if (ViewModel is not { } vm || TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage)
+        {
             return;
+        }
+
         if (!vm.HasResult)
+        {
             await vm.RefreshAsync();
-        var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
+        }
+
+        IStorageFile? file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = "Enregistrer la comparaison",
             SuggestedFileName = "comparaison.md",
@@ -31,6 +39,8 @@ public partial class ComparisonView : UserControl
             FileTypeChoices = [new FilePickerFileType("Markdown") { Patterns = ["*.md"] }],
         });
         if (file?.TryGetLocalPath() is { } path)
+        {
             await File.WriteAllTextAsync(path, vm.ToMarkdown());
+        }
     }
 }

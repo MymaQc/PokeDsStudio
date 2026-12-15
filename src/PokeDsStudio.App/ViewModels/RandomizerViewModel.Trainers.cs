@@ -12,29 +12,29 @@ public partial class RandomizerViewModel
     [ObservableProperty] private int _trainerExtraPokemon;
     [ObservableProperty] private int _trainerExtraPokemonImportant;
     [ObservableProperty] private int _trainerForceFullyEvolvedLevel;
-    [ObservableProperty] private bool _trainerDoubleBattles;
-    [ObservableProperty] private bool _trainerRandomNames;
-    [ObservableProperty] private bool _trainerRandomClassNames;
-    [ObservableProperty] private bool _trainerNamesIncludeImportant;
+    [ObservableProperty] private bool _hasTrainerDoubleBattles;
+    [ObservableProperty] private bool _shouldRandomizeTrainerNames;
+    [ObservableProperty] private bool _shouldRandomizeTrainerClassNames;
+    [ObservableProperty] private bool _shouldIncludeImportantTrainerNames;
     [ObservableProperty] private int _trainerHeldItemsAddPercent;
-    [ObservableProperty] private bool _trainerHeldItemsImportantOnly;
+    [ObservableProperty] private bool _shouldLimitHeldItemsToImportantTrainers;
 
-    public bool ShowTrainerNamesOptions => TrainerRandomNames || TrainerRandomClassNames;
+    public bool ShowTrainerNamesOptions => ShouldRandomizeTrainerNames || ShouldRandomizeTrainerClassNames;
 
-    partial void OnTrainerRandomNamesChanged(bool value) => OnPropertyChanged(nameof(ShowTrainerNamesOptions));
-    partial void OnTrainerRandomClassNamesChanged(bool value) => OnPropertyChanged(nameof(ShowTrainerNamesOptions));
+    partial void OnShouldRandomizeTrainerNamesChanged(bool value) => OnPropertyChanged(nameof(ShowTrainerNamesOptions));
+    partial void OnShouldRandomizeTrainerClassNamesChanged(bool value) => OnPropertyChanged(nameof(ShowTrainerNamesOptions));
 
     private RandomizerSettings WithTrainerExtras(RandomizerSettings s) => s with
     {
         TrainerExtraPokemon = TrainerExtraPokemon,
         TrainerExtraPokemonImportant = TrainerExtraPokemonImportant,
         TrainerForceFullyEvolvedLevel = TrainerForceFullyEvolvedLevel,
-        TrainerDoubleBattles = TrainerDoubleBattles,
-        TrainerRandomNames = TrainerRandomNames,
-        TrainerRandomClassNames = TrainerRandomClassNames,
-        TrainerNamesIncludeImportant = TrainerNamesIncludeImportant,
+        HasTrainerDoubleBattles = HasTrainerDoubleBattles,
+        ShouldRandomizeTrainerNames = ShouldRandomizeTrainerNames,
+        ShouldRandomizeTrainerClassNames = ShouldRandomizeTrainerClassNames,
+        ShouldIncludeImportantTrainerNames = ShouldIncludeImportantTrainerNames,
         TrainerHeldItemsAddPercent = TrainerHeldItemsAddPercent,
-        TrainerHeldItemsImportantOnly = TrainerHeldItemsImportantOnly,
+        ShouldLimitHeldItemsToImportantTrainers = ShouldLimitHeldItemsToImportantTrainers,
     };
 
     private void LoadTrainerExtras(RandomizerSettings s)
@@ -42,11 +42,11 @@ public partial class RandomizerViewModel
         TrainerExtraPokemon = Math.Clamp(s.TrainerExtraPokemon, 0, RandomizerSettings.MaxTrainerExtraPokemon);
         TrainerExtraPokemonImportant = Math.Clamp(s.TrainerExtraPokemonImportant, 0, RandomizerSettings.MaxTrainerExtraPokemon);
         TrainerForceFullyEvolvedLevel = s.TrainerForceFullyEvolvedLevel;
-        TrainerDoubleBattles = s.TrainerDoubleBattles;
-        TrainerRandomNames = s.TrainerRandomNames;
-        TrainerRandomClassNames = s.TrainerRandomClassNames;
-        TrainerNamesIncludeImportant = s.TrainerNamesIncludeImportant;
+        HasTrainerDoubleBattles = s.HasTrainerDoubleBattles;
+        ShouldRandomizeTrainerNames = s.ShouldRandomizeTrainerNames;
+        ShouldRandomizeTrainerClassNames = s.ShouldRandomizeTrainerClassNames;
+        ShouldIncludeImportantTrainerNames = s.ShouldIncludeImportantTrainerNames;
         TrainerHeldItemsAddPercent = Math.Clamp(s.TrainerHeldItemsAddPercent, 0, 100);
-        TrainerHeldItemsImportantOnly = s.TrainerHeldItemsImportantOnly;
+        ShouldLimitHeldItemsToImportantTrainers = s.ShouldLimitHeldItemsToImportantTrainers;
     }
 }

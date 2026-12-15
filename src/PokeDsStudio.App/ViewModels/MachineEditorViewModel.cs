@@ -34,7 +34,9 @@ public partial class MachineEditorViewModel : ObservableObject
     public void ApplyChanges()
     {
         if (_table is not null && ModifiedCount > 0)
+        {
             _project.SaveMachines(_table);
+        }
     }
 }
 
@@ -64,7 +66,10 @@ public partial class MachineEntryViewModel : ObservableObject
         set
         {
             if (value <= 0 || value >= _owner.MoveNames.Count || value == _table.Moves[Index])
+            {
                 return;
+            }
+
             _table.Moves[Index] = (ushort)value;
             OnPropertyChanged();
             _owner.NotifyModified();

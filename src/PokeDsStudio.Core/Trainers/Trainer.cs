@@ -3,11 +3,16 @@ using PokeDsStudio.Core.Games;
 
 namespace PokeDsStudio.Core.Trainers;
 
+/// <summary>Battle format of a trainer.</summary>
 public enum BattleType
 {
+    /// <summary>Single battle.</summary>
     Single = 0,
+    /// <summary>Double battle.</summary>
     Double = 1,
+    /// <summary>Triple battle.</summary>
     Triple = 2,
+    /// <summary>Rotation battle.</summary>
     Rotation = 3,
 }
 
@@ -16,24 +21,43 @@ public sealed class TrainerPokemon
 {
     /// <summary>"Difficulty" (0-255): determines the Pokémon's IVs (IV = Difficulty × 31 / 255).</summary>
     public byte Difficulty { get; set; }
+
     /// <summary>Gender/Ability flags (Gen 4 HGSS/Pt and Gen 5), kept as they are.</summary>
     public byte GenderAbility { get; set; }
+
+    /// <summary>Level of the Pokémon, 5 by default.</summary>
     public int Level { get; set; } = 5;
+
+    /// <summary>Species number of the Pokémon.</summary>
     public int Species { get; set; }
+
+    /// <summary>Form number of the Pokémon.</summary>
     public int Form { get; set; }
+
+    /// <summary>Held item number, 0 for none.</summary>
     public ushort HeldItem { get; set; }
+
+    /// <summary>Four move numbers, 0 for an empty slot; used only if the trainer has custom moves.</summary>
     public ushort[] Moves { get; } = new ushort[4];
+
     /// <summary>Gen 4 Pt/HGSS: Ball Capsule seal. Gen 5: unknown byte following the level.</summary>
     public ushort Extra { get; set; }
 
+    /// <summary>IVs value from 0 to 31, derived from the difficulty byte.</summary>
     public int Ivs => Difficulty * 31 / 255;
 
+    /// <summary>Returns an independent copy of the Pokémon.</summary>
     public TrainerPokemon Clone()
     {
         var c = new TrainerPokemon
         {
-            Difficulty = Difficulty, GenderAbility = GenderAbility, Level = Level, Species = Species,
-            Form = Form, HeldItem = HeldItem, Extra = Extra,
+            Difficulty = Difficulty,
+            GenderAbility = GenderAbility,
+            Level = Level,
+            Species = Species,
+            Form = Form,
+            HeldItem = HeldItem,
+            Extra = Extra,
         };
         Moves.CopyTo(c.Moves, 0);
         return c;
@@ -54,29 +78,50 @@ public sealed class TrainerPokemon
 /// </summary>
 public sealed class Trainer
 {
-    private byte[] _data;
+    private readonly byte[] _data;
     private byte[] _teamTrailing = [];
     private int _originalTeamBodyLength;
 
+    /// <summary>Position of the trainer in the trainer archive.</summary>
     public int Index { get; }
+
+    /// <summary>Game the trainer data belongs to.</summary>
     public GameInfo Game { get; }
+
+    /// <summary>Game generation, 4 or 5.</summary>
     public int Generation => Game.Generation;
 
+    /// <summary>True if the team has custom moves.</summary>
     public bool HasMoves { get; set; }
+
+    /// <summary>True if the team Pokémon have held items.</summary>
     public bool HasItems { get; set; }
+
+    /// <summary>Trainer class number.</summary>
     public byte Class { get; set; }
+
+    /// <summary>Battle format of the trainer.</summary>
     public BattleType BattleType { get; set; }
+
+    /// <summary>Four item numbers the trainer can use in battle, 0 for none.</summary>
     public ushort[] Items { get; } = new ushort[4];
+
+    /// <summary>AI behaviour flags of the trainer.</summary>
     public uint AiFlags { get; set; }
+
     /// <summary>Gen 5: the trainer heals the team after the battle (nurse, etc.).</summary>
     public byte Healer { get; set; }
+
     /// <summary>Gen 5: multiplier of the money won.</summary>
     public byte Money { get; set; }
+
     /// <summary>Gen 5: item given after the victory.</summary>
     public ushort PrizeItem { get; set; }
 
+    /// <summary>Pokémon of the trainer's team.</summary>
     public List<TrainerPokemon> Team { get; } = [];
 
+    /// <summary>Maximum number of Pokémon in a team.</summary>
     public const int MaxTeamSize = 6;
 
     private Trainer(int index, GameInfo game, byte[] data)
@@ -89,27 +134,35 @@ public sealed class Trainer
     /// <summary>Platinum and HGSS add a u16 (Ball Capsule seal) to each Pokémon.</summary>
     private bool HasSealField => Generation == 4 && Game.Family != GameFamily.DiamondPearl;
 
-    private int EntrySize(bool moves, bool items) =>
-        (Generation == 4 ? 6 + (HasSealField ? 2 : 0) : 8) + (items ? 2 : 0) + (moves ? 8 : 0);
+    private int EntrySize(bool hasMoves, bool hasItems) =>
+        (Generation == 4 ? 6 + (HasSealField ? 2 : 0) : 8) + (hasItems ? 2 : 0) + (hasMoves ? 8 : 0);
 
+    /// <summary>Parses a trainer from its data record and team record, and keeps a short dummy entry as is.</summary>
     public static Trainer Read(GameInfo game, int index, ReadOnlySpan<byte> data, ReadOnlySpan<byte> team)
     {
         var t = new Trainer(index, game, data.ToArray());
         if (data.Length < 16)
+        {
             return t;   // dummy entry (no. 0): kept as is
+        }
 
         t.HasMoves = (data[0] & 1) != 0;
         t.HasItems = (data[0] & 2) != 0;
         t.Class = data[1];
         int count = data[3];
         for (int i = 0; i < 4; i++)
+        {
             t.Items[i] = BinaryPrimitives.ReadUInt16LittleEndian(data[(4 + i * 2)..]);
+        }
+
         t.AiFlags = BinaryPrimitives.ReadUInt32LittleEndian(data[12..]);
 
         if (game.Generation == 4)
         {
             if (data.Length >= 20)
+            {
                 t.BattleType = BinaryPrimitives.ReadUInt32LittleEndian(data[16..]) != 0 ? BattleType.Double : BattleType.Single;
+            }
         }
         else
         {
@@ -125,7 +178,10 @@ public sealed class Trainer
         int size = t.EntrySize(t.HasMoves, t.HasItems);
         int readable = Math.Min(count, team.Length / size);
         for (int i = 0; i < readable; i++)
+        {
             t.Team.Add(t.ReadPokemon(team.Slice(i * size, size)));
+        }
+
         t._originalTeamBodyLength = readable * size;
         t._teamTrailing = team[(readable * size)..].ToArray();
         return t;
@@ -151,19 +207,28 @@ public sealed class Trainer
             p.Form = BinaryPrimitives.ReadUInt16LittleEndian(e[6..]);
             pos = 8;
         }
+
         if (HasItems)
         {
             p.HeldItem = BinaryPrimitives.ReadUInt16LittleEndian(e[pos..]);
             pos += 2;
         }
+
         if (HasMoves)
         {
             for (int m = 0; m < 4; m++)
+            {
                 p.Moves[m] = BinaryPrimitives.ReadUInt16LittleEndian(e[(pos + m * 2)..]);
+            }
+
             pos += 8;
         }
+
         if (HasSealField)
+        {
             p.Extra = BinaryPrimitives.ReadUInt16LittleEndian(e[pos..]);
+        }
+
         return p;
     }
 
@@ -171,18 +236,25 @@ public sealed class Trainer
     public (byte[] Data, byte[] Team) Write()
     {
         if (Team.Count > MaxTeamSize)
+        {
             throw new InvalidOperationException($"Le dresseur n°{Index} a plus de {MaxTeamSize} Pokémon.");
+        }
 
-        var data = (byte[])_data.Clone();
+        byte[] data = (byte[])_data.Clone();
         if (data.Length < 16)
+        {
             return (data, BuildTeamBytes());
+        }
 
-        var s = data.AsSpan();
+        Span<byte> s = data.AsSpan();
         s[0] = (byte)((s[0] & ~3) | (HasMoves ? 1 : 0) | (HasItems ? 2 : 0));
         s[1] = Class;
         s[3] = (byte)Team.Count;
         for (int i = 0; i < 4; i++)
+        {
             BinaryPrimitives.WriteUInt16LittleEndian(s[(4 + i * 2)..], Items[i]);
+        }
+
         BinaryPrimitives.WriteUInt32LittleEndian(s[12..], AiFlags);
 
         if (Generation == 4)
@@ -204,6 +276,7 @@ public sealed class Trainer
                 BinaryPrimitives.WriteUInt16LittleEndian(s[18..], PrizeItem);
             }
         }
+
         return (data, BuildTeamBytes());
     }
 
@@ -213,15 +286,24 @@ public sealed class Trainer
         int body = Team.Count * size;
         byte[] trailing;
         if (body == _originalTeamBodyLength)
+        {
             trailing = _teamTrailing;   // same layout: keep the original padding
+        }
         else if (Generation == 4)
+        {
             trailing = new byte[(4 - body % 4) % 4];
+        }
         else
+        {
             trailing = [];
+        }
 
-        var result = new byte[body + trailing.Length];
+        byte[] result = new byte[body + trailing.Length];
         for (int i = 0; i < Team.Count; i++)
+        {
             WritePokemon(Team[i], result.AsSpan(i * size, size));
+        }
+
         trailing.CopyTo(result, body);
         return result;
     }
@@ -245,18 +327,26 @@ public sealed class Trainer
             BinaryPrimitives.WriteUInt16LittleEndian(e[6..], (ushort)p.Form);
             pos = 8;
         }
+
         if (HasItems)
         {
             BinaryPrimitives.WriteUInt16LittleEndian(e[pos..], p.HeldItem);
             pos += 2;
         }
+
         if (HasMoves)
         {
             for (int m = 0; m < 4; m++)
+            {
                 BinaryPrimitives.WriteUInt16LittleEndian(e[(pos + m * 2)..], p.Moves[m]);
+            }
+
             pos += 8;
         }
+
         if (HasSealField)
+        {
             BinaryPrimitives.WriteUInt16LittleEndian(e[pos..], p.Extra);
+        }
     }
 }

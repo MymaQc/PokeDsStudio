@@ -4,11 +4,15 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using PokeDsStudio.App;
 using PokeDsStudio.App.ViewModels;
 using PokeDsStudio.App.Views;
+using PokeDsStudio.Core.Battle;
 using PokeDsStudio.Core.Encounters;
+using PokeDsStudio.Core.Projects;
+using PokeDsStudio.Nds.Graphics;
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 if (args.Length < 2)
@@ -16,8 +20,11 @@ if (args.Length < 2)
     Console.WriteLine("Usage: pokeds-screenshots <rom.nds> <output-folder> [width] [height]");
     return 1;
 }
-string rom = args[0], outDir = args[1];
-int width = args.Length > 2 ? int.Parse(args[2]) : 1280, height = args.Length > 3 ? int.Parse(args[3]) : 800;
+
+string rom = args[0];
+string outDir = args[1];
+int width = args.Length > 2 ? int.Parse(args[2]) : 1280;
+int height = args.Length > 3 ? int.Parse(args[3]) : 800;
 Directory.CreateDirectory(outDir);
 
 AppBuilder.Configure<App>()
@@ -29,7 +36,7 @@ SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationCont
 
 void Pump(int ms = 200)
 {
-    var end = DateTime.UtcNow.AddMilliseconds(ms);
+    DateTime end = DateTime.UtcNow.AddMilliseconds(ms);
     while (DateTime.UtcNow < end)
     {
         Dispatcher.UIThread.RunJobs();
@@ -44,6 +51,7 @@ void Wait(Task task)
         Dispatcher.UIThread.RunJobs();
         Thread.Sleep(10);
     }
+
     task.GetAwaiter().GetResult();
 }
 
@@ -52,23 +60,29 @@ var window = new MainWindow { DataContext = vm, Width = width, Height = height }
 window.Show();
 
 if (Environment.GetEnvironmentVariable("POKEDS_SCENARIO") == "1")
+{
     return Scenario.Run(vm, window, rom, outDir, Wait, Pump);
+}
+
 Wait(vm.OpenRomAsync(rom));
 Console.WriteLine(vm.Status);
 Pump();
 
-var tabs = window.GetVisualDescendantsOfType<TabControl>().First();
+TabControl tabs = window.GetVisualDescendantsOfType<TabControl>().First();
 string[]? only = Environment.GetEnvironmentVariable("POKEDS_TABS")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 bool Wanted(string header) => only is null || only.Contains(header, StringComparer.OrdinalIgnoreCase);
 for (int i = 0; i < tabs.ItemCount; i++)
 {
     if (tabs.Items[i] is not TabItem { IsEnabled: true } item || !Wanted($"{item.Header}"))
+    {
         continue;
+    }
+
     tabs.SelectedIndex = i;
     Pump(600);
-    var frame = window.CaptureRenderedFrame();
-    var name = $"{i:00}-{item.Header}".Replace(' ', '_').Replace('/', '-');
-    var path = Path.Combine(outDir, name + ".png");
+    WriteableBitmap? frame = window.CaptureRenderedFrame();
+    string name = $"{i:00}-{item.Header}".Replace(' ', '_').Replace('/', '-');
+    string path = Path.Combine(outDir, name + ".png");
     frame?.Save(path);
     Console.WriteLine(path);
 
@@ -78,20 +92,24 @@ for (int i = 0; i < tabs.ItemCount; i++)
         for (int k = 1; k < inner.ItemCount; k++)
         {
             // Tab written in the view, or "Special Places" table (tabs created from the data).
-            var header = inner.Items[k] switch
+            string? header = inner.Items[k] switch
             {
                 TabItem { IsEnabled: true, IsVisible: true } t => t.Header?.ToString(),
                 PlaceTableViewModel t => t.Name,
                 _ => null,
             };
             if (header is null)
+            {
                 continue;
+            }
+
             inner.SelectedIndex = k;
             Pump(600);
-            var innerPath = Path.Combine(outDir, $"{name}-{k}-{header}".Replace(' ', '_').Replace('/', '-') + ".png");
+            string innerPath = Path.Combine(outDir, $"{name}-{k}-{header}".Replace(' ', '_').Replace('/', '-') + ".png");
             window.CaptureRenderedFrame()?.Save(innerPath);
             Console.WriteLine(innerPath);
         }
+
         inner.SelectedIndex = 0;
     }
 }
@@ -100,8 +118,13 @@ for (int i = 0; i < tabs.ItemCount; i++)
 if (vm.MapEditor is { } maps && Wanted("Cartes"))
 {
     for (int i = 0; i < tabs.ItemCount; i++)
+    {
         if (tabs.Items[i] is TabItem { Header: "Cartes" })
+        {
             tabs.SelectedIndex = i;
+        }
+    }
+
     maps.SelectedMarker = maps.Markers.FirstOrDefault(m => m.IsVisible && m.Kind == MapMarkerViewModel.Category.Npc)
                           ?? maps.Markers.FirstOrDefault(m => m.IsVisible);
     Pump(600);
@@ -113,6 +136,7 @@ if (vm.MapEditor is { } maps && Wanted("Cartes"))
         Pump(600);
         SaveFrame("cartes-destination");
     }
+
     Application.Current!.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
     Pump(600);
     SaveFrame("cartes-sombre");
@@ -122,8 +146,13 @@ if (vm.MapEditor is { } maps && Wanted("Cartes"))
 if (vm.PokemonEditor is { } pokemonTab && Wanted("Pokémon"))
 {
     for (int i = 0; i < tabs.ItemCount; i++)
+    {
         if (tabs.Items[i] is TabItem { Header: "Pokémon" })
+        {
             tabs.SelectedIndex = i;
+        }
+    }
+
     pokemonTab.ShowCompare = true;
     pokemonTab.CompareSlots[0].Index = 6;
     pokemonTab.CompareSlots[1].Index = 130;
@@ -131,7 +160,10 @@ if (vm.PokemonEditor is { } pokemonTab && Wanted("Pokémon"))
     Pump(600);
     if (window.GetVisualDescendantsOfType<StatChart>().FirstOrDefault() is { } stats
         && stats.TranslatePoint(new Point(stats.Bounds.Width / 2, 60), window) is { } over)
+    {
         window.MouseMove(over);
+    }
+
     Pump(300);
     SaveFrame("pokemon-comparaison");
     Application.Current!.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
@@ -144,34 +176,50 @@ if (vm.PokemonEditor is { } pokemonTab && Wanted("Pokémon"))
 if (vm.TrainerEditor is { } spriteTab && Wanted("Dresseurs"))
 {
     for (int i = 0; i < tabs.ItemCount; i++)
+    {
         if (tabs.Items[i] is TabItem { Header: "Dresseurs" })
+        {
             tabs.SelectedIndex = i;
+        }
+    }
+
     Wait(spriteTab.LoadProgressionAsync());
     Pump(3000);
     spriteTab.Selected!.Team[0].Level = 90;
     if (window.GetVisualDescendantsOfType<Expander>().FirstOrDefault() is { } expander)
+    {
         expander.IsExpanded = true;
+    }
+
     Pump(900);
     SaveFrame("dresseurs-alerte-sprite");
-    spriteTab.SpriteBack = true;
-    spriteTab.OnlyAlerts = true;
+    spriteTab.IsSpriteBack = true;
+    spriteTab.IsAlertFilterOn = true;
     Pump(900);
     SaveFrame("dresseurs-dos");
-    spriteTab.SpriteBack = false;
-    spriteTab.OnlyAlerts = false;
+    spriteTab.IsSpriteBack = false;
+    spriteTab.IsAlertFilterOn = false;
 }
 // Trainers tab: difficulty curve with adjustment preview and hover, in the light theme then the dark theme.
 if (vm.TrainerEditor is { } trainerTab && Wanted("Dresseurs"))
 {
     for (int i = 0; i < tabs.ItemCount; i++)
+    {
         if (tabs.Items[i] is TabItem { Header: "Dresseurs" })
+        {
             tabs.SelectedIndex = i;
+        }
+    }
+
     trainerTab.ShowCurve = true;
     trainerTab.CurveEndPercent = 130;
     Pump(600);
     if (window.GetVisualDescendantsOfType<DifficultyChart>().FirstOrDefault() is { } chart
         && chart.TranslatePoint(new Point(chart.Bounds.Width / 2, 80), window) is { } at)
+    {
         window.MouseMove(at);
+    }
+
     Pump(300);
     SaveFrame("dresseurs-courbe");
     Application.Current!.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
@@ -183,27 +231,36 @@ if (vm.TrainerEditor is { } trainerTab && Wanted("Dresseurs"))
 if (vm.TweaksEditor is { } tweaks && Wanted("Retouches"))
 {
     for (int i = 0; i < tabs.ItemCount; i++)
+    {
         if (tabs.Items[i] is TabItem { Header: "Retouches" })
+        {
             tabs.SelectedIndex = i;
+        }
+    }
+
     tweaks.StartingItemList.AddCommand.Execute(null);
     tweaks.StartingItemList.AddCommand.Execute(null);
     Pump(300);
     if (window.GetVisualDescendantsOfType<StartingItemsView>().FirstOrDefault() is { } list)
+    {
         list.BringIntoView();
+    }
+
     Pump(300);
     SaveFrame("retouches-debut");
 }
+
 window.Close();
 return 0;
 
 void SaveFrame(string name)
 {
-    var path = Path.Combine(outDir, name + ".png");
+    string path = Path.Combine(outDir, name + ".png");
     window.CaptureRenderedFrame()?.Save(path);
     Console.WriteLine(path);
 }
 
-static class VisualExtensions
+internal static class VisualExtensions
 {
     public static IEnumerable<T> GetVisualDescendantsOfType<T>(this Avalonia.Visual root) =>
         Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(root).OfType<T>();
@@ -213,7 +270,7 @@ static class VisualExtensions
 /// End-to-end scenario (POKEDS_SCENARIO=1): edit, tab switch, undo/redo,
 /// project randomization, saving and reopening the project. Writes OK/FAILED for each step.
 /// </summary>
-static class Scenario
+internal static class Scenario
 {
     /// <summary>Choice made in a list: the 26th item, or the second-to-last of a short list.</summary>
     private static int Pick(int count) => Math.Min(25, count - 2);
@@ -221,26 +278,41 @@ static class Scenario
     public static int Run(MainWindowViewModel vm, MainWindow window, string rom, string outDir, Action<Task> wait, Action<int> pump)
     {
         int failures = 0;
-        void Check(bool ok, string what)
+        void Check(bool isValid, string what)
         {
-            Console.WriteLine($"{(ok ? "OK    " : "FAILED ")} {what}");
-            if (!ok) failures++;
+            Console.WriteLine($"{(isValid ? "OK    " : "FAILED ")} {what}");
+            if (!isValid)
+            {
+                failures++;
+            }
         }
-        var tabs = window.GetVisualDescendantsOfType<TabControl>().First();
+
+        TabControl tabs = window.GetVisualDescendantsOfType<TabControl>().First();
         // Waits for a condition to become true (loaded machine: restore points are asynchronous).
         void WaitFor(Func<bool> condition)
         {
-            for (int k = 0; k < 100 && !condition(); k++) pump(50);
+            for (int k = 0; k < 100 && !condition(); k++)
+            {
+                pump(50);
+            }
         }
 
         void SelectTab(string header)
         {
             for (int i = 0; i < tabs.ItemCount; i++)
+            {
                 if (tabs.Items[i] is TabItem { Header: string h } && h == header)
+                {
                     tabs.SelectedIndex = i;
+                }
+            }
+
             pump(400);
             // The restore point is created asynchronously.
-            for (int k = 0; k < 100 && vm.IsBusy; k++) pump(50);
+            for (int k = 0; k < 100 && vm.IsBusy; k++)
+            {
+                pump(50);
+            }
         }
 
         wait(vm.OpenRomAsync(rom));
@@ -249,10 +321,13 @@ static class Scenario
         Check(!vm.CanUndo && vm.HistoryLabels.Count == 1, "initial history: 1 point");
 
         // Browsing all the tabs without modifying anything must not create any restore point.
-        foreach (var h in new[] { "Pokémon", "Textes", "Évolutions et attaques", "Dresseurs", "Rencontres", "Cartes", "Capacités",
+        foreach (string h in new[] { "Pokémon", "Textes", "Évolutions et attaques", "Dresseurs", "Rencontres", "Cartes", "Capacités",
                      "CT / CS", "Objets", "Objets trouvés", "Boutiques", "Pokémon fixes", "Échanges", "Tuteurs", "Table des types",
                      "Retouches", "Randomizer", "Comparaison", "Accueil" })
+        {
             SelectTab(h);
+        }
+
         Check(vm.HistoryLabels.Count == 1, $"browsing the tabs without changes: {vm.HistoryLabels.Count} point(s) ({string.Join(" | ", vm.HistoryLabels)})");
         Check(!vm.HasUnsavedChanges, "no unsaved changes");
 
@@ -271,7 +346,7 @@ static class Scenario
         Check(vm.PokemonEditor!.Entries[25].Hp == 222, $"redo: Pikachu HP = {vm.PokemonEditor.Entries[25].Hp}");
 
         // Project randomization: keeps the manual edit, can be undone.
-        var r = vm.Randomizer!;
+        RandomizerViewModel r = vm.Randomizer!;
         r.Seed = "12345";
         r.WildPokemon = 1;
         r.TrainerPokemon = 1;
@@ -294,78 +369,118 @@ static class Scenario
         SelectTab("Retouches");
         vm.TweaksEditor!.SelectedExperience = vm.TweaksEditor.ExperienceOptions.First(o => o.Percent == 200);
         // Code tweaks: each one only if the game supports it (reusable TMs and caps: Gen 4).
-        var tw = vm.TweaksEditor;
-        bool instantOk = tw.InstantTextSupported, tmsOk = tw.ReusableTmsSupported, dexOk = tw.NationalDexSupported, capsOk = tw.LevelCapsSupported;
-        if (instantOk) tw.InstantTextEnabled = true;
-        if (tmsOk) tw.ReusableTmsEnabled = true;
-        if (dexOk) tw.NationalDexEnabled = true;
-        if (capsOk)
+        TweaksEditorViewModel tw = vm.TweaksEditor;
+        bool isInstantTextSupported = tw.IsInstantTextSupported;
+        bool areTmsSupported = tw.AreReusableTmsSupported;
+        bool isDexSupported = tw.IsNationalDexSupported;
+        bool areCapsSupported = tw.AreLevelCapsSupported;
+        if (isInstantTextSupported)
         {
-            tw.LevelCapsEnabled = true;
+            tw.IsInstantTextEnabled = true;
+        }
+
+        if (areTmsSupported)
+        {
+            tw.AreReusableTmsEnabled = true;
+        }
+
+        if (isDexSupported)
+        {
+            tw.IsNationalDexEnabled = true;
+        }
+
+        if (areCapsSupported)
+        {
+            tw.AreLevelCapsEnabled = true;
             tw.LevelCaps[0].Level = 15;
         }
-        Check(tw.StartingItemList.IsSupported && tw.FrequentPokerusSupported, "starting items and Pokérus supported");
+
+        Check(tw.StartingItemList.IsSupported && tw.IsFrequentPokerusSupported, "starting items and Pokérus supported");
         tw.StartingItemList.AddCommand.Execute(null);
         tw.StartingItemList.AddCommand.Execute(null);
         tw.StartingItemList.AddCommand.Execute(null);
         tw.StartingItemList.Entries[1].RemoveCommand.Execute(null);
         tw.StartingItemList.Entries[1].Item = 1;
         tw.StartingItemList.Entries[1].Quantity = 5;
-        tw.FrequentPokerusEnabled = true;
+        tw.IsFrequentPokerusEnabled = true;
         // Zones: renamed location, scenery, weather (calendar in Gen 5).
         SelectTab("Zones");
-        var zoneVm = vm.ZoneEditor!.Zones.First(z => z.HasCalendar || !vm.ZoneEditor.Zones.Any(o => o.HasCalendar));
+        ZoneEntryViewModel zoneVm = vm.ZoneEditor!.Zones.First(z => z.HasCalendar || !vm.ZoneEditor.Zones.Any(o => o.HasCalendar));
         int zoneId = vm.ZoneEditor.Zones.IndexOf(zoneVm);
-        var weather2 = vm.ZoneEditor.Weathers.First(w => w.Value == 2);
-        if (zoneVm.HasCalendar) zoneVm.YearWeather = weather2; else zoneVm.Weather = weather2;
+        ZoneChoice weather2 = vm.ZoneEditor.Weathers.First(w => w.Value == 2);
+        if (zoneVm.HasCalendar)
+        {
+            zoneVm.YearWeather = weather2;
+        }
+        else
+        {
+            zoneVm.Weather = weather2;
+        }
+
         zoneVm.Background = vm.ZoneEditor.Backgrounds.First(w => w.Value == 5);
         zoneVm.PlaceText = "Testville";
         // Special places (DP, HGSS): one value changed in each table.
         if (vm.SpecialPlaces is { } places)
         {
             SelectTab("Lieux spéciaux");
-            foreach (var table in places.Tables)
+            foreach (PlaceTableViewModel table in places.Tables)
             {
                 places.SelectedTable = table;
                 pump(200);
-                var field = table.Groups[0].Sections[0].Rows[0].Fields[0];
-                if (field.IsNumber) field.Number = 7; else field.Index = Pick(field.Choices.Count);
+                PlaceFieldViewModel field = table.Groups[0].Sections[0].Rows[0].Fields[0];
+                if (field.IsNumber)
+                {
+                    field.Number = 7;
+                }
+                else
+                {
+                    field.Index = Pick(field.Choices.Count);
+                }
+
                 Check(table.ModifiedCount == 1, $"special places: {table.Name} ({table.ModifiedCount} changed, choice {field.Index} of {field.Choices?.Count})");
             }
         }
+
         SelectTab("Table des types");
-        var normalVsGhost = vm.TypeChartEditor!.Cells.First(c => c.IsCell && c.Text == "0");
+        TypeCellViewModel normalVsGhost = vm.TypeChartEditor!.Cells.First(c => c.IsCell && c.Text == "0");
         normalVsGhost.Click();
         SelectTab("Capacités");
-        var tackle = vm.MoveEditor!.Entries.First(m => m.Index == 33);
+        MoveEntryViewModel tackle = vm.MoveEditor!.Entries.First(m => m.Index == 33);
         tackle.Name = "Charge Max";
         SelectTab("Pokémon");
-        var pika = vm.PokemonEditor!.Entries.First(e => e.Index == 25);
+        PokemonEntryViewModel pika = vm.PokemonEditor!.Entries.First(e => e.Index == 25);
         bool hasDex = pika.HasDex;
         if (hasDex)
+        {
             pika.DexHeight = 1.2m;
+        }
+
         SelectTab("Comparaison");
-        for (int k = 0; k < 200 && vm.Comparison!.IsBusy; k++) pump(50);
+        for (int k = 0; k < 200 && vm.Comparison!.IsBusy; k++)
+        {
+            pump(50);
+        }
+
         var groups = vm.Comparison!.Groups.Select(g => g.Name).ToList();
         Check(PokeDsStudio.Core.Tweaks.ExperienceRate.GetPercent(vm.Project!) == 200, "experience speed ×2");
         Check(groups.Contains("Pokémon") && groups.Contains("Retouches du jeu") && groups.Contains("Capacités") && groups.Contains("Dresseurs"),
             $"comparison: {vm.Comparison.Summary} ({string.Join(", ", groups)})");
         window.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "scenario-comparaison.png"));
-        var chartNow = PokeDsStudio.Core.Battle.TypeChart.Load(vm.Project!)!;
+        TypeChart chartNow = PokeDsStudio.Core.Battle.TypeChart.Load(vm.Project!)!;
         Check(chartNow.UsedEntries == 109, $"type chart changed: {chartNow.UsedEntries} combinations");
         Check(!hasDex || PokeDsStudio.Core.Pokemon.Pokedex.Load(vm.Project!)!.Entries[25].Height == 12,
             "Pokédex: Pikachu's height is 1.2 m");
         Check(PokeDsStudio.Core.Moves.MoveTexts.Load(vm.Project!).Name(33) == "Charge Max", "move name changed");
 
         // Saving then reopening the project.
-        var projectPath = Path.Combine(outDir, "scenario.pdsproj");
+        string projectPath = Path.Combine(outDir, "scenario.pdsproj");
         vm.ProjectNotes = "Test project";
-        bool saved = false;
+        bool wasSaved = false;
         wait(Task.Run(async () => { }));
-        var saveTask = vm.SaveProjectAsync(projectPath);
+        Task<bool> saveTask = vm.SaveProjectAsync(projectPath);
         wait(saveTask);
-        saved = saveTask.Result;
-        Check(saved && File.Exists(projectPath), $"saving: {vm.Status}");
+        wasSaved = saveTask.Result;
+        Check(wasSaved && File.Exists(projectPath), $"saving: {vm.Status}");
         Check(!vm.HasUnsavedChanges && !vm.WindowTitle.EndsWith("•"), $"title after saving: {vm.WindowTitle}");
         string wildBefore = string.Join(",", vm.Project!.LoadEncounters(false).SelectMany(z => z.AllSlots).Take(20).Select(x => x.Species));
 
@@ -377,25 +492,31 @@ static class Scenario
         Check(wildAfter == wildBefore, "project reopened: randomized encounters present");
         Check(vm.TweaksEditor?.SelectedShiny?.Odds == 4096, $"project reopened: {vm.TweaksEditor?.ShinyStatus}");
         Check(vm.TweaksEditor?.SelectedExperience?.Percent == 200, "project reopened: experience ×2");
-        Check((!instantOk || vm.TweaksEditor!.InstantTextEnabled) && (!tmsOk || vm.TweaksEditor!.ReusableTmsEnabled)
-              && (!dexOk || vm.TweaksEditor!.NationalDexEnabled),
+        Check((!isInstantTextSupported || vm.TweaksEditor!.IsInstantTextEnabled) && (!areTmsSupported || vm.TweaksEditor!.AreReusableTmsEnabled)
+              && (!isDexSupported || vm.TweaksEditor!.IsNationalDexEnabled),
             "project reopened: instant text, reusable TMs, National Pokédex");
-        Check(!capsOk || vm.TweaksEditor!.LevelCapsEnabled && vm.TweaksEditor.LevelCaps[0].Level == 15,
+        Check(!areCapsSupported || vm.TweaksEditor!.AreLevelCapsEnabled && vm.TweaksEditor.LevelCaps[0].Level == 15,
             "project reopened: level caps");
-        Check(vm.TweaksEditor!.FrequentPokerusEnabled && vm.TweaksEditor.StartingItemList.Items.SequenceEqual(
+        Check(vm.TweaksEditor!.IsFrequentPokerusEnabled && vm.TweaksEditor.StartingItemList.Items.SequenceEqual(
                 [new PokeDsStudio.Core.Items.StartingItem(50, 99), new PokeDsStudio.Core.Items.StartingItem(1, 5)]),
             "project reopened: 99 Rare Candies, 5 Master Balls and Pokérus");
         Check(vm.MoveEditor!.Entries.First(m => m.Index == 33).Name == "Charge Max", "project reopened: move name");
-        var zoneAgain = vm.ZoneEditor!.Zones[zoneId];
+        ZoneEntryViewModel zoneAgain = vm.ZoneEditor!.Zones[zoneId];
         Check(zoneAgain.Title == "Testville" && zoneAgain.Background?.Value == 5 && (zoneAgain.HasCalendar ? zoneAgain.YearWeather : zoneAgain.Weather)?.Value == 2,
             $"project reopened: area {zoneAgain.Number} {zoneAgain.Title} ({zoneAgain.Subtitle})");
-        foreach (var table in vm.SpecialPlaces?.Tables ?? [])
+        foreach (PlaceTableViewModel table in vm.SpecialPlaces?.Tables ?? [])
+        {
             Check(table.Groups[0].Sections[0].Rows[0].Fields[0] is var f && (f.IsNumber ? f.Number == 7 : f.Index == Pick(f.Choices.Count)), $"project reopened: {table.Name}");
+        }
+
         Check(!hasDex || vm.PokemonEditor!.Entries.First(e => e.Index == 25).DexHeight == 1.2m, "project reopened: Pikachu's height");
         Check(vm.ProjectNotes == "Test project" && vm.Randomizer!.Seed == "12345", "notes and randomizer settings restored");
         Check(vm.HistoryLabels.Count == 1 && !vm.HasUnsavedChanges, "project reopened: new history, nothing to save");
-        foreach (var h in new[] { "Pokémon", "Dresseurs", "Rencontres", "Accueil" })
+        foreach (string h in new[] { "Pokémon", "Dresseurs", "Rencontres", "Accueil" })
+        {
             SelectTab(h);
+        }
+
         Check(vm.HistoryLabels.Count == 1, $"project reopened, browsing the tabs: {vm.HistoryLabels.Count} point(s)");
 
         // Difficulty curve (Trainers tab): adjustment, undo, then saved adjustment.
@@ -403,7 +524,7 @@ static class Scenario
         {
             SelectTab("Dresseurs");
             int[] Levels() => [.. PokeDsStudio.Core.Trainers.TrainerData.LoadTrainers(vm.Project!).SelectMany(t => t.Team).Select(m => m.Level)];
-            var levels = Levels();
+            int[] levels = Levels();
             trainerEditor.ShowCurve = true;
             trainerEditor.CurveEndPercent = 150;
             int bossPreview = trainerEditor.CurvePreview![^1].BossLevel;
@@ -431,13 +552,14 @@ static class Scenario
             look.ImportSprite(png);
             Check(look.SpriteStatus.Contains("importé"), $"trainer sprite: {look.SpriteStatus}");
             wait(vm.CheckpointAsync("Sprite de dresseur"));
-            var front = new PokeDsStudio.Core.Trainers.TrainerSprites(vm.Project!).GetFront(look.Selected.Data.Class)!;
+            RgbaImage front = new PokeDsStudio.Core.Trainers.TrainerSprites(vm.Project!).GetFront(look.Selected.Data.Class)!;
             Check(front.Pixels.SequenceEqual(source.GetPicture(false, other)!.Pixels), "trainer sprite saved in the project");
             wait(look.LoadProgressionAsync());
             look.Selected.Team[0].Level = 100;
-            var early = look.Selected.Data.Index;
+            int early = look.Selected.Data.Index;
             Check(look.Entries.Any(t => t.HasAlert), $"progression warning: {look.AlertLabel}, trainer {early}");
         }
+
         if (vm.PokemonEditor is { } compare)
         {
             SelectTab("Pokémon");
@@ -459,7 +581,9 @@ static class Scenario
             window.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "scenario-pickup.png"));
         }
         else
+        {
             Check(false, "Pickup not found");
+        }
 
         // Hidden Grottoes (B2W2, Encounters tab): first Pokémon of grotto #1 → Pikachu.
         if (vm.EncounterEditor is { } encEditor && encEditor.Zones.LastOrDefault(z => z.GrottoIndex == 0) is { } grotto)
@@ -475,13 +599,16 @@ static class Scenario
                 "Hidden Grotto changed (a single slot)");
         }
         else if (vm.Project!.Game.Family == PokeDsStudio.Core.Games.GameFamily.Black2White2)
+        {
             Check(false, "Hidden Grottoes missing from the Encounters tab");
+        }
 
         // Maps: move a character, restore point, undo.
         if (vm.MapEditor is { } maps && maps.Markers.FirstOrDefault(m => m.IsVisible && m.CanMove) is { } marker)
         {
             SelectTab("Cartes");
-            int file = maps.Selected!.Header.EventFile, x0 = marker.X;
+            int file = maps.Selected!.Header.EventFile;
+            int x0 = marker.X;
             int Read() => PokeDsStudio.Core.Maps.MapEventFile.Parse(
                     vm.Project!.GetNarc(PokeDsStudio.Core.Games.GameFile.MapEvents)[file], vm.Project.Game.Generation)
                 .Events.First(e => e.Kind == marker.Event.Kind && e.Index == marker.Event.Index).X;
@@ -505,16 +632,17 @@ static class Scenario
                 if (maps.CanDuplicate)
                 {
                     maps.DuplicateSelected();
-                    var copy = maps.SelectedMarker;
+                    MapMarkerViewModel copy = maps.SelectedMarker;
                     Check(copy is not null && copy != npc && maps.Markers.Count(m => m.Event.Kind == npc.Event.Kind) > 0,
                         $"map: copy added ({maps.EditMessage})");
                     // Editable field: sprite of the copy.
-                    var sprite = copy!.Fields.First(f => f.Name == "Sprite");
+                    EventField sprite = copy!.Fields.First(f => f.Name == "Sprite");
                     sprite.Value = sprite.Value == 1 ? 2 : 1;
                     maps.DeleteSelected();
                     Check(!maps.Markers.Contains(copy), $"map: copy deleted ({maps.EditMessage})");
                 }
             }
+
             if (maps.FieldItemChoices.FirstOrDefault() is { } choice)
             {
                 maps.SelectedFieldItem = choice;
@@ -532,12 +660,14 @@ static class Scenario
             }
         }
         else
+        {
             Check(false, "Maps tab unavailable");
+        }
 
         // File explorer: replace an archive file (Pikachu's stats), see the effect, then undo.
         SelectTab("Fichiers");
-        var explorer = vm.FileExplorer!;
-        var personalPath = vm.Project!.Paths[PokeDsStudio.Core.Games.GameFile.PokemonPersonal];
+        FileExplorerViewModel explorer = vm.FileExplorer!;
+        string personalPath = vm.Project!.Paths[PokeDsStudio.Core.Games.GameFile.PokemonPersonal];
         explorer.Filter = personalPath;
         pump(100);
         explorer.SelectedNode = explorer.SearchResults.FirstOrDefault(n => n.Path == personalPath);
@@ -547,7 +677,7 @@ static class Scenario
         pump(100);
         Check(explorer.Hex.Length > 0, "explorer: hex preview");
         window.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "scenario-files.png"));
-        var pikaBytes = (byte[])explorer.CurrentData()!.Value.Data.Clone();
+        byte[] pikaBytes = (byte[])explorer.CurrentData()!.Value.Data.Clone();
         int pikaHp = pikaBytes[0];
         pikaBytes[0] = 123;
         wait(explorer.ReplaceCurrentAsync(pikaBytes));
@@ -560,14 +690,14 @@ static class Scenario
         explorer.Filter = "";
 
         // Validation and export.
-        var validateTask = vm.ValidateAsync();
+        Task<List<ValidationIssue>> validateTask = vm.ValidateAsync();
         wait(validateTask);
         Check(!validateTask.Result.Any(i => i.Severity == PokeDsStudio.Core.Projects.ValidationSeverity.Error), $"validation: {vm.Status}");
-        var romOut = Path.Combine(outDir, "scenario.nds");
+        string romOut = Path.Combine(outDir, "scenario.nds");
         wait(vm.SaveRomAsync(romOut));
         Check(File.Exists(romOut), $"export: {vm.Status}");
         // Test ROM for the emulator (without launching the emulator here): same content as the export.
-        var testRomTask = vm.ExportTestRomAsync();
+        Task<string?> testRomTask = vm.ExportTestRomAsync();
         wait(testRomTask);
         Check(testRomTask.Result is { } testRom && File.Exists(testRom)
               && File.ReadAllBytes(testRom).AsSpan().SequenceEqual(File.ReadAllBytes(romOut)), $"test ROM: {vm.Status}");

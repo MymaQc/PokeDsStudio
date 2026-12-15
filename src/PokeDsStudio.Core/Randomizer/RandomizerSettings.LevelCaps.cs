@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 namespace PokeDsStudio.Core.Randomizer;
 
 // Level caps by badge count (code tweak, Gen 4).
@@ -8,7 +9,8 @@ public sealed partial record RandomizerSettings
     /// experience. Default caps: level of the next Gym Leader's strongest Pokémon (computed AFTER the
     /// trainer randomization, so with their modified levels).
     /// </summary>
-    public bool LevelCaps { get; init; }
+    [JsonPropertyName("LevelCaps")]
+    public bool HasLevelCaps { get; init; }
 
     /// <summary>
     /// Custom caps (index = number of badges: 9 values, 17 for HGSS); empty = default caps.

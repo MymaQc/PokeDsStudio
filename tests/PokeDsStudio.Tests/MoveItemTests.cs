@@ -3,6 +3,8 @@ using PokeDsStudio.Core;
 using PokeDsStudio.Core.Games;
 using PokeDsStudio.Core.Items;
 using PokeDsStudio.Core.Moves;
+using PokeDsStudio.Nds.Archives;
+using PokeDsStudio.Nds.Graphics;
 using PokeDsStudio.Nds.Rom;
 
 namespace PokeDsStudio.Tests;
@@ -30,7 +32,7 @@ public class MoveItemTests
         m.Power = 90;
         m.Priority = -1;
         m.Category = MoveCategory.Physical;
-        var w = m.Write();
+        byte[] w = m.Write();
         Assert.Equal(90, w[3]);
         Assert.Equal(0xFF, w[10]);
         Assert.Equal(0, w[2]);
@@ -40,10 +42,21 @@ public class MoveItemTests
     [Fact]
     public void Gen5MoveFieldsAndRoundTrip()
     {
-        var raw = new byte[36];
-        raw[0] = 12; raw[2] = 2; raw[3] = 95; raw[4] = 100; raw[5] = 15; raw[6] = 0;
-        raw[7] = 0x52; raw[8] = 1; raw[10] = 10; raw[11] = 0x77; raw[18] = 0xE7; raw[24] = 0xFE;
-        raw[30] = 0x53; raw[31] = 0x53;
+        byte[] raw = new byte[36];
+        raw[0] = 12;
+        raw[2] = 2;
+        raw[3] = 95;
+        raw[4] = 100;
+        raw[5] = 15;
+        raw[6] = 0;
+        raw[7] = 0x52;
+        raw[8] = 1;
+        raw[10] = 10;
+        raw[11] = 0x77;
+        raw[18] = 0xE7;
+        raw[24] = 0xFE;
+        raw[30] = 0x53;
+        raw[31] = 0x53;
         BinaryPrimitives.WriteUInt32LittleEndian(raw.AsSpan(32), 0x48);
         var m = MoveData.Read(5, 85, raw);
         Assert.Equal(MoveCategory.Special, m.Category);
@@ -62,7 +75,7 @@ public class MoveItemTests
     [Fact]
     public void Gen5ItemPriceIsStoredDividedByTen()
     {
-        var raw = new byte[36];
+        byte[] raw = new byte[36];
         BinaryPrimitives.WriteUInt16LittleEndian(raw, 120);
         raw[8] = 0x80; // pocket 1 (bits 7-10)
         var item = ItemData.Read(5, 2, raw);
@@ -77,7 +90,7 @@ public class MoveItemTests
     [Fact]
     public void Gen4ItemBitfield()
     {
-        var raw = new byte[34];
+        byte[] raw = new byte[34];
         BinaryPrimitives.WriteUInt16LittleEndian(raw, 300);
         // Natural Gift type 10, not tossable, registrable, pocket 3, battle pocket 2.
         ushort bits = (ushort)(10 | 1 << 5 | 1 << 6 | 3 << 7 | 2 << 11);
@@ -85,7 +98,7 @@ public class MoveItemTests
         var item = ItemData.Read(4, 17, raw);
         Assert.Equal(300, item.Price);
         Assert.Equal(10, item.NaturalGiftType);
-        Assert.True(item.PreventToss);
+        Assert.True(item.IsTossPrevented);
         Assert.True(item.CanRegister);
         Assert.Equal(3, item.Pocket);
         Assert.Equal(2, item.BattlePocket);
@@ -109,13 +122,18 @@ public class MoveItemTests
     [Fact]
     public void MachineTableFoundByPatternAndWritten()
     {
-        var arm9 = new byte[1024];
+        byte[] arm9 = new byte[1024];
         ushort[] moves = [264, 337, 352, 347, .. Enumerable.Range(5, 96).Select(i => (ushort)i)];
         // False start: the pattern with no valid entries (0 after the pattern).
-        foreach (var (v, k) in new ushort[] { 264, 337, 352, 347 }.Select((v, k) => (v, k)))
+        foreach ((ushort v, int k) in new ushort[] { 264, 337, 352, 347 }.Select((v, k) => (v, k)))
+        {
             BinaryPrimitives.WriteUInt16LittleEndian(arm9.AsSpan(10 + k * 2), v);
+        }
+
         for (int k = 0; k < moves.Length; k++)
+        {
             BinaryPrimitives.WriteUInt16LittleEndian(arm9.AsSpan(300 + k * 2), moves[k]);
+        }
 
         var table = MachineTable.Read(arm9, 4);
         Assert.NotNull(table);
@@ -130,10 +148,13 @@ public class MoveItemTests
 
     private static string? RomPath(string name)
     {
-        var dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
+        string? dir = Environment.GetEnvironmentVariable("POKEDS_ROM_DIR");
         if (string.IsNullOrEmpty(dir))
+        {
             return null;
-        var path = Path.Combine(dir, name + ".nds");
+        }
+
+        string path = Path.Combine(dir, name + ".nds");
         return TestRoms.Accept(path);
     }
 
@@ -147,29 +168,35 @@ public class MoveItemTests
     public void MovesRoundTripAndKnownValues(string rom)
     {
         if (RomPath(rom) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
         int gen = p.Game.Generation;
-        var narc = p.GetNarc(GameFile.Moves);
-        var moves = p.LoadMoves();
+        Narc narc = p.GetNarc(GameFile.Moves);
+        List<MoveData> moves = p.LoadMoves();
         for (int i = 0; i < narc.Count; i++)
+        {
             Assert.Equal(narc[i], moves[i].Write());
+        }
 
         Assert.Equal(gen == 4 ? 16 : 36, narc[1].Length);
-        int electric = gen == 4 ? 13 : 12, fire = gen == 4 ? 10 : 9;
+        int electric = gen == 4 ? 13 : 12;
+        int fire = gen == 4 ? 10 : 9;
 
-        var pound = moves[1];
+        MoveData pound = moves[1];
         Assert.Equal((0, MoveCategory.Physical, 40, 100, 35), (pound.Type, pound.Category, pound.Power, pound.Accuracy, pound.PP));
         Assert.Equal(MoveFlags.Gen4Contact, pound.Flags & 1);
 
-        var thunderbolt = moves[85];
+        MoveData thunderbolt = moves[85];
         Assert.Equal((electric, MoveCategory.Special, 95, 100, 15, 10),
             (thunderbolt.Type, thunderbolt.Category, thunderbolt.Power, thunderbolt.Accuracy, thunderbolt.PP, thunderbolt.EffectChance));
 
-        var flamethrower = moves[53];
+        MoveData flamethrower = moves[53];
         Assert.Equal((fire, MoveCategory.Special, 95), (flamethrower.Type, flamethrower.Category, flamethrower.Power));
 
-        var hyperBeam = moves[63];
+        MoveData hyperBeam = moves[63];
         Assert.Equal((150, 90, 5), (hyperBeam.Power, hyperBeam.Accuracy, hyperBeam.PP));
 
         Assert.Equal(1, moves[98].Priority);                       // Quick Attack
@@ -186,15 +213,20 @@ public class MoveItemTests
     public void ItemsRoundTripAndKnownValues(string rom)
     {
         if (RomPath(rom) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
         int gen = p.Game.Generation;
-        var narc = p.GetNarc(GameFile.Items);
-        var data = p.LoadItemData();
+        Narc narc = p.GetNarc(GameFile.Items);
+        List<ItemData> data = p.LoadItemData();
         for (int i = 0; i < narc.Count; i++)
+        {
             Assert.Equal(narc[i], data[i].Write());
+        }
 
-        var index = p.GetItemIndex();
+        IReadOnlyList<ItemIndexEntry> index = p.GetItemIndex();
         Assert.Equal(p.ItemNames.Count, index.Count);
         Assert.All(index, e => Assert.InRange(e.DataIndex, 0, narc.Count - 1));
 
@@ -210,7 +242,7 @@ public class MoveItemTests
         if (gen == 4)
         {
             Assert.Equal((1, 2, 3, 1), (index[1].DataIndex, index[1].IconIndex, index[1].PaletteIndex, index[1].Gen3Id));
-            var icon = p.GetItemIcon(1);
+            RgbaImage? icon = p.GetItemIcon(1);
             Assert.NotNull(icon);
             Assert.Equal((32, 32), (icon.Width, icon.Height));
         }
@@ -221,10 +253,13 @@ public class MoveItemTests
     public void MachineTableIsFound(string rom)
     {
         if (RomPath(rom) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
-        var arm9Before = p.Rom.Arm9;
-        var table = p.LoadMachines();
+        byte[] arm9Before = p.Rom.Arm9;
+        MachineTable? table = p.LoadMachines();
         Assert.NotNull(table);
         Assert.Same(arm9Before, p.Rom.Arm9); // reading does not modify the ROM
         Assert.Equal(MachineTable.CountFor(p.Game.Generation), table.Count);
@@ -238,7 +273,9 @@ public class MoveItemTests
         };
         Assert.Equal(hm05, table.Moves[96]);
         if (p.Game.Generation == 5)
+        {
             Assert.Equal(new ushort[] { 528, 249, 555 }, table.Moves[98..]);      // TM93-95
+        }
     }
 
     [Theory]
@@ -246,14 +283,18 @@ public class MoveItemTests
     public void Gen4ShopsAreFound(string rom)
     {
         if (RomPath(rom) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
-        var shops = p.LoadGen4Shops();
+        Gen4Shops? shops = p.LoadGen4Shops();
         if (p.Game.Generation == 5)
         {
             Assert.Null(shops);
             return;
         }
+
         Assert.NotNull(shops);
         Assert.Equal(19, shops.Common.Count);
         Assert.Equal(Gen4Shops.OriginalCommonItems, shops.Common.Select(c => c.Item));
@@ -270,25 +311,31 @@ public class MoveItemTests
     public void EditsSurviveSaveAndReload(string rom)
     {
         if (RomPath(rom) is not { } path)
+        {
             return;
+        }
+
         var p = RomProject.Open(path);
-        var moves = p.LoadMoves();
+        List<MoveData> moves = p.LoadMoves();
         moves[85].Power = 123;
         p.SaveMoves([moves[85]]);
 
-        var data = p.LoadItemData();
-        var potion = data[p.GetItemIndex()[17].DataIndex];
+        List<ItemData> data = p.LoadItemData();
+        ItemData potion = data[p.GetItemIndex()[17].DataIndex];
         potion.Price = 450;
         p.SaveItemData([potion]);
 
-        var table = p.LoadMachines()!;
+        MachineTable table = p.LoadMachines()!;
         // TM01-04 all modified: the original pattern disappears, the table must be found another way.
         for (int i = 0; i < 4; i++)
+        {
             table.Moves[i] = (ushort)(85 + i);
+        }
+
         p.SaveMachines(table);
         Assert.False(p.Rom.IsArm9Compressed);
 
-        var shops = p.LoadGen4Shops();
+        Gen4Shops? shops = p.LoadGen4Shops();
         if (shops is not null)
         {
             shops.Common[0].Badges = 2;
@@ -297,24 +344,25 @@ public class MoveItemTests
             p.SaveGen4Shops(shops);
         }
 
-        var output = Path.Combine(Path.GetTempPath(), $"pokeds_moveitem_{rom}.nds");
+        string output = Path.Combine(Path.GetTempPath(), $"pokeds_moveitem_{rom}.nds");
         try
         {
             p.Save(output);
             var r = RomProject.Open(output);
             Assert.Equal(123, r.LoadMoves()[85].Power);
             Assert.Equal(450, r.LoadItemData()[r.GetItemIndex()[17].DataIndex].Price);
-            var t = r.LoadMachines()!;
+            MachineTable t = r.LoadMachines()!;
             Assert.Equal(new ushort[] { 85, 86, 87, 88 }, t.Moves[..4]);
             Assert.Equal(table.Arm9Offset, t.Arm9Offset);
             if (shops is not null)
             {
-                var s = r.LoadGen4Shops()!;
+                Gen4Shops s = r.LoadGen4Shops()!;
                 Assert.Equal(2, s.Common[0].Badges);
                 Assert.Equal(5, s.Common[1].Item);
                 Assert.Equal(shops.Specialty.Count, s.Specialty.Count);
                 Assert.Equal(new ushort[] { 146, 2 }, s.Specialty[0].Items);
             }
+
             Assert.True(NdsRom.Load(output).Header.IsCrcValid);
         }
         finally

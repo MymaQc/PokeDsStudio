@@ -1,4 +1,5 @@
 using PokeDsStudio.Core.Games;
+using PokeDsStudio.Nds.Archives;
 
 namespace PokeDsStudio.Core.Encounters;
 
@@ -6,20 +7,25 @@ namespace PokeDsStudio.Core.Encounters;
 public static class EncounterExtensions
 {
     /// <summary>Loads all the encounter zones, with the names of the locations that use them.</summary>
-    public static List<EncounterZone> LoadEncounters(this RomProject project, bool withLocationNames = true)
+    public static List<EncounterZone> LoadEncounters(this RomProject project, bool shouldIncludeLocationNames = true)
     {
-        var narc = project.GetNarc(GameFile.WildEncounters);
-        var family = project.Game.Family;
+        Narc narc = project.GetNarc(GameFile.WildEncounters);
+        GameFamily family = project.Game.Family;
         var zones = new List<EncounterZone>(narc.Count);
         for (int i = 0; i < narc.Count; i++)
-            zones.Add(EncounterCodec.Read(family, i, narc[i]));
-
-        if (withLocationNames)
         {
-            var names = EncounterLocations.ResolveZoneNames(project, narc.Count);
-            foreach (var zone in zones)
-                zone.LocationNames.AddRange(names[zone.Index]);
+            zones.Add(EncounterCodec.Read(family, i, narc[i]));
         }
+
+        if (shouldIncludeLocationNames)
+        {
+            List<string>[] names = EncounterLocations.ResolveZoneNames(project, narc.Count);
+            foreach (EncounterZone zone in zones)
+            {
+                zone.LocationNames.AddRange(names[zone.Index]);
+            }
+        }
+
         return zones;
     }
 
@@ -29,21 +35,31 @@ public static class EncounterExtensions
     /// </summary>
     public static int SaveEncounters(this RomProject project, IEnumerable<EncounterZone> zones)
     {
-        var narc = project.GetNarc(GameFile.WildEncounters);
-        var family = project.Game.Family;
+        Narc narc = project.GetNarc(GameFile.WildEncounters);
+        GameFamily family = project.Game.Family;
         int changed = 0;
-        foreach (var zone in zones)
+        foreach (EncounterZone zone in zones)
         {
             if (zone.Index < 0 || zone.Index >= narc.Count)
+            {
                 continue;
-            var data = EncounterCodec.Write(family, zone);
+            }
+
+            byte[] data = EncounterCodec.Write(family, zone);
             if (data.AsSpan().SequenceEqual(narc[zone.Index]))
+            {
                 continue;
+            }
+
             narc[zone.Index] = data;
             changed++;
         }
+
         if (changed > 0)
+        {
             project.MarkDirty(GameFile.WildEncounters);
+        }
+
         return changed;
     }
 }

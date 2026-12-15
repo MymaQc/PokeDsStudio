@@ -7,8 +7,8 @@ namespace PokeDsStudio.App.ViewModels;
 /// <summary>Battle facility options (see RandomizerSettings.Facility.cs).</summary>
 public partial class RandomizerViewModel
 {
-    [ObservableProperty] private bool _randomizeFacilityPokemon;
-    [ObservableProperty] private bool _facilitySimilarStrength;
+    [ObservableProperty] private bool _shouldRandomizeFacilityPokemon;
+    [ObservableProperty] private bool _shouldFacilitiesKeepSimilarStrength;
 
     /// <summary>The game has a recognized battle facility (Battle Tower or Battle Subway).</summary>
     public bool HasFacility => BattleFacility.IsSupported(_project);
@@ -19,13 +19,13 @@ public partial class RandomizerViewModel
 
     private RandomizerSettings WithFacility(RandomizerSettings s) => s with
     {
-        RandomizeFacilityPokemon = RandomizeFacilityPokemon,
-        FacilitySimilarStrength = FacilitySimilarStrength,
+        ShouldRandomizeFacilityPokemon = ShouldRandomizeFacilityPokemon,
+        ShouldFacilitiesKeepSimilarStrength = ShouldFacilitiesKeepSimilarStrength,
     };
 
     private void LoadFacility(RandomizerSettings s)
     {
-        RandomizeFacilityPokemon = s.RandomizeFacilityPokemon;
-        FacilitySimilarStrength = s.FacilitySimilarStrength;
+        ShouldRandomizeFacilityPokemon = s.ShouldRandomizeFacilityPokemon;
+        ShouldFacilitiesKeepSimilarStrength = s.ShouldFacilitiesKeepSimilarStrength;
     }
 }

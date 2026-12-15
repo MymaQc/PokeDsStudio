@@ -30,28 +30,33 @@ public sealed class ScriptCommandTable
     private readonly Dictionary<ushort, (int FirstSize, Dictionary<int, int[]> ByValue)> _variable = [];
     private readonly Dictionary<ushort, (ScriptFlow Flow, int TargetParam)> _flow;
 
+    /// <summary>Generation of the game family (4 or 5) this command table describes.</summary>
     public int Generation { get; }
 
     private ScriptCommandTable(int generation, string resource)
     {
         Generation = generation;
-        using var stream = typeof(ScriptCommandTable).Assembly.GetManifestResourceStream($"PokeDsStudio.Core.Resources.{resource}")
+        using Stream stream = typeof(ScriptCommandTable).Assembly.GetManifestResourceStream($"PokeDsStudio.Core.Resources.{resource}")
             ?? throw new InvalidOperationException($"Table de commandes de script introuvable : {resource}");
         using var reader = new StreamReader(stream, Encoding.UTF8);
         while (reader.ReadLine() is { } line)
         {
             if (line.Length < 4 || line[0] == '#')
+            {
                 continue;
-            var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            }
+
+            string[] parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             ushort op = ushort.Parse(parts[0], NumberStyles.HexNumber);
             if (parts.Length > 1 && parts[1].StartsWith('*'))
             {
                 var byValue = new Dictionary<int, int[]>();
-                foreach (var p in parts.Skip(2))
+                foreach (string p in parts.Skip(2))
                 {
-                    var kv = p.Split('=');
+                    string[] kv = p.Split('=');
                     byValue[int.Parse(kv[0])] = kv[1].Length == 0 ? [] : kv[1].Split(',').Select(int.Parse).ToArray();
                 }
+
                 _variable[op] = (int.Parse(parts[1][1..]), byValue);
             }
             else
@@ -86,13 +91,16 @@ public sealed class ScriptCommandTable
             };
     }
 
-    private static readonly Dictionary<GameFamily, ScriptCommandTable> Cache = [];
+    private static readonly Dictionary<GameFamily, ScriptCommandTable> s_cache = [];
 
+    /// <summary>
+    /// Returns the cached command table for a game family, loading it from the DSPRE resource file on first use.
+    /// </summary>
     public static ScriptCommandTable For(GameFamily family)
     {
-        lock (Cache)
+        lock (s_cache)
         {
-            if (!Cache.TryGetValue(family, out var table))
+            if (!s_cache.TryGetValue(family, out ScriptCommandTable? table))
             {
                 table = family switch
                 {
@@ -102,14 +110,19 @@ public sealed class ScriptCommandTable
                     GameFamily.BlackWhite => new ScriptCommandTable(5, "script_commands_bw.txt"),
                     _ => new ScriptCommandTable(5, "script_commands_b2w2.txt"),
                 };
-                Cache[family] = table;
+                s_cache[family] = table;
             }
+
             return table;
         }
     }
 
+    /// <summary>
+    /// Returns the control-flow kind of an opcode and the index of its target parameter, or Normal and -1 if it has
+    /// none.
+    /// </summary>
     public (ScriptFlow Flow, int TargetParam) FlowOf(ushort opcode) =>
-        _flow.TryGetValue(opcode, out var f) ? f : (ScriptFlow.Normal, -1);
+        _flow.TryGetValue(opcode, out (ScriptFlow Flow, int TargetParam) f) ? f : (ScriptFlow.Normal, -1);
 
     /// <summary>
     /// Parameter sizes of the command read at <paramref name="paramStart"/> (right after the opcode),
@@ -117,17 +130,23 @@ public sealed class ScriptCommandTable
     /// </summary>
     public int[]? ParameterSizes(ushort opcode, ReadOnlySpan<byte> data, int paramStart)
     {
-        if (_fixed.TryGetValue(opcode, out var sizes))
+        if (_fixed.TryGetValue(opcode, out int[]? sizes))
+        {
             return paramStart + sizes.Sum() <= data.Length ? sizes : null;
-        if (!_variable.TryGetValue(opcode, out var v) || paramStart + v.FirstSize > data.Length)
+        }
+
+        if (!_variable.TryGetValue(opcode, out (int FirstSize, Dictionary<int, int[]> ByValue) v) || paramStart + v.FirstSize > data.Length)
+        {
             return null;
+        }
+
         int first = v.FirstSize switch
         {
             1 => data[paramStart],
             2 => BinaryPrimitives.ReadUInt16LittleEndian(data[paramStart..]),
             _ => (int)BinaryPrimitives.ReadUInt32LittleEndian(data[paramStart..]),
         };
-        int[] rest = v.ByValue.TryGetValue(first, out var r) ? r : [];
+        int[] rest = v.ByValue.TryGetValue(first, out int[]? r) ? r : [];
         int[] all = [v.FirstSize, .. rest];
         return paramStart + all.Sum() <= data.Length ? all : null;
     }

@@ -10,8 +10,12 @@ namespace PokeDsStudio.Core.Randomizer;
 /// </summary>
 public static class ModernData
 {
+    /// <summary>Generation numbers whose official changes are available, from 6 to 9.</summary>
     public static IReadOnlyList<int> SupportedGenerations { get; } = [6, 7, 8, 9];
 
+    /// <summary>
+    /// Returns the display names of the games of the given generation, or a question mark if unknown.
+    /// </summary>
     public static string GameNames(int generation) => generation switch
     {
         5 => "Noir/Blanc",
@@ -22,25 +26,47 @@ public static class ModernData
         _ => "?",
     };
 
-    public enum Field { Power, Accuracy, PP, Type }
+    /// <summary>Move field changed by a later generation.</summary>
+    public enum Field
+    {
+        /// <summary>Move power.</summary>
+        Power,
+        /// <summary>Move accuracy.</summary>
+        Accuracy,
+        /// <summary>Move PP.</summary>
+        PP,
+        /// <summary>Move type.</summary>
+        Type,
+    }
 
     /// <summary>"Never misses" accuracy (Gen 4: 0; Gen 5: 101).</summary>
     public const int NeverMisses = -1;
 
     /// <param name="Generation">Generation that introduced the change.</param>
+    /// <param name="Move">Move number.</param>
+    /// <param name="EnglishName">English name of the move.</param>
+    /// <param name="Field">Field that changes.</param>
+    /// <param name="Value">New value of the field.</param>
     /// <param name="OnlyForGame">0 = all DS games; 4 or 5 = only the games of that generation.</param>
     public sealed record MoveChange(int Generation, int Move, string EnglishName, Field Field, int Value, int OnlyForGame = 0);
 
+    /// <summary>Base stat changes of one species in a later generation.</summary>
     public sealed record StatChange(int Generation, int Species, string EnglishName, (int Stat, int Value)[] Stats);
 
     // Stat indices in the records: HP, Attack, Defense, Speed, Sp. Atk, Sp. Def.
-    private const int Hp = 0, Atk = 1, Def = 2, Spe = 3, SpA = 4, SpD = 5;
+    private const int Hp = 0;
+    private const int Atk = 1;
+    private const int Def = 2;
+    private const int Spe = 3;
+    private const int SpA = 4;
+    private const int SpD = 5;
     private const int Ghost = 7;
 
     private static MoveChange P(int gen, int move, string name, int value, int only = 0) => new(gen, move, name, Field.Power, value, only);
     private static MoveChange A(int gen, int move, string name, int value, int only = 0) => new(gen, move, name, Field.Accuracy, value, only);
     private static MoveChange PP(int gen, int move, string name, int value, int only = 0) => new(gen, move, name, Field.PP, value, only);
 
+    /// <summary>Official move changes made by later generations.</summary>
     public static IReadOnlyList<MoveChange> MoveChanges { get; } =
     [
         // --- Generation 5 (only affects Gen 4 games) ---
@@ -99,6 +125,7 @@ public static class ModernData
 
     private static StatChange S(int gen, int species, string name, params (int, int)[] stats) => new(gen, species, name, stats);
 
+    /// <summary>Official base stat changes made by later generations.</summary>
     public static IReadOnlyList<StatChange> StatChanges { get; } =
     [
         // --- Generation 6 ---
@@ -138,26 +165,39 @@ public static class ModernData
     public static int ApplyMoveUpdates(IReadOnlyList<MoveData> moves, int target, int gameGeneration)
     {
         var touched = new HashSet<int>();
-        foreach (var c in MoveChanges.Where(c => c.Generation > gameGeneration && c.Generation <= target
+        foreach (MoveChange c in MoveChanges.Where(c => c.Generation > gameGeneration && c.Generation <= target
                      && (c.OnlyForGame == 0 || c.OnlyForGame == gameGeneration)).OrderBy(c => c.Generation))
         {
             if (c.Move >= moves.Count || !moves[c.Move].IsValid)
+            {
                 continue;
-            var m = moves[c.Move];
+            }
+
+            MoveData m = moves[c.Move];
             byte before = c.Field switch { Field.Power => m.Power, Field.Accuracy => m.Accuracy, Field.PP => m.PP, _ => m.Type };
             switch (c.Field)
             {
-                case Field.Power: m.Power = (byte)c.Value; break;
-                case Field.PP: m.PP = (byte)c.Value; break;
-                case Field.Type: m.Type = (byte)c.Value; break;
+                case Field.Power:
+                    m.Power = (byte)c.Value;
+                    break;
+                case Field.PP:
+                    m.PP = (byte)c.Value;
+                    break;
+                case Field.Type:
+                    m.Type = (byte)c.Value;
+                    break;
                 case Field.Accuracy:
                     m.Accuracy = (byte)(c.Value == NeverMisses ? (gameGeneration == 4 ? 0 : 101) : c.Value);
                     break;
             }
+
             byte after = c.Field switch { Field.Power => m.Power, Field.Accuracy => m.Accuracy, Field.PP => m.PP, _ => m.Type };
             if (before != after)
+            {
                 touched.Add(c.Move);
+            }
         }
+
         return touched.Count;
     }
 

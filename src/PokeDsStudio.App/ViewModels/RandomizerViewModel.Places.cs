@@ -8,9 +8,9 @@ namespace PokeDsStudio.App.ViewModels;
 // Special places (DP and HGSS).
 public partial class RandomizerViewModel
 {
-    [ObservableProperty] private bool _randomizeSpecialPlaces;
-    [ObservableProperty] private bool _randomizeSpecialPrizes;
-    [ObservableProperty] private bool _randomizeTrees;
+    [ObservableProperty] private bool _shouldRandomizeSpecialPlaces;
+    [ObservableProperty] private bool _shouldRandomizeSpecialPrizes;
+    [ObservableProperty] private bool _shouldRandomizeTrees;
 
     public bool HasSpecialPlaces => SpecialPlaces.IsSupported(_project);
     public string SpecialPlacesLabel => _project.Game.Family == GameFamily.HeartGoldSoulSilver
@@ -26,15 +26,15 @@ public partial class RandomizerViewModel
 
     private RandomizerSettings WithPlaces(RandomizerSettings s) => s with
     {
-        RandomizeSpecialPlaces = RandomizeSpecialPlaces,
-        RandomizeSpecialPrizes = RandomizeSpecialPrizes,
-        RandomizeTrees = RandomizeTrees,
+        ShouldRandomizeSpecialPlaces = ShouldRandomizeSpecialPlaces,
+        ShouldRandomizeSpecialPrizes = ShouldRandomizeSpecialPrizes,
+        ShouldRandomizeTrees = ShouldRandomizeTrees,
     };
 
     private void LoadPlaces(RandomizerSettings s)
     {
-        RandomizeSpecialPlaces = s.RandomizeSpecialPlaces;
-        RandomizeSpecialPrizes = s.RandomizeSpecialPrizes;
-        RandomizeTrees = s.RandomizeTrees;
+        ShouldRandomizeSpecialPlaces = s.ShouldRandomizeSpecialPlaces;
+        ShouldRandomizeSpecialPrizes = s.ShouldRandomizeSpecialPrizes;
+        ShouldRandomizeTrees = s.ShouldRandomizeTrees;
     }
 }

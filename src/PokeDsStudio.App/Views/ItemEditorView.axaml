@@ -63,7 +63,7 @@
                     <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="Poche en combat" />
                     <NumericUpDown Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="31" FormatString="0" Value="{Binding BattlePocket}" />
                     <WrapPanel Grid.Row="2" Grid.Column="3" Grid.ColumnSpan="2">
-                      <CheckBox Margin="0,0,16,0" Content="Ne peut pas être jeté" IsChecked="{Binding PreventToss}" />
+                      <CheckBox Margin="0,0,16,0" Content="Ne peut pas être jeté" IsChecked="{Binding IsTossPrevented}" />
                       <CheckBox Content="Enregistrable (Y)" IsChecked="{Binding CanRegister}" />
                     </WrapPanel>
                   </Grid>

@@ -27,19 +27,32 @@ internal static class ScriptHook
     /// </summary>
     public static int? ReplaceableLength(ScriptFile s, ScriptCommandTable table, int index)
     {
-        int start = s.Commands[index].Offset, end = start;
+        int start = s.Commands[index].Offset;
+        int end = start;
         for (int i = index; i < s.Commands.Count && end - start < JumpSize; i++)
         {
-            var c = s.Commands[i];
+            ScriptCommand c = s.Commands[i];
             if (c.Offset != end || table.FlowOf(c.Opcode).Flow != ScriptFlow.Normal)
+            {
                 return null;
+            }
+
             end += c.Length;
         }
+
         if (end - start < JumpSize)
+        {
             return null;
+        }
+
         foreach (int target in Targets(s, table))
+        {
             if (target > start && target < end)
+            {
                 return null;
+            }
+        }
+
         return end - start;
     }
 
@@ -47,12 +60,17 @@ internal static class ScriptHook
     public static IEnumerable<int> Targets(ScriptFile s, ScriptCommandTable table)
     {
         foreach (int e in s.EntryPoints)
-            yield return e;
-        foreach (var c in s.Commands)
         {
-            var (flow, param) = table.FlowOf(c.Opcode);
+            yield return e;
+        }
+
+        foreach (ScriptCommand c in s.Commands)
+        {
+            (ScriptFlow flow, int param) = table.FlowOf(c.Opcode);
             if (flow is ScriptFlow.Jump or ScriptFlow.Branch && param < c.ParamSizes.Length && c.ParamSizes[param] == 4)
+            {
                 yield return c.ParamOffsets[param] + 4 + s.ReadParam(c, param);
+            }
         }
     }
 
@@ -60,7 +78,10 @@ internal static class ScriptHook
     public static int? JumpTarget(byte[] data, int site, int generation)
     {
         if (site < 0 || site + JumpSize > data.Length || BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(site)) != JumpOpcode(generation))
+        {
             return null;
+        }
+
         long target = site + JumpSize + (long)BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(site + 2));
         return target > site && target < data.Length ? (int)target : null;
     }
@@ -72,7 +93,7 @@ internal static class ScriptHook
     public static byte[] Install(byte[] data, int site, int length, ReadOnlySpan<byte> added, int generation)
     {
         int block = data.Length; // scripts are read byte by byte: no alignment
-        var result = new byte[block + length + added.Length + JumpSize];
+        byte[] result = new byte[block + length + added.Length + JumpSize];
         data.CopyTo(result, 0);
         data.AsSpan(site, length).CopyTo(result.AsSpan(block));
         added.CopyTo(result.AsSpan(block + length));
@@ -87,10 +108,13 @@ internal static class ScriptHook
     /// </summary>
     public static byte[] Remove(byte[] data, int site, int block, int length, int blockLength)
     {
-        var result = (byte[])data.Clone();
+        byte[] result = (byte[])data.Clone();
         data.AsSpan(block, length).CopyTo(result.AsSpan(site));
         if (block + blockLength == data.Length)
+        {
             Array.Resize(ref result, block);
+        }
+
         return result;
     }
 

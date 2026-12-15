@@ -22,7 +22,7 @@ public sealed class Preferences
     /// <summary>Emulator launched by "Tester dans l'émulateur" (melonDS, DeSmuME…), chosen by the user.</summary>
     public string? EmulatorPath { get; set; }
 
-    private static readonly JsonSerializerOptions Json = new()
+    private static readonly JsonSerializerOptions s_json = new()
     {
         WriteIndented = true,
         Converters = { new JsonStringEnumConverter() },
@@ -38,12 +38,15 @@ public sealed class Preferences
         try
         {
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<Preferences>(File.ReadAllText(FilePath), Json) ?? new();
+            {
+                return JsonSerializer.Deserialize<Preferences>(File.ReadAllText(FilePath), s_json) ?? new();
+            }
         }
         catch (Exception)
         {
             // Unreadable file: start again from the default values rather than prevent startup.
         }
+
         return new();
     }
 
@@ -52,7 +55,7 @@ public sealed class Preferences
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json));
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, s_json));
         }
         catch (Exception)
         {
@@ -65,16 +68,18 @@ public sealed class Preferences
     /// which is used for automatic screenshots without touching the user's preferences.
     /// </summary>
     public static ThemeMode StartupTheme =>
-        Enum.TryParse<ThemeMode>(Environment.GetEnvironmentVariable("POKEDS_THEME"), true, out var forced) ? forced : Current.Theme;
+        Enum.TryParse<ThemeMode>(Environment.GetEnvironmentVariable("POKEDS_THEME"), true, out ThemeMode forced) ? forced : Current.Theme;
 
     public static void ApplyTheme(ThemeMode mode)
     {
         if (Application.Current is { } app)
+        {
             app.RequestedThemeVariant = mode switch
             {
                 ThemeMode.Light => ThemeVariant.Light,
                 ThemeMode.Dark => ThemeVariant.Dark,
                 _ => ThemeVariant.Default,
             };
+        }
     }
 }

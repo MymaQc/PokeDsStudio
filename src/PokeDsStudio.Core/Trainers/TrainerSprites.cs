@@ -1,9 +1,8 @@
 using System.Buffers.Binary;
-using PokeDsStudio.Core.Games;
-using PokeDsStudio.Core.Graphics;
 using PokeDsStudio.Nds.Archives;
 using PokeDsStudio.Nds.Compression;
 using PokeDsStudio.Nds.Graphics;
+using PokeDsStudio.Nds.Rom;
 
 namespace PokeDsStudio.Core.Trainers;
 
@@ -24,11 +23,12 @@ public sealed class TrainerSprites
     private readonly Dictionary<int, RgbaImage?> _cache = [];
     private Narc? _narc;
     private int[]? _classToSprite;
-    private bool _tableLoaded;
+    private bool _isTableLoaded;
 
+    /// <summary>Creates a trainer sprite reader for a project.</summary>
     public TrainerSprites(RomProject project) => _project = project;
 
-    private string Path => TrainerSpriteEditor.PathsOf(_project, back: false)[0];
+    private string Path => TrainerSpriteEditor.PathsOf(_project, isBack: false)[0];
 
     /// <summary>Files per sprite, based on the archive contents.</summary>
     private int PerSprite
@@ -36,13 +36,17 @@ public sealed class TrainerSprites
         get
         {
             if (_perSprite < 0)
+            {
                 _perSprite = Archive is { } a ? TrainerSpriteEditor.PerSprite(_project, a) : 0;
+            }
+
             return _perSprite;
         }
     }
 
     private int _perSprite = -1;
 
+    /// <summary>True if the sprite archive exists in this ROM.</summary>
     public bool IsSupported => _project.Rom.FileExists(Path);
 
     /// <summary>To call when a sprite has been replaced in the ROM.</summary>
@@ -57,7 +61,10 @@ public sealed class TrainerSprites
         get
         {
             if (_narc is null && IsSupported)
+            {
                 _narc = Narc.Parse(_project.Rom.GetFile(Path));
+            }
+
             return _narc;
         }
     }
@@ -69,25 +76,44 @@ public sealed class TrainerSprites
     public int SpriteIndexOf(int classId)
     {
         if (classId < 0)
-            return -1;
-        if (_project.Game.Generation == 4)
-            return classId;
-        if (!_tableLoaded)
         {
-            _tableLoaded = true;
-            try { _classToSprite = FindGen5ClassTable(); }
-            catch (Exception) { _classToSprite = null; }
+            return -1;
         }
-        if (_classToSprite is null)
+
+        if (_project.Game.Generation == 4)
+        {
             return classId;
+        }
+
+        if (!_isTableLoaded)
+        {
+            _isTableLoaded = true;
+            try
+            {
+                _classToSprite = FindGen5ClassTable();
+            }
+            catch (Exception)
+            {
+                _classToSprite = null;
+            }
+        }
+
+        if (_classToSprite is null)
+        {
+            return classId;
+        }
+
         return classId < _classToSprite.Length ? _classToSprite[classId] : -1;
     }
 
     /// <summary>Front sprite (80x80) of the class, or null if absent/unreadable.</summary>
     public RgbaImage? GetFront(int classId)
     {
-        if (_cache.TryGetValue(classId, out var cached))
+        if (_cache.TryGetValue(classId, out RgbaImage? cached))
+        {
             return cached;
+        }
+
         RgbaImage? image = null;
         try
         {
@@ -108,6 +134,7 @@ public sealed class TrainerSprites
         {
             // Unexpected data: no image.
         }
+
         _cache[classId] = image;
         return image;
     }
@@ -115,17 +142,22 @@ public sealed class TrainerSprites
     /// <summary>DP: encrypted linear 160x80 image (two images side by side); the first one is kept.</summary>
     private static RgbaImage? LoadScanned(Narc narc, int gfxIndex, int palIndex)
     {
-        var gfx = Unpack(narc[gfxIndex]);
-        var pal = Unpack(narc[palIndex]);
+        byte[] gfx = Unpack(narc[gfxIndex]);
+        byte[] pal = Unpack(narc[palIndex]);
         if (!Ncgr.IsNcgr(gfx) || !Nclr.IsNclr(pal))
+        {
             return null;
+        }
 
         var ncgr = Ncgr.Parse(gfx);
-        var data = TrainerSpriteEditor.Decrypt(ncgr.Data).Plain;
-        var image = new Ncgr
+        byte[] data = TrainerSpriteEditor.Decrypt(ncgr.Data).Plain;
+        RgbaImage image = new Ncgr
         {
-            TilesWide = ncgr.TilesWide, TilesTall = ncgr.TilesTall, BitDepth = ncgr.BitDepth,
-            Scanned = true, Data = data,
+            TilesWide = ncgr.TilesWide,
+            TilesTall = ncgr.TilesTall,
+            BitDepth = ncgr.BitDepth,
+            IsScanned = true,
+            Data = data,
         }.Render(Nclr.Parse(pal).Palettes[0]);
         return image.Width >= 160 && image.Height >= 80 ? image.Crop(0, 0, 80, 80) : image;
     }
@@ -133,15 +165,21 @@ public sealed class TrainerSprites
     /// <summary>Unencrypted 80x80 image stored in 100 tiles (HGSS and Gen 5).</summary>
     private static RgbaImage? LoadBlocks(Narc narc, int gfxIndex, int palIndex)
     {
-        var gfx = Unpack(narc[gfxIndex]);
-        var pal = Unpack(narc[palIndex]);
+        byte[] gfx = Unpack(narc[gfxIndex]);
+        byte[] pal = Unpack(narc[palIndex]);
         if (!Ncgr.IsNcgr(gfx) || !Nclr.IsNclr(pal))
+        {
             return null;
+        }
+
         var ncgr = Ncgr.Parse(gfx);
         int tileBytes = ncgr.BitDepth == 8 ? 64 : 32;
         if (ncgr.Data.Length < 100 * tileBytes)
+        {
             return null; // empty entry (sprite removed from the game)
-        ncgr = new Ncgr { TilesWide = 10, TilesTall = 10, BitDepth = ncgr.BitDepth, Data = ncgr.Data, Blocks = TrainerSpriteEditor.PoseBlocks };
+        }
+
+        ncgr = new Ncgr { TilesWide = 10, TilesTall = 10, BitDepth = ncgr.BitDepth, Data = ncgr.Data, Blocks = TrainerSpriteEditor.s_poseBlocks };
         return ncgr.Render(Nclr.Parse(pal).Palettes[0]);
     }
 
@@ -153,39 +191,58 @@ public sealed class TrainerSprites
     private int[]? FindGen5ClassTable()
     {
         int classCount = _project.TrainerClassNames().Count;
-        var arm9 = DecompressedArm9();
+        byte[] arm9 = DecompressedArm9();
         foreach (int stride in new[] { 1, 4 })
         {
             for (int off = 0; off + (classCount - 1) * stride < arm9.Length; off++)
             {
-                bool ok = true;
-                for (int i = 0; i <= 46 && ok; i++)
-                    ok = arm9[off + i * stride] == i;
-                if (!ok || arm9[off + 47 * stride] != 40)
+                bool isValid = true;
+                for (int i = 0; i <= 46 && isValid; i++)
+                {
+                    isValid = arm9[off + i * stride] == i;
+                }
+
+                if (!isValid || arm9[off + 47 * stride] != 40)
+                {
                     continue;
-                var table = new int[classCount];
+                }
+
+                int[] table = new int[classCount];
                 for (int i = 0; i < classCount; i++)
+                {
                     table[i] = arm9[off + i * stride];
+                }
+
                 return table;
             }
         }
+
         return null;
     }
 
     private byte[] DecompressedArm9()
     {
-        var rom = _project.Rom;
-        var arm9 = rom.Arm9;
+        NdsRom rom = _project.Rom;
+        byte[] arm9 = rom.Arm9;
         int mp = rom.FindModuleParamsOffset();
         if (mp < 0)
+        {
             return arm9;
+        }
+
         uint compEnd = BinaryPrimitives.ReadUInt32LittleEndian(arm9.AsSpan(mp + 0x14));
         if (compEnd == 0)
+        {
             return arm9;
+        }
+
         int compLen = (int)(compEnd - rom.Header.Arm9RamAddress);
         if (compLen <= 0 || compLen > arm9.Length)
+        {
             return arm9;
-        var head = Blz.Decompress(arm9.AsSpan(0, compLen));
+        }
+
+        byte[] head = Blz.Decompress(arm9.AsSpan(0, compLen));
         return [.. head, .. arm9.AsSpan(compLen)];
     }
 

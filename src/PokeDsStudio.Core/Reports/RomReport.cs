@@ -13,14 +13,27 @@ namespace PokeDsStudio.Core.Reports;
 /// <summary>Report content.</summary>
 public sealed record RomReportOptions
 {
+    /// <summary>Title of the report, or null for a default title.</summary>
     public string? Title { get; init; }
+
     /// <summary>Free text shown at the top (e.g. the randomizer seed and share code).</summary>
     public string? Summary { get; init; }
-    public bool Starters { get; init; } = true;
-    public bool Pokemon { get; init; } = true;
-    public bool Trainers { get; init; } = true;
-    public bool Encounters { get; init; } = true;
-    public bool Machines { get; init; } = true;
+
+    /// <summary>True if the report includes the starters.</summary>
+    public bool HasStarters { get; init; } = true;
+
+    /// <summary>True if the report includes the Pokémon.</summary>
+    public bool HasPokemon { get; init; } = true;
+
+    /// <summary>True if the report includes the trainers.</summary>
+    public bool HasTrainers { get; init; } = true;
+
+    /// <summary>True if the report includes the encounters.</summary>
+    public bool HasEncounters { get; init; } = true;
+
+    /// <summary>True if the report includes the TM/HM.</summary>
+    public bool HasMachines { get; init; } = true;
+
     /// <summary>Text appended as an annex, as is (e.g. the randomizer's Markdown log).</summary>
     public string? Appendix { get; init; }
 }
@@ -34,12 +47,13 @@ public sealed record RomReportOptions
 /// </summary>
 public static class RomReport
 {
-    private static readonly string[] TypeColors =
+    private static readonly string[] s_typeColors =
     [
         "#9FA19F", "#FF8000", "#81B9EF", "#9141CB", "#915121", "#AFA981", "#91A119", "#704170", "#60A1B8",
         "#E62829", "#2980EF", "#3FA129", "#FAC000", "#EF4179", "#3DCEF3", "#5060E1", "#624D4E",
     ];
 
+    /// <summary>Builds the HTML report of the project and returns it as one string.</summary>
     public static string Generate(RomProject project, RomReportOptions? options = null)
     {
         options ??= new RomReportOptions();
@@ -49,28 +63,50 @@ public static class RomReport
         string title = options.Title ?? $"PokeDsStudio — {project.Game.DisplayName}";
         body.Append($"<h1>{H(title)}</h1>\n<p class=\"muted\">{H(project.Game.ToString())} · généré le {DateTime.Now:dd/MM/yyyy HH:mm}</p>\n");
         if (!string.IsNullOrWhiteSpace(options.Summary))
+        {
             body.Append($"<pre class=\"summary\">{H(options.Summary)}</pre>\n");
+        }
 
         var sections = new List<(string Id, string Title, Action<StringBuilder> Write)>();
-        if (options.Starters && project.Game.Generation == 4)
+        if (options.HasStarters && project.Game.Generation == 4)
+        {
             sections.Add(("starters", "Starters", sb => WriteStarters(sb, ctx)));
-        if (options.Pokemon && project.Has(GameFile.PokemonPersonal))
+        }
+
+        if (options.HasPokemon && project.Has(GameFile.PokemonPersonal))
+        {
             sections.Add(("pokemon", "Pokémon", sb => WritePokemon(sb, ctx)));
-        if (options.Trainers && project.Has(GameFile.TrainerData) && project.Has(GameFile.TrainerPokemon))
+        }
+
+        if (options.HasTrainers && project.Has(GameFile.TrainerData) && project.Has(GameFile.TrainerPokemon))
+        {
             sections.Add(("dresseurs", "Dresseurs", sb => WriteTrainers(sb, ctx)));
-        if (options.Encounters && project.Has(GameFile.WildEncounters))
+        }
+
+        if (options.HasEncounters && project.Has(GameFile.WildEncounters))
+        {
             sections.Add(("rencontres", "Rencontres sauvages", sb => WriteEncounters(sb, ctx)));
-        if (options.Machines)
+        }
+
+        if (options.HasMachines)
+        {
             sections.Add(("ct", "CT / CS", sb => WriteMachines(sb, ctx)));
+        }
+
         if (!string.IsNullOrWhiteSpace(options.Appendix))
+        {
             sections.Add(("annexe", "Journal", sb => sb.Append($"<pre class=\"log\">{H(options.Appendix!)}</pre>\n")));
+        }
 
         body.Append("<nav>");
-        foreach (var (id, t, _) in sections)
+        foreach ((string id, string t, Action<StringBuilder> _) in sections)
+        {
             body.Append($"<a href=\"#{id}\">{H(t)}</a>");
+        }
+
         body.Append("</nav>\n");
 
-        foreach (var (id, t, write) in sections)
+        foreach ((string id, string t, Action<StringBuilder> write) in sections)
         {
             body.Append($"<section id=\"{id}\"><h2>{H(t)}</h2>\n");
             try
@@ -81,6 +117,7 @@ public static class RomReport
             {
                 body.Append($"<p class=\"warn\">Section illisible : {H(ex.Message)}</p>\n");
             }
+
             body.Append("</section>\n");
         }
 
@@ -103,6 +140,7 @@ public static class RomReport
             sb.Append("<p class=\"muted\">Starters non détectés (déjà modifiés ou format inconnu).</p>\n");
             return;
         }
+
         sb.Append("<div class=\"cards\">");
         foreach (int s in starters)
         {
@@ -111,6 +149,7 @@ public static class RomReport
             sb.Append($"<div><b>{H(ctx.Name(s))}</b> <span class=\"muted\">#{s:D3}</span></div>");
             sb.Append($"<div>{ctx.Types(s)}</div></div>");
         }
+
         sb.Append("</div>\n");
     }
 
@@ -118,28 +157,37 @@ public static class RomReport
     {
         var evolutions = new Dictionary<int, EvolutionSet>();
         if (ctx.Project.Has(GameFile.Evolutions))
-            foreach (var e in ctx.Project.LoadEvolutions())
+        {
+            foreach (EvolutionSet e in ctx.Project.LoadEvolutions())
+            {
                 evolutions[e.Index] = e;
-        var abilities = ctx.Project.AbilityNames;
-        bool gen5 = ctx.Project.Game.Generation == 5;
+            }
+        }
+
+        IReadOnlyList<string> abilities = ctx.Project.AbilityNames;
+        bool isGen5 = ctx.Project.Game.Generation == 5;
 
         sb.Append("<table class=\"grid\"><thead><tr><th></th><th>#</th><th>Nom</th><th>Types</th>");
         sb.Append("<th>PV</th><th>Att</th><th>Déf</th><th>Vit</th><th>A.Spé</th><th>D.Spé</th><th>Total</th>");
         sb.Append("<th>Talents</th><th>Évolutions</th></tr></thead><tbody>\n");
         for (int s = 1; s <= ctx.SpeciesCount && s < ctx.Personal.Count; s++)
         {
-            var p = ctx.Personal[s];
+            PokemonPersonal p = ctx.Personal[s];
             sb.Append($"<tr><td>{ctx.Icon(s)}</td><td class=\"muted\">{s:D3}</td><td>{H(ctx.Name(s))}</td><td>{ctx.Types(s)}</td>");
             foreach (byte b in p.BaseStats)
+            {
                 sb.Append($"<td class=\"num\">{b}</td>");
+            }
+
             sb.Append($"<td class=\"num\"><b>{p.BaseStatTotal}</b></td>");
-            var abil = p.Abilities.Take(gen5 ? 3 : 2).Where(a => a != 0).Distinct()
+            IEnumerable<string> abil = p.Abilities.Take(isGen5 ? 3 : 2).Where(a => a != 0).Distinct()
                 .Select((a, i) => (i == 2 ? "<i>" : "") + H(abilities.ElementAtOrDefault(a) ?? $"#{a}") + (i == 2 ? "</i>" : ""));
             sb.Append($"<td>{string.Join("<br>", abil)}</td><td>");
-            if (evolutions.TryGetValue(s, out var set))
-                foreach (var e in set.Evolutions.Where(e => e.Target > 0 && e.Target <= ctx.SpeciesCount))
+            if (evolutions.TryGetValue(s, out EvolutionSet? set))
+            {
+                foreach (Evolution e in set.Evolutions.Where(e => e.Target > 0 && e.Target <= ctx.SpeciesCount))
                 {
-                    var method = set.MethodOf(e);
+                    EvolutionMethod method = set.MethodOf(e);
                     string param = method.ParameterKind() switch
                     {
                         EvolutionParameterKind.Level => $" {e.Parameter}",
@@ -150,19 +198,22 @@ public static class RomReport
                     };
                     sb.Append($"<div class=\"evo\">{ctx.Icon(e.Target)} {H(ctx.Name(e.Target))} <span class=\"muted\">{H(method.Label() + param)}</span></div>");
                 }
+            }
+
             sb.Append("</td></tr>\n");
         }
+
         sb.Append("</tbody></table>\n");
     }
 
     private static void WriteTrainers(StringBuilder sb, Context ctx)
     {
-        var trainers = ctx.Project.LoadTrainers();
-        var names = ctx.Project.TrainerNames().Lines;
-        var classes = ctx.Project.TrainerClassNames();
-        var items = ctx.Project.ItemNames;
+        List<Trainer> trainers = ctx.Project.LoadTrainers();
+        List<string> names = ctx.Project.TrainerNames().Lines;
+        IReadOnlyList<string> classes = ctx.Project.TrainerClassNames();
+        IReadOnlyList<string> items = ctx.Project.ItemNames;
         sb.Append("<div class=\"trainers\">\n");
-        foreach (var t in trainers.Where(t => t.Team.Count > 0))
+        foreach (Trainer t in trainers.Where(t => t.Team.Count > 0))
         {
             // Gen 5: U+2486 U+2487 = "PK MN" glyphs of the game font.
             string cls = (classes.ElementAtOrDefault(t.Class) ?? $"Classe {t.Class}").Replace("\u2486\u2487", "PKMN");
@@ -170,63 +221,86 @@ public static class RomReport
             sb.Append($"<div class=\"card trainer\">{ctx.TrainerSprite(t.Class)}<div class=\"tbody\">");
             sb.Append($"<div><span class=\"muted\">#{t.Index}</span> <b>{H(cls)} {H(name)}</b>");
             if (t.BattleType != BattleType.Single)
+            {
                 sb.Append($" <span class=\"tag\">{H(t.BattleType.ToString())}</span>");
+            }
+
             sb.Append("</div><div class=\"team\">");
-            foreach (var mon in t.Team)
+            foreach (TrainerPokemon mon in t.Team)
             {
                 var tip = new StringBuilder($"{ctx.Name(mon.Species)} N{mon.Level}");
                 if (mon.HeldItem != 0)
+                {
                     tip.Append($" @ {items.ElementAtOrDefault(mon.HeldItem)}");
+                }
+
                 if (t.HasMoves)
+                {
                     tip.Append(" — " + string.Join(", ", mon.Moves.Where(m => m != 0).Select(m => ctx.Project.MoveNames.ElementAtOrDefault(m))));
+                }
+
                 sb.Append($"<span class=\"mon\" title=\"{H(tip.ToString())}\">{ctx.Icon(mon.Species)}<small>{mon.Level}</small></span>");
             }
+
             sb.Append("</div></div></div>\n");
         }
+
         sb.Append("</div>\n");
     }
 
     private static void WriteEncounters(StringBuilder sb, Context ctx)
     {
-        var zones = ctx.Project.LoadEncounters();
-        foreach (var zone in zones.Where(z => z.HasEncounters))
+        List<EncounterZone> zones = ctx.Project.LoadEncounters();
+        foreach (EncounterZone zone in zones.Where(z => z.HasEncounters))
         {
             sb.Append($"<details><summary><b>{H(zone.DisplayName)}</b> <span class=\"muted\">n°{zone.Index}</span> ");
             foreach (int sp in zone.AllSlots.Select(x => x.Species).Where(x => x > 0).Distinct().Take(14))
+            {
                 sb.Append(ctx.Icon(sp));
+            }
+
             sb.Append("</summary>");
-            foreach (var table in zone.Tables)
+            foreach (EncounterTable table in zone.Tables)
             {
                 if (zone.Tables.Count > 1)
+                {
                     sb.Append($"<h4>{H(table.Name)}</h4>");
-                foreach (var section in table.Sections.Where(s => !s.IsEmpty))
+                }
+
+                foreach (EncounterSection section in table.Sections.Where(s => !s.IsEmpty))
                 {
                     sb.Append($"<div class=\"enc\"><span class=\"sec\">{H(section.Name)}</span>");
-                    foreach (var slot in section.Slots.Where(x => x.Species > 0))
+                    foreach (EncounterSlot slot in section.Slots.Where(x => x.Species > 0))
                     {
                         string lv = !slot.HasLevels ? "" : slot.HasLevelRange && slot.MinLevel != slot.MaxLevel
                             ? $"{slot.MinLevel}-{slot.MaxLevel}" : $"{slot.MinLevel}";
                         string pct = slot.Percent > 0 ? $" {slot.Percent} %" : "";
                         sb.Append($"<span class=\"mon\" title=\"{H(ctx.Name(slot.Species))}{(lv.Length > 0 ? " N" + lv : "")}{pct}\">{ctx.Icon(slot.Species)}<small>{lv}</small></span>");
                     }
+
                     sb.Append("</div>");
                 }
             }
+
             sb.Append("</details>\n");
         }
     }
 
     private static void WriteMachines(StringBuilder sb, Context ctx)
     {
-        var table = ctx.Project.LoadMachines();
+        MachineTable? table = ctx.Project.LoadMachines();
         if (table is null)
         {
             sb.Append("<p class=\"muted\">Table des CT/CS introuvable.</p>\n");
             return;
         }
+
         sb.Append("<div class=\"machines\">");
         for (int i = 0; i < table.Count; i++)
+        {
             sb.Append($"<div class=\"{(table.IsHm(i) ? "hm" : "tm")}\"><b>{H(table.Label(i))}</b> {H(ctx.Project.MoveNames.ElementAtOrDefault(table.Moves[i]) ?? "?")}</div>");
+        }
+
         sb.Append("</div>\n");
     }
 
@@ -251,7 +325,15 @@ public static class RomReport
             Project = project;
             _sprites = new PokemonSprites(project);
             _icons = new PokemonIcons(project);
-            try { _trainerSprites = new TrainerSprites(project); } catch (Exception) { _trainerSprites = null; }
+            try
+            {
+                _trainerSprites = new TrainerSprites(project);
+            }
+            catch (Exception)
+            {
+                _trainerSprites = null;
+            }
+
             Personal = project.Has(GameFile.PokemonPersonal) ? project.LoadPersonal() : [];
             SpeciesCount = GameFiles.SpeciesCount(project.Game);
             _names = project.PokemonNames;
@@ -265,9 +347,12 @@ public static class RomReport
         public string Types(int species)
         {
             if (species <= 0 || species >= Personal.Count)
+            {
                 return "";
-            var p = Personal[species];
-            var list = p.Type1 == p.Type2 ? new[] { (int)p.Type1 } : [p.Type1, p.Type2];
+            }
+
+            PokemonPersonal p = Personal[species];
+            int[] list = p.Type1 == p.Type2 ? new[] { (int)p.Type1 } : [p.Type1, p.Type2];
             return string.Concat(list.Select(t => $"<span class=\"type\" style=\"background:{TypeColor(t)}\">{H(_types.ElementAtOrDefault(t) ?? "?")}</span>"));
         }
 
@@ -276,11 +361,17 @@ public static class RomReport
             if (Project.Game.Generation == 4)
             {
                 if (type == 9)
+                {
                     return "#68A090";
+                }
+
                 if (type > 9)
+                {
                     type--;
+                }
             }
-            return type >= 0 && type < TypeColors.Length ? TypeColors[type] : "#888";
+
+            return type >= 0 && type < s_typeColors.Length ? s_typeColors[type] : "#888";
         }
 
         /// <summary>32x32 icon (shared CSS class).</summary>
@@ -295,7 +386,7 @@ public static class RomReport
 
         private string Image(string key, Func<RgbaImage?> load, string kind, string alt)
         {
-            if (!_classes.TryGetValue(key, out var cls))
+            if (!_classes.TryGetValue(key, out string? cls))
             {
                 cls = null;
                 try
@@ -310,8 +401,10 @@ public static class RomReport
                 {
                     // Unreadable image: only the name is shown.
                 }
+
                 _classes[key] = cls;
             }
+
             return cls is null
                 ? $"<span class=\"{kind} missing\" title=\"{H(alt)}\"></span>"
                 : $"<span class=\"img {kind} {cls}\" title=\"{H(alt)}\"></span>";
