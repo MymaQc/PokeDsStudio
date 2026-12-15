@@ -26,7 +26,10 @@ public static class MoveItemExtensions
 
     private static readonly ConditionalWeakTable<RomProject, State> s_states = new();
 
-    private static State StateOf(RomProject p) => s_states.GetOrCreateValue(p);
+    private static State StateOf(RomProject p)
+    {
+        return s_states.GetOrCreateValue(p);
+    }
 
     // ------------------------------------------------------------------ ARM9
 
@@ -219,8 +222,10 @@ public static class MoveItemExtensions
     // ------------------------------------------------------------------ TM / HM
 
     /// <summary>TM/HM table (null if the pattern is not found in the ARM9).</summary>
-    public static MachineTable? LoadMachines(this RomProject p) =>
-        MachineTable.Read(p.GetArm9View(), p.Game.Generation, p.MoveNames.Count);
+    public static MachineTable? LoadMachines(this RomProject p)
+    {
+        return MachineTable.Read(p.GetArm9View(), p.Game.Generation, p.MoveNames.Count);
+    }
 
     /// <summary>Writes the TM/HM table into the ARM9 (decompressed on the way if it was not).</summary>
     public static void SaveMachines(this RomProject p, MachineTable table)
@@ -232,12 +237,16 @@ public static class MoveItemExtensions
     // ------------------------------------------------------------------ Shops (Gen 4)
 
     /// <summary>Reads the Gen 4 shops of the ROM, or returns null for Gen 5.</summary>
-    public static Gen4Shops? LoadGen4Shops(this RomProject p) =>
-        p.Game.Generation == 4
+    public static Gen4Shops? LoadGen4Shops(this RomProject p)
+    {
+        return p.Game.Generation == 4
             ? Gen4Shops.Read(p.GetArm9View(), p.Rom.Header.Arm9RamAddress, p.ItemNames.Count)
             : null;
+    }
 
     /// <summary>Writes the Gen 4 shops into the ARM9.</summary>
-    public static void SaveGen4Shops(this RomProject p, Gen4Shops shops) =>
+    public static void SaveGen4Shops(this RomProject p, Gen4Shops shops)
+    {
         EditArm9(p, arm9 => shops.WriteTo(arm9));
+    }
 }

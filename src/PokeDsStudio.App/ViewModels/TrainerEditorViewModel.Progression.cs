@@ -17,20 +17,50 @@ public partial class TrainerEditorViewModel
 
     [ObservableProperty] private bool _isAlertFilterOn;
 
-    public int AlertCount => _alerts.Count;
-    public bool HasAlerts => _alerts.Count > 0 || IsAlertFilterOn;
-    public string AlertLabel => $"Hors progression ({_alerts.Count})";
+    public int AlertCount
+    {
+        get
+        {
+            return _alerts.Count;
+        }
+    }
 
-    partial void OnIsAlertFilterOnChanged(bool value) => OnFilterChanged(Filter);
+    public bool HasAlerts
+    {
+        get
+        {
+            return _alerts.Count > 0 || IsAlertFilterOn;
+        }
+    }
 
-    internal ProgressionAlert? AlertOf(int trainer) => _alerts.GetValueOrDefault(trainer);
+    public string AlertLabel
+    {
+        get
+        {
+            return $"Hors progression ({_alerts.Count})";
+        }
+    }
+
+    partial void OnIsAlertFilterOnChanged(bool value)
+    {
+        OnFilterChanged(Filter);
+    }
+
+    internal ProgressionAlert? AlertOf(int trainer)
+    {
+        return _alerts.GetValueOrDefault(trainer);
+    }
+
     internal int SegmentCount { get; private set; } = 9;
 
     /// <summary>
     /// Reads each trainer's point in the adventure once from the original ROM, without blocking the UI or keeping
     /// the ROM in memory. Called when the tab is opened.
     /// </summary>
-    public Task LoadProgressionAsync() => _momentsTask ??= ReadMomentsAsync();
+    public Task LoadProgressionAsync()
+    {
+        return _momentsTask ??= ReadMomentsAsync();
+    }
 
     private async Task ReadMomentsAsync()
     {
@@ -72,8 +102,21 @@ public partial class TrainerEditorViewModel
 
 public partial class TrainerEntryViewModel
 {
-    public bool HasAlert => Owner.AlertOf(Index) is not null;
-    public string AlertText => Owner.AlertOf(Index)?.Text(Owner.SegmentCount) ?? "";
+    public bool HasAlert
+    {
+        get
+        {
+            return Owner.AlertOf(Index) is not null;
+        }
+    }
+
+    public string AlertText
+    {
+        get
+        {
+            return Owner.AlertOf(Index)?.Text(Owner.SegmentCount) ?? "";
+        }
+    }
 
     internal void AlertChanged()
     {

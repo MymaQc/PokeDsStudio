@@ -37,7 +37,10 @@ public static class ProgressionCheck
     public const int Margin = 2;
 
     /// <summary>Point of each trainer in the original game (number of badges, -1 if ignored).</summary>
-    public static int[] MomentsOf(RomProject original) => DifficultyCurve.SegmentOf(original, original.LoadTrainers());
+    public static int[] MomentsOf(RomProject original)
+    {
+        return DifficultyCurve.SegmentOf(original, original.LoadTrainers());
+    }
 
     /// <summary>
     /// Returns the trainers whose level does not fit their point in the adventure, indexed by trainer number.

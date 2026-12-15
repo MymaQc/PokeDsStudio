@@ -28,9 +28,30 @@ public partial class StaticEncounterEditorViewModel : ObservableObject
     public ObservableCollection<StarterSlotViewModel> StarterSlots { get; } = [];
     public static IReadOnlyList<string> KindFilters { get; } = ["Tous", "Combats", "Dons", "Œufs", "Errants"];
 
-    public bool HasStarters => StarterSlots.Count > 0;
-    public bool HasItems => _all.Count > 0;
-    public bool HasNoItems => _all.Count == 0;
+    public bool HasStarters
+    {
+        get
+        {
+            return StarterSlots.Count > 0;
+        }
+    }
+
+    public bool HasItems
+    {
+        get
+        {
+            return _all.Count > 0;
+        }
+    }
+
+    public bool HasNoItems
+    {
+        get
+        {
+            return _all.Count == 0;
+        }
+    }
+
     public string Summary { get; }
 
     public StaticEncounterEditorViewModel(RomProject project, PokemonSprites sprites)
@@ -68,8 +89,10 @@ public partial class StaticEncounterEditorViewModel : ObservableObject
             + (statics.Count(s => s.Kind == StaticKind.Roaming) is > 0 and var n ? $", {n} Pokémon errant(s)" : "") + " trouvés dans le jeu";
     }
 
-    internal string SpeciesName(int species) =>
-        species >= 0 && species < SpeciesNames.Count ? SpeciesNames[species] : $"#{species}";
+    internal string SpeciesName(int species)
+    {
+        return species >= 0 && species < SpeciesNames.Count ? SpeciesNames[species] : $"#{species}";
+    }
 
     internal Bitmap? GetSprite(int species)
     {
@@ -95,8 +118,15 @@ public partial class StaticEncounterEditorViewModel : ObservableObject
         return bmp;
     }
 
-    partial void OnFilterChanged(string value) => Refilter();
-    partial void OnKindFilterChanged(int value) => Refilter();
+    partial void OnFilterChanged(string value)
+    {
+        Refilter();
+    }
+
+    partial void OnKindFilterChanged(int value)
+    {
+        Refilter();
+    }
 
     private void Refilter()
     {
@@ -107,12 +137,27 @@ public partial class StaticEncounterEditorViewModel : ObservableObject
         }
     }
 
-    public int ModifiedCount => _all.Count(i => i.Encounter.IsModified) + (AreStartersModified ? 1 : 0);
+    public int ModifiedCount
+    {
+        get
+        {
+            return _all.Count(i => i.Encounter.IsModified) + (AreStartersModified ? 1 : 0);
+        }
+    }
 
-    private bool AreStartersModified => _savedStarters is not null
-        && StarterSlots.Select(s => s.Species).SequenceEqual(_savedStarters) is false;
+    private bool AreStartersModified
+    {
+        get
+        {
+            return _savedStarters is not null
+                && StarterSlots.Select(s => s.Species).SequenceEqual(_savedStarters) is false;
+        }
+    }
 
-    internal void NotifyModified() => OnPropertyChanged(nameof(ModifiedCount));
+    internal void NotifyModified()
+    {
+        OnPropertyChanged(nameof(ModifiedCount));
+    }
 
     /// <summary>Writes the modified starters and static encounters into the project.</summary>
     public void ApplyChanges()
@@ -147,7 +192,14 @@ public partial class StarterSlotViewModel : ObservableObject
 
     public string Label { get; }
     public int Species { get; private set; }
-    public Bitmap? Sprite => _owner.GetSprite(Species);
+
+    public Bitmap? Sprite
+    {
+        get
+        {
+            return _owner.GetSprite(Species);
+        }
+    }
 
     public StarterSlotViewModel(StaticEncounterEditorViewModel owner, int index, int species)
     {
@@ -158,7 +210,10 @@ public partial class StarterSlotViewModel : ObservableObject
 
     public int SpeciesIndex
     {
-        get => Species < _owner.SpeciesNames.Count ? Species : -1;
+        get
+        {
+            return Species < _owner.SpeciesNames.Count ? Species : -1;
+        }
         set
         {
             if (value <= 0 || value == Species)
@@ -180,21 +235,84 @@ public partial class StaticEncounterItemViewModel : ObservableObject
     private readonly StaticEncounterEditorViewModel _owner;
 
     public StaticEncounter Encounter { get; }
-    public string KindLabel => Encounter.Kind.Label();
-    public string Location => Encounter.Location.Length > 0 ? Encounter.Location : $"Script n°{Encounter.ScriptFile}";
-    public string Origin => $"À l'origine : {_owner.SpeciesName(Encounter.OriginalSpecies)}"
-        + (Encounter.HasLevel ? $" N{Encounter.OriginalLevel}" : "");
-    public string? OccurrencesHint => Encounter.MaxSpecies < 649
-        ? $"Seuls les Pokémon n° 1 à {Encounter.MaxSpecies} sont possibles ici."
-        : Encounter.Kind == StaticKind.Roaming ? "Chaque errant doit être d'une espèce différente."
-        : Encounter.Occurrences > 1
-        ? $"Écrit à {Encounter.Occurrences} endroits (variantes, statues identiques…) : tous sont modifiés."
-        : null;
-    public bool HasOccurrences => OccurrencesHint is not null;
-    public bool HasLevel => Encounter.HasLevel;
-    public bool HasForm => Encounter.HasForm;
-    public bool IsModified => Encounter.IsModified;
-    public Bitmap? Sprite => _owner.GetSprite(Encounter.Species);
+
+    public string KindLabel
+    {
+        get
+        {
+            return Encounter.Kind.Label();
+        }
+    }
+
+    public string Location
+    {
+        get
+        {
+            return Encounter.Location.Length > 0 ? Encounter.Location : $"Script n°{Encounter.ScriptFile}";
+        }
+    }
+
+    public string Origin
+    {
+        get
+        {
+            return $"À l'origine : {_owner.SpeciesName(Encounter.OriginalSpecies)}"
+                + (Encounter.HasLevel ? $" N{Encounter.OriginalLevel}" : "");
+        }
+    }
+
+    public string? OccurrencesHint
+    {
+        get
+        {
+            return Encounter.MaxSpecies < 649
+                ? $"Seuls les Pokémon n° 1 à {Encounter.MaxSpecies} sont possibles ici."
+                : Encounter.Kind == StaticKind.Roaming ? "Chaque errant doit être d'une espèce différente."
+                : Encounter.Occurrences > 1
+                ? $"Écrit à {Encounter.Occurrences} endroits (variantes, statues identiques…) : tous sont modifiés."
+                : null;
+        }
+    }
+
+    public bool HasOccurrences
+    {
+        get
+        {
+            return OccurrencesHint is not null;
+        }
+    }
+
+    public bool HasLevel
+    {
+        get
+        {
+            return Encounter.HasLevel;
+        }
+    }
+
+    public bool HasForm
+    {
+        get
+        {
+            return Encounter.HasForm;
+        }
+    }
+
+    public bool IsModified
+    {
+        get
+        {
+            return Encounter.IsModified;
+        }
+    }
+
+    public Bitmap? Sprite
+    {
+        get
+        {
+            return _owner.GetSprite(Encounter.Species);
+        }
+    }
 
     public StaticEncounterItemViewModel(StaticEncounterEditorViewModel owner, StaticEncounter encounter)
     {
@@ -233,7 +351,10 @@ public partial class StaticEncounterItemViewModel : ObservableObject
 
     public int SpeciesIndex
     {
-        get => Encounter.Species < _owner.SpeciesNames.Count ? Encounter.Species : -1;
+        get
+        {
+            return Encounter.Species < _owner.SpeciesNames.Count ? Encounter.Species : -1;
+        }
         set
         {
             if (value <= 0 || value == Encounter.Species)
@@ -255,7 +376,10 @@ public partial class StaticEncounterItemViewModel : ObservableObject
 
     public int Level
     {
-        get => Encounter.Level;
+        get
+        {
+            return Encounter.Level;
+        }
         set
         {
             value = Math.Clamp(value, 1, 100);
@@ -271,7 +395,10 @@ public partial class StaticEncounterItemViewModel : ObservableObject
 
     public int Form
     {
-        get => Encounter.Form;
+        get
+        {
+            return Encounter.Form;
+        }
         set
         {
             value = Math.Clamp(value, 0, 31);

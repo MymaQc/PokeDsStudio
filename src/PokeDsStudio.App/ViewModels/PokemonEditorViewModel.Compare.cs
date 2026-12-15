@@ -11,17 +11,56 @@ public partial class CompareSlot(PokemonEditorViewModel owner, int slot) : Obser
 {
     [ObservableProperty] private int _index = -1;
 
-    public IReadOnlyList<string> Names => owner.CompareNames;
-    public Bitmap? Sprite => Entry?.Sprite;
-    public bool HasPokemon => Entry is not null;
+    public IReadOnlyList<string> Names
+    {
+        get
+        {
+            return owner.CompareNames;
+        }
+    }
+
+    public Bitmap? Sprite
+    {
+        get
+        {
+            return Entry?.Sprite;
+        }
+    }
+
+    public bool HasPokemon
+    {
+        get
+        {
+            return Entry is not null;
+        }
+    }
 
     /// <summary>Slot in the chart, which determines the color.</summary>
-    public int Slot => slot;
-    internal PokemonEntryViewModel? Entry => owner.EntryAt(Index);
+    public int Slot
+    {
+        get
+        {
+            return slot;
+        }
+    }
 
-    partial void OnIndexChanged(int value) => Refresh();
+    internal PokemonEntryViewModel? Entry
+    {
+        get
+        {
+            return owner.EntryAt(Index);
+        }
+    }
 
-    public void Clear() => Index = -1;
+    partial void OnIndexChanged(int value)
+    {
+        Refresh();
+    }
+
+    public void Clear()
+    {
+        Index = -1;
+    }
 
     internal void Refresh()
     {
@@ -34,9 +73,29 @@ public partial class CompareSlot(PokemonEditorViewModel owner, int slot) : Obser
 /// <summary>Row of the comparison table; the best value is in bold.</summary>
 public sealed record CompareRow(string Label, string A, string B, string C, bool IsBoldA, bool IsBoldB, bool IsBoldC)
 {
-    public FontWeight WeightA => IsBoldA ? FontWeight.SemiBold : FontWeight.Normal;
-    public FontWeight WeightB => IsBoldB ? FontWeight.SemiBold : FontWeight.Normal;
-    public FontWeight WeightC => IsBoldC ? FontWeight.SemiBold : FontWeight.Normal;
+    public FontWeight WeightA
+    {
+        get
+        {
+            return IsBoldA ? FontWeight.SemiBold : FontWeight.Normal;
+        }
+    }
+
+    public FontWeight WeightB
+    {
+        get
+        {
+            return IsBoldB ? FontWeight.SemiBold : FontWeight.Normal;
+        }
+    }
+
+    public FontWeight WeightC
+    {
+        get
+        {
+            return IsBoldC ? FontWeight.SemiBold : FontWeight.Normal;
+        }
+    }
 }
 
 /// <summary>Comparator: stats, types, weaknesses and Abilities of up to three Pokémon.</summary>
@@ -50,14 +109,27 @@ public partial class PokemonEditorViewModel
     [ObservableProperty] private IReadOnlyList<CompareRow> _compareRows = [];
 
     public IReadOnlyList<CompareSlot> CompareSlots { get; private set; } = [];
-    public IReadOnlyList<string> CompareNames => field ??= _all.Select(e => $"{e.Number} {e.Name}").ToList();
 
-    internal PokemonEntryViewModel? EntryAt(int position) => position >= 0 && position < _all.Count ? _all[position] : null;
+    public IReadOnlyList<string> CompareNames
+    {
+        get
+        {
+            return field ??= _all.Select(e => $"{e.Number} {e.Name}").ToList();
+        }
+    }
+
+    internal PokemonEntryViewModel? EntryAt(int position)
+    {
+        return position >= 0 && position < _all.Count ? _all[position] : null;
+    }
 
     partial void OnShowCompareChanged(bool value)
     {
         if (!value)
+        {
             return;
+        }
+
         if (CompareSlots.Count == 0)
         {
             CompareSlots = Enumerable.Range(0, 3).Select(i => new CompareSlot(this, i)).ToList();
@@ -65,9 +137,14 @@ public partial class PokemonEditorViewModel
         }
 
         if (CompareSlots.All(s => s.Index < 0) && Selected is { } e)
+        {
             CompareSlots[0].Index = _all.IndexOf(e);
-        foreach (var slot in CompareSlots)
+        }
+
+        foreach (CompareSlot slot in CompareSlots)
+        {
             slot.Refresh();
+        }
     }
 
     /// <summary>In comparison mode, picking a Pokémon in the list puts it in the first free slot (otherwise the
@@ -109,19 +186,30 @@ public partial class PokemonEditorViewModel
         {
             int best = v.Max() ?? 0;
             bool hasSeveral = v.Count(x => x is not null) > 1 && v.Where(x => x is not null).Distinct().Count() > 1;
-            string T(int i) => v[i]?.ToString() ?? "";
+            string T(int i)
+            {
+                return v[i]?.ToString() ?? "";
+            }
+
             return new CompareRow(label, T(0), T(1), T(2), hasSeveral && v[0] == best, hasSeveral && v[1] == best, hasSeveral && v[2] == best);
         }
 
         CompareRow Words(string label, Func<PokemonEntryViewModel, string> text)
         {
-            string T(int i) => e[i] is { } p ? text(p) : "";
+            string T(int i)
+            {
+                return e[i] is { } p ? text(p) : "";
+            }
+
             return new CompareRow(label, T(0), T(1), T(2), false, false, false);
         }
     }
 
     /// <summary>Stats in on-screen order (Speed is stored before the Specials in the ROM).</summary>
-    private static int[] Stats(PokemonEntryViewModel p) => [p.Hp, p.Attack, p.Defense, p.SpAttack, p.SpDefense, p.Speed];
+    private static int[] Stats(PokemonEntryViewModel p)
+    {
+        return [p.Hp, p.Attack, p.Defense, p.SpAttack, p.SpDefense, p.Speed];
+    }
 
     private TypeChart? Chart
     {

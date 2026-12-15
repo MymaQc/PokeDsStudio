@@ -90,7 +90,13 @@ public sealed class BattleFacility
         }
 
         /// <summary>True if the species is 0, meaning the entry is unused.</summary>
-        public bool IsEmpty => Species == 0;
+        public bool IsEmpty
+        {
+            get
+            {
+                return Species == 0;
+            }
+        }
     }
 
     /// <summary>One trainer of a battle facility.</summary>
@@ -112,7 +118,10 @@ public sealed class BattleFacility
     /// <summary>French labels of the six stats, in order, for display of EVs.</summary>
     public static readonly string[] EvLabels = ["PV", "Attaque", "Défense", "Vitesse", "Atq. Spé.", "Déf. Spé."];
 
-    private BattleFacility(FacilitySource source) => Source = source;
+    private BattleFacility(FacilitySource source)
+    {
+        Source = source;
+    }
 
     /// <summary>Where the facility data is read from in the ROM.</summary>
     public FacilitySource Source { get; }
@@ -124,20 +133,34 @@ public sealed class BattleFacility
     public List<FacilityPokemon> Pokemon { get; } = [];
 
     /// <summary>Name of the facility for the UI and the log.</summary>
-    public static string FacilityName(GameInfo game) => game.Generation == 4 ? "Tour de Combat" : "Métro de Combat";
+    public static string FacilityName(GameInfo game)
+    {
+        return game.Generation == 4 ? "Tour de Combat" : "Métro de Combat";
+    }
 
     /// <summary>Games whose files could not be verified on a real ROM.</summary>
-    public static bool IsUnverified(GameInfo game) =>
-        game.Family == GameFamily.Platinum || game.Version == GameVersion.White2;
+    public static bool IsUnverified(GameInfo game)
+    {
+        return game.Family == GameFamily.Platinum || game.Version == GameVersion.White2;
+    }
 
     /// <summary>Returns true if the ROM has both the facility trainer and Pokémon files.</summary>
-    public static bool IsSupported(RomProject p) => p.Has(GameFile.FacilityTrainers) && p.Has(GameFile.FacilityPokemon);
+    public static bool IsSupported(RomProject p)
+    {
+        return p.Has(GameFile.FacilityTrainers) && p.Has(GameFile.FacilityPokemon);
+    }
 
     /// <summary>Battle Tower or Subway, or null if the game has none or the format is unexpected.</summary>
-    public static BattleFacility? Load(RomProject p) => FacilitySource.Of(p).FirstOrDefault(s => s.IsMain) is { } s ? Load(p, s) : null;
+    public static BattleFacility? Load(RomProject p)
+    {
+        return FacilitySource.Of(p).FirstOrDefault(s => s.IsMain) is { } s ? Load(p, s) : null;
+    }
 
     /// <summary>All readable facilities of the game.</summary>
-    public static List<BattleFacility> LoadAll(RomProject p) => [.. FacilitySource.Of(p).Select(s => Load(p, s)).OfType<BattleFacility>()];
+    public static List<BattleFacility> LoadAll(RomProject p)
+    {
+        return [.. FacilitySource.Of(p).Select(s => Load(p, s)).OfType<BattleFacility>()];
+    }
 
     private static BattleFacility? Load(RomProject p, FacilitySource source)
     {

@@ -57,10 +57,19 @@ public sealed class ItemCatalog
     }
 
     /// <summary>Number of items, including item 0.</summary>
-    public int Count => _names.Count;
+    public int Count
+    {
+        get
+        {
+            return _names.Count;
+        }
+    }
 
     /// <summary>Returns the name of an item, or a placeholder text if the number is out of range.</summary>
-    public string Name(int item) => item >= 0 && item < _names.Count ? _names[item] : $"Objet #{item}";
+    public string Name(int item)
+    {
+        return item >= 0 && item < _names.Count ? _names[item] : $"Objet #{item}";
+    }
 
     /// <summary>Real item: name present (not "???"), number within bounds.</summary>
     public bool IsValid(int item)
@@ -75,41 +84,69 @@ public sealed class ItemCatalog
     }
 
     /// <summary>True if the item is a TM.</summary>
-    public bool IsTm(int item) => item is >= FirstTm and <= LastTm92 || _generation == 5 && item is >= 618 and <= 620;
+    public bool IsTm(int item)
+    {
+        return item is >= FirstTm and <= LastTm92 || _generation == 5 && item is >= 618 and <= 620;
+    }
 
     /// <summary>True if the item is an HM.</summary>
-    public bool IsHm(int item) => _generation == 4 ? item is >= FirstHm and <= 427 : item is >= FirstHm and <= 425;
+    public bool IsHm(int item)
+    {
+        return _generation == 4 ? item is >= FirstHm and <= 427 : item is >= FirstHm and <= 425;
+    }
 
     /// <summary>True if the item is a mail.</summary>
-    public bool IsMail(int item) => item is >= 137 and <= 148;
+    public bool IsMail(int item)
+    {
+        return item is >= 137 and <= 148;
+    }
 
     /// <summary>Key item ("Key Items" pocket): never moved or handed out.</summary>
-    public bool IsKeyItem(int item) =>
-        item > 0 && item < _data.Length && _data[item] is { } d && d.Pocket == (_generation == 4 ? 7 : 4);
+    public bool IsKeyItem(int item)
+    {
+        return item > 0 && item < _data.Length && _data[item] is { } d && d.Pocket == (_generation == 4 ? 7 : 4);
+    }
 
     /// <summary>Returns the price of an item in Pokémon dollars, or 0 if unknown.</summary>
-    public int Price(int item) => item > 0 && item < _data.Length && _data[item] is { } d ? d.Price : 0;
+    public int Price(int item)
+    {
+        return item > 0 && item < _data.Length && _data[item] is { } d ? d.Price : 0;
+    }
 
     /// <summary>Item with an effect when held (Berries included).</summary>
-    public bool HasHoldEffect(int item) => item > 0 && item < _data.Length && _data[item] is { } d && d.HoldEffect != 0;
+    public bool HasHoldEffect(int item)
+    {
+        return item > 0 && item < _data.Length && _data[item] is { } d && d.HoldEffect != 0;
+    }
 
     /// <summary>Ordinary item that can be moved/handed out (not a key item, HM, mail or event item).</summary>
-    public bool IsOrdinary(int item) =>
-        IsValid(item) && !IsKeyItem(item) && !IsHm(item) && !IsMail(item) && item != CherishBall
-        && (Price(item) > 0 || item == MasterBall || IsTm(item));
+    public bool IsOrdinary(int item)
+    {
+        return IsValid(item) && !IsKeyItem(item) && !IsHm(item) && !IsMail(item) && item != CherishBall
+            && (Price(item) > 0 || item == MasterBall || IsTm(item));
+    }
 
     /// <summary>Ordinary items (excluding TMs) for items on the ground.</summary>
-    public List<int> FieldPool(bool includeTms) =>
-        Enumerable.Range(1, Count - 1).Where(i => IsOrdinary(i) && (includeTms || !IsTm(i))).ToList();
+    public List<int> FieldPool(bool includeTms)
+    {
+        return Enumerable.Range(1, Count - 1).Where(i => IsOrdinary(i) && (includeTms || !IsTm(i))).ToList();
+    }
 
     /// <summary>Sellable items: ordinary, with a price, without Master Ball.</summary>
-    public List<int> ShopPool() =>
-        Enumerable.Range(1, Count - 1).Where(i => IsOrdinary(i) && i != MasterBall && Price(i) > 0 && !IsTm(i)).ToList();
+    public List<int> ShopPool()
+    {
+        return Enumerable.Range(1, Count - 1).Where(i => IsOrdinary(i) && i != MasterBall && Price(i) > 0 && !IsTm(i)).ToList();
+    }
 
     /// <summary>Items to give to be held (effect when held).</summary>
-    public List<int> HeldPool() =>
-        Enumerable.Range(1, Count - 1).Where(i => IsOrdinary(i) && HasHoldEffect(i) && !IsTm(i)).ToList();
+    public List<int> HeldPool()
+    {
+        return Enumerable.Range(1, Count - 1).Where(i => IsOrdinary(i) && HasHoldEffect(i) && !IsTm(i)).ToList();
+    }
 
     /// <summary>Returns the item numbers of all valid TMs.</summary>
-    public List<int> Tms() => Enumerable.Range(1, Count - 1).Where(i => IsTm(i) && IsValid(i)).ToList();
+    public List<int> Tms()
+    {
+        return Enumerable.Range(1, Count - 1).Where(i => IsTm(i) && IsValid(i)).ToList();
+    }
 }

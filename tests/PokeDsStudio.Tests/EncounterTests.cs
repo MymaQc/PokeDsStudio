@@ -155,10 +155,16 @@ public class EncounterTests
         return TestRoms.Accept(path);
     }
 
-    public static TheoryData<string> Roms => new()
+    public static TheoryData<string> Roms
     {
-        "diamond", "pearl", "platinum", "heartgold", "soulsilver", "black", "white", "black2", "white2",
-    };
+        get
+        {
+            return new()
+            {
+                "diamond", "pearl", "platinum", "heartgold", "soulsilver", "black", "white", "black2", "white2",
+            };
+        }
+    }
 
     [Theory]
     [MemberData(nameof(Roms))]
@@ -191,11 +197,15 @@ public class EncounterTests
         Assert.True(zones.Count(z => z.HasEncounters) > zones.Count / 2);
     }
 
-    private static EncounterZone ZoneNamed(List<EncounterZone> zones, string location) =>
-        zones.First(z => z.LocationNames.Contains(location) && z.HasEncounters);
+    private static EncounterZone ZoneNamed(List<EncounterZone> zones, string location)
+    {
+        return zones.First(z => z.LocationNames.Contains(location) && z.HasEncounters);
+    }
 
-    private static HashSet<int> Species(EncounterSection section) =>
-        section.Slots.Select(s => s.Species).Where(s => s > 0).ToHashSet();
+    private static HashSet<int> Species(EncounterSection section)
+    {
+        return section.Slots.Select(s => s.Species).Where(s => s > 0).ToHashSet();
+    }
 
     [Theory]
     [InlineData("diamond", 140)]

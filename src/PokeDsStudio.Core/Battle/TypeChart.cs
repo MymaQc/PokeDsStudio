@@ -25,7 +25,13 @@ public enum Effectiveness
 public sealed record TypeChartLocation(int Overlay, int Offset, int Length, string Description)
 {
     /// <summary>True if the chart is stored in the ARM9 itself rather than in an overlay.</summary>
-    public bool IsArm9 => Overlay < 0;
+    public bool IsArm9
+    {
+        get
+        {
+            return Overlay < 0;
+        }
+    }
 }
 
 /// <summary>
@@ -115,15 +121,27 @@ public sealed class TypeChart
     public IReadOnlyList<int> Types { get; }
 
     /// <summary>Locations of the chart in the ROM (the first one is the one used by the damage calculation).</summary>
-    public IReadOnlyList<TypeChartLocation> Locations => _locations;
+    public IReadOnlyList<TypeChartLocation> Locations
+    {
+        get
+        {
+            return _locations;
+        }
+    }
 
     /// <summary>
     /// Maximum number of combinations other than ×1. Gen 4: size of the original list (and of the ARM9 copy
     /// in Diamond/Pearl); Gen 5: all the cells of the matrix.
     /// </summary>
-    public int Capacity => Generation == 4
-        ? Math.Min(_gen4Slots - 2, _gen4Lookup?.Count ?? int.MaxValue)
-        : Types.Count * Types.Count;
+    public int Capacity
+    {
+        get
+        {
+            return Generation == 4
+                ? Math.Min(_gen4Slots - 2, _gen4Lookup?.Count ?? int.MaxValue)
+                : Types.Count * Types.Count;
+        }
+    }
 
     /// <summary>Current number of combinations other than ×1 (entries to write in Gen 4).</summary>
     public int UsedEntries
@@ -144,13 +162,16 @@ public sealed class TypeChart
     }
 
     /// <summary>Corresponding damage multiplier.</summary>
-    public static double Multiplier(Effectiveness e) => e switch
+    public static double Multiplier(Effectiveness e)
     {
-        Effectiveness.Immune => 0,
-        Effectiveness.NotVery => 0.5,
-        Effectiveness.Super => 2,
-        _ => 1,
-    };
+        return e switch
+        {
+            Effectiveness.Immune => 0,
+            Effectiveness.NotVery => 0.5,
+            Effectiveness.Super => 2,
+            _ => 1,
+        };
+    }
 
     /// <summary>
     /// Returns the effectiveness of an attacking type against a defending type; throws if a type index is out of range.
@@ -189,7 +210,10 @@ public sealed class TypeChart
     // ------------------------------------------------------------------ Reading
 
     /// <summary>Reads the type chart from the ROM, or null if it cannot be found.</summary>
-    public static TypeChart? Load(RomProject p) => p.Game.Generation == 4 ? LoadGen4(p) : LoadGen5(p);
+    public static TypeChart? Load(RomProject p)
+    {
+        return p.Game.Generation == 4 ? LoadGen4(p) : LoadGen5(p);
+    }
 
     /// <summary>Decompressed contents of the ARM9 (-1) and of the ARM9 overlays, with their RAM address.</summary>
     private static IEnumerable<(int Id, byte[] Data, uint Ram)> Modules(RomProject p)
@@ -228,22 +252,28 @@ public sealed class TypeChart
         return result;
     }
 
-    private static Effectiveness? DecodeGen4(byte mul) => mul switch
+    private static Effectiveness? DecodeGen4(byte mul)
     {
-        Gen4Immune => Effectiveness.Immune,
-        Gen4NotVery => Effectiveness.NotVery,
-        Gen4Neutral => Effectiveness.Normal,
-        Gen4Super => Effectiveness.Super,
-        _ => null,
-    };
+        return mul switch
+        {
+            Gen4Immune => Effectiveness.Immune,
+            Gen4NotVery => Effectiveness.NotVery,
+            Gen4Neutral => Effectiveness.Normal,
+            Gen4Super => Effectiveness.Super,
+            _ => null,
+        };
+    }
 
-    private static byte EncodeGen4(Effectiveness e) => e switch
+    private static byte EncodeGen4(Effectiveness e)
     {
-        Effectiveness.Immune => Gen4Immune,
-        Effectiveness.NotVery => Gen4NotVery,
-        Effectiveness.Super => Gen4Super,
-        _ => Gen4Neutral,
-    };
+        return e switch
+        {
+            Effectiveness.Immune => Gen4Immune,
+            Effectiveness.NotVery => Gen4NotVery,
+            Effectiveness.Super => Gen4Super,
+            _ => Gen4Neutral,
+        };
+    }
 
     /// <summary>
     /// Parses a Gen 4 list at <paramref name="o"/>: returns its entries and the number of reserved triplets
@@ -435,21 +465,27 @@ public sealed class TypeChart
         return fours >= 150;
     }
 
-    private static Effectiveness DecodeGen5(byte v) => v switch
+    private static Effectiveness DecodeGen5(byte v)
     {
-        0 => Effectiveness.Immune,
-        2 => Effectiveness.NotVery,
-        8 => Effectiveness.Super,
-        _ => Effectiveness.Normal,
-    };
+        return v switch
+        {
+            0 => Effectiveness.Immune,
+            2 => Effectiveness.NotVery,
+            8 => Effectiveness.Super,
+            _ => Effectiveness.Normal,
+        };
+    }
 
-    private static byte EncodeGen5(Effectiveness e) => e switch
+    private static byte EncodeGen5(Effectiveness e)
     {
-        Effectiveness.Immune => 0,
-        Effectiveness.NotVery => 2,
-        Effectiveness.Super => 8,
-        _ => 4,
-    };
+        return e switch
+        {
+            Effectiveness.Immune => 0,
+            Effectiveness.NotVery => 2,
+            Effectiveness.Super => 8,
+            _ => 4,
+        };
+    }
 
     private static TypeChart? LoadGen5(RomProject p)
     {
@@ -543,7 +579,10 @@ public sealed class TypeChart
 
     /// <summary>"Ignored by Foresight" entries for a new combination: Normal/Fighting immunities against
     /// Ghost.</summary>
-    private static bool ForesightRule(int atk, int def) => def == Gen4Ghost && atk is Gen4Normal or Gen4Fighting;
+    private static bool ForesightRule(int atk, int def)
+    {
+        return def == Gen4Ghost && atk is Gen4Normal or Gen4Fighting;
+    }
 
     /// <summary>
     /// Rebuilds the Gen 4 list from the matrix: original entries stay in place (bytes unchanged if their

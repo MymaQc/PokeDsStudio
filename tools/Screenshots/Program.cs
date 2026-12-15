@@ -70,7 +70,11 @@ Pump();
 
 TabControl tabs = window.GetVisualDescendantsOfType<TabControl>().First();
 string[]? only = Environment.GetEnvironmentVariable("POKEDS_TABS")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-bool Wanted(string header) => only is null || only.Contains(header, StringComparer.OrdinalIgnoreCase);
+bool Wanted(string header)
+{
+    return only is null || only.Contains(header, StringComparer.OrdinalIgnoreCase);
+}
+
 for (int i = 0; i < tabs.ItemCount; i++)
 {
     if (tabs.Items[i] is not TabItem { IsEnabled: true } item || !Wanted($"{item.Header}"))
@@ -126,7 +130,7 @@ if (vm.MapEditor is { } maps && Wanted("Cartes"))
     }
 
     maps.SelectedMarker = maps.Markers.FirstOrDefault(m => m.IsVisible && m.Kind == MapMarkerViewModel.Category.Npc)
-                          ?? maps.Markers.FirstOrDefault(m => m.IsVisible);
+        ?? maps.Markers.FirstOrDefault(m => m.IsVisible);
     Pump(600);
     SaveFrame("cartes-selection");
     if (maps.Markers.FirstOrDefault(m => m.IsVisible && m.IsWarp && m.CanGoToDestination) is { } warp)
@@ -262,8 +266,10 @@ void SaveFrame(string name)
 
 internal static class VisualExtensions
 {
-    public static IEnumerable<T> GetVisualDescendantsOfType<T>(this Avalonia.Visual root) =>
-        Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(root).OfType<T>();
+    public static IEnumerable<T> GetVisualDescendantsOfType<T>(this Avalonia.Visual root)
+    {
+        return Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(root).OfType<T>();
+    }
 }
 
 /// <summary>
@@ -273,7 +279,10 @@ internal static class VisualExtensions
 internal static class Scenario
 {
     /// <summary>Choice made in a list: the 26th item, or the second-to-last of a short list.</summary>
-    private static int Pick(int count) => Math.Min(25, count - 2);
+    private static int Pick(int count)
+    {
+        return Math.Min(25, count - 2);
+    }
 
     public static int Run(MainWindowViewModel vm, MainWindow window, string rom, string outDir, Action<Task> wait, Action<int> pump)
     {
@@ -322,8 +331,8 @@ internal static class Scenario
 
         // Browsing all the tabs without modifying anything must not create any restore point.
         foreach (string h in new[] { "Pokémon", "Textes", "Évolutions et attaques", "Dresseurs", "Rencontres", "Cartes", "Capacités",
-                     "CT / CS", "Objets", "Objets trouvés", "Boutiques", "Pokémon fixes", "Échanges", "Tuteurs", "Table des types",
-                     "Retouches", "Randomizer", "Comparaison", "Accueil" })
+            "CT / CS", "Objets", "Objets trouvés", "Boutiques", "Pokémon fixes", "Échanges", "Tuteurs", "Table des types",
+            "Retouches", "Randomizer", "Comparaison", "Accueil" })
         {
             SelectTab(h);
         }
@@ -493,7 +502,7 @@ internal static class Scenario
         Check(vm.TweaksEditor?.SelectedShiny?.Odds == 4096, $"project reopened: {vm.TweaksEditor?.ShinyStatus}");
         Check(vm.TweaksEditor?.SelectedExperience?.Percent == 200, "project reopened: experience ×2");
         Check((!isInstantTextSupported || vm.TweaksEditor!.IsInstantTextEnabled) && (!areTmsSupported || vm.TweaksEditor!.AreReusableTmsEnabled)
-              && (!isDexSupported || vm.TweaksEditor!.IsNationalDexEnabled),
+            && (!isDexSupported || vm.TweaksEditor!.IsNationalDexEnabled),
             "project reopened: instant text, reusable TMs, National Pokédex");
         Check(!areCapsSupported || vm.TweaksEditor!.AreLevelCapsEnabled && vm.TweaksEditor.LevelCaps[0].Level == 15,
             "project reopened: level caps");
@@ -523,7 +532,11 @@ internal static class Scenario
         if (vm.TrainerEditor is { } trainerEditor)
         {
             SelectTab("Dresseurs");
-            int[] Levels() => [.. PokeDsStudio.Core.Trainers.TrainerData.LoadTrainers(vm.Project!).SelectMany(t => t.Team).Select(m => m.Level)];
+            int[] Levels()
+            {
+                return [.. PokeDsStudio.Core.Trainers.TrainerData.LoadTrainers(vm.Project!).SelectMany(t => t.Team).Select(m => m.Level)];
+            }
+
             int[] levels = Levels();
             trainerEditor.ShowCurve = true;
             trainerEditor.CurveEndPercent = 150;
@@ -609,9 +622,13 @@ internal static class Scenario
             SelectTab("Cartes");
             int file = maps.Selected!.Header.EventFile;
             int x0 = marker.X;
-            int Read() => PokeDsStudio.Core.Maps.MapEventFile.Parse(
-                    vm.Project!.GetNarc(PokeDsStudio.Core.Games.GameFile.MapEvents)[file], vm.Project.Game.Generation)
-                .Events.First(e => e.Kind == marker.Event.Kind && e.Index == marker.Event.Index).X;
+            int Read()
+            {
+                return PokeDsStudio.Core.Maps.MapEventFile.Parse(
+                        vm.Project!.GetNarc(PokeDsStudio.Core.Games.GameFile.MapEvents)[file], vm.Project.Game.Generation)
+                    .Events.First(e => e.Kind == marker.Event.Kind && e.Index == marker.Event.Index).X;
+            }
+
             marker.MoveTo(x0 + 1, marker.Y);
             int points = vm.HistoryLabels.Count;
             SelectTab("Accueil");
@@ -622,9 +639,13 @@ internal static class Scenario
             // Duplicate a character, delete the copy, place a hidden item from another map, then undo.
             SelectTab("Cartes");
             maps = vm.MapEditor!;
-            int Count() => PokeDsStudio.Core.Maps.MapEventFile.Parse(
-                vm.Project!.GetNarc(PokeDsStudio.Core.Games.GameFile.MapEvents)[maps.Selected!.Header.EventFile],
-                vm.Project.Game.Generation).Events.Count;
+            int Count()
+            {
+                return PokeDsStudio.Core.Maps.MapEventFile.Parse(
+                    vm.Project!.GetNarc(PokeDsStudio.Core.Games.GameFile.MapEvents)[maps.Selected!.Header.EventFile],
+                    vm.Project.Game.Generation).Events.Count;
+            }
+
             int n0 = Count();
             if (maps.Markers.FirstOrDefault(m => m.IsVisible && m.Kind == MapMarkerViewModel.Category.Npc) is { } npc)
             {
@@ -700,7 +721,7 @@ internal static class Scenario
         Task<string?> testRomTask = vm.ExportTestRomAsync();
         wait(testRomTask);
         Check(testRomTask.Result is { } testRom && File.Exists(testRom)
-              && File.ReadAllBytes(testRom).AsSpan().SequenceEqual(File.ReadAllBytes(romOut)), $"test ROM: {vm.Status}");
+            && File.ReadAllBytes(testRom).AsSpan().SequenceEqual(File.ReadAllBytes(romOut)), $"test ROM: {vm.Status}");
 
         SelectTab("Accueil");
         window.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "scenario-home.png"));

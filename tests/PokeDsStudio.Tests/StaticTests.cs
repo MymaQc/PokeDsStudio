@@ -80,12 +80,18 @@ public class StaticTests
 
     // ------------------------------------------------------------------ Scripts (real ROMs)
 
-    public static TheoryData<string, int> AllRoms => new()
+    public static TheoryData<string, int> AllRoms
     {
-        // ROM, maximum number of files whose decoding partly fails
-        { "diamond", 2 }, { "pearl", 2 }, { "platinum", 5 }, { "heartgold", 2 }, { "soulsilver", 2 },
-        { "black", 60 }, { "white", 60 }, { "black2", 140 }, { "white2", 140 },
-    };
+        get
+        {
+            return new()
+            {
+                // ROM, maximum number of files whose decoding partly fails
+                { "diamond", 2 }, { "pearl", 2 }, { "platinum", 5 }, { "heartgold", 2 }, { "soulsilver", 2 },
+                { "black", 60 }, { "white", 60 }, { "black2", 140 }, { "white2", 140 },
+            };
+        }
+    }
 
     [Theory]
     [MemberData(nameof(AllRoms))]
@@ -150,48 +156,54 @@ public class StaticTests
 
     // ------------------------------------------------------------------ Known values
 
-    public static TheoryData<string, StaticKind, int, int, string> KnownStatics => new()
+    public static TheoryData<string, StaticKind, int, int, string> KnownStatics
     {
-        // ROM, kind, species, level (0 = egg), location (start)
-        { "diamond", StaticKind.Battle, 483, 47, "Spear Pillar" },     // Dialga (variable chosen according to the version)
-        { "pearl", StaticKind.Battle, 484, 47, "Spear Pillar" },       // Palkia
-        { "diamond", StaticKind.Battle, 487, 70, "Turnback Cave" },
-        { "diamond", StaticKind.Battle, 479, 15, "Old Chateau" },      // Rotom
-        { "diamond", StaticKind.Gift, 133, 5, "Hearthome City" },      // Eevee
-        { "diamond", StaticKind.Egg, 447, 0, "Iron Island" },          // Riolu Egg
-        { "heartgold", StaticKind.Battle, 150, 70, "Cerulean Cave" },
-        { "heartgold", StaticKind.Battle, 250, 45, "Bell Tower" },     // Ho-Oh: level in a variable
-        { "heartgold", StaticKind.Battle, 101, 23, "Team Rocket HQ" }, // Electrode (trap)
-        { "heartgold", StaticKind.Gift, 147, 15, "Dragon" },           // Dratini
-        { "heartgold", StaticKind.Gift, 252, 5, "Saffron City" },      // Treecko (choice by variable)
-        { "heartgold", StaticKind.Egg, 179, 0, "Violet City" },        // Mareep Egg
-        { "diamond", StaticKind.Battle, 396, 2, "Lake Verity" },       // Starly, first battle
-        { "diamond", StaticKind.Roaming, 481, 50, "Sinnoh" },          // Mesprit
-        { "diamond", StaticKind.Roaming, 488, 50, "Sinnoh" },          // Cresselia
-        { "pearl", StaticKind.Roaming, 488, 50, "Sinnoh" },
-        { "heartgold", StaticKind.Gift, 1, 5, "Pallet" },              // Kanto starters (shared subroutine)
-        { "heartgold", StaticKind.Gift, 7, 5, "Pallet" },
-        { "heartgold", StaticKind.Roaming, 243, 40, "Johto" },         // Raikou
-        { "heartgold", StaticKind.Roaming, 381, 35, "Kanto" },         // Latios
-        { "soulsilver", StaticKind.Roaming, 380, 35, "Kanto" },
-        { "heartgold", StaticKind.Egg, 175, 0, "Œuf Mystère" },        // Togepi
-        { "black", StaticKind.Roaming, 642, 40, "Unys" },              // Thundurus
-        { "white", StaticKind.Roaming, 641, 40, "Unys" },              // Tornadus
-        { "black", StaticKind.Gift, 566, 25, "Fossile" },              // Archen
-        { "black2", StaticKind.Gift, 566, 25, "Fossile" },
-        { "black2", StaticKind.Gift, 570, 25, "Driftveil" },           // N's Zorua
-        { "black2", StaticKind.Battle, 612, 60, "Nature Preserve" },   // Shiny Haxorus
-        { "black2", StaticKind.Battle, 646, 55, "Giant Chasm" },       // Black and White Kyurem
-        { "black", StaticKind.Battle, 494, 15, "Liberty Garden" },     // Victini
-        { "black", StaticKind.Battle, 571, 25, "Lostlorn Forest" },    // Zoroark
-        { "black", StaticKind.Battle, 643, 50, "N's Castle" },         // Reshiram
-        { "black", StaticKind.Gift, 570, 10, "Castelia City" },        // Zorua
-        { "black", StaticKind.Egg, 636, 0, "Route 18" },               // Larvesta Egg
-        { "black2", StaticKind.Battle, 646, 70, "Giant Chasm" },       // Kyurem
-        { "black2", StaticKind.Battle, 377, 65, "Rock Peak Chamber" }, // Regirock
-        { "black2", StaticKind.Gift, 133, 10, "Castelia City" },       // Eevee
-        { "black2", StaticKind.Egg, 440, 0, "Nacrene" },               // Happiny Egg
-    };
+        get
+        {
+            return new()
+            {
+                // ROM, kind, species, level (0 = egg), location (start)
+                { "diamond", StaticKind.Battle, 483, 47, "Spear Pillar" },     // Dialga (variable chosen according to the version)
+                { "pearl", StaticKind.Battle, 484, 47, "Spear Pillar" },       // Palkia
+                { "diamond", StaticKind.Battle, 487, 70, "Turnback Cave" },
+                { "diamond", StaticKind.Battle, 479, 15, "Old Chateau" },      // Rotom
+                { "diamond", StaticKind.Gift, 133, 5, "Hearthome City" },      // Eevee
+                { "diamond", StaticKind.Egg, 447, 0, "Iron Island" },          // Riolu Egg
+                { "heartgold", StaticKind.Battle, 150, 70, "Cerulean Cave" },
+                { "heartgold", StaticKind.Battle, 250, 45, "Bell Tower" },     // Ho-Oh: level in a variable
+                { "heartgold", StaticKind.Battle, 101, 23, "Team Rocket HQ" }, // Electrode (trap)
+                { "heartgold", StaticKind.Gift, 147, 15, "Dragon" },           // Dratini
+                { "heartgold", StaticKind.Gift, 252, 5, "Saffron City" },      // Treecko (choice by variable)
+                { "heartgold", StaticKind.Egg, 179, 0, "Violet City" },        // Mareep Egg
+                { "diamond", StaticKind.Battle, 396, 2, "Lake Verity" },       // Starly, first battle
+                { "diamond", StaticKind.Roaming, 481, 50, "Sinnoh" },          // Mesprit
+                { "diamond", StaticKind.Roaming, 488, 50, "Sinnoh" },          // Cresselia
+                { "pearl", StaticKind.Roaming, 488, 50, "Sinnoh" },
+                { "heartgold", StaticKind.Gift, 1, 5, "Pallet" },              // Kanto starters (shared subroutine)
+                { "heartgold", StaticKind.Gift, 7, 5, "Pallet" },
+                { "heartgold", StaticKind.Roaming, 243, 40, "Johto" },         // Raikou
+                { "heartgold", StaticKind.Roaming, 381, 35, "Kanto" },         // Latios
+                { "soulsilver", StaticKind.Roaming, 380, 35, "Kanto" },
+                { "heartgold", StaticKind.Egg, 175, 0, "Œuf Mystère" },        // Togepi
+                { "black", StaticKind.Roaming, 642, 40, "Unys" },              // Thundurus
+                { "white", StaticKind.Roaming, 641, 40, "Unys" },              // Tornadus
+                { "black", StaticKind.Gift, 566, 25, "Fossile" },              // Archen
+                { "black2", StaticKind.Gift, 566, 25, "Fossile" },
+                { "black2", StaticKind.Gift, 570, 25, "Driftveil" },           // N's Zorua
+                { "black2", StaticKind.Battle, 612, 60, "Nature Preserve" },   // Shiny Haxorus
+                { "black2", StaticKind.Battle, 646, 55, "Giant Chasm" },       // Black and White Kyurem
+                { "black", StaticKind.Battle, 494, 15, "Liberty Garden" },     // Victini
+                { "black", StaticKind.Battle, 571, 25, "Lostlorn Forest" },    // Zoroark
+                { "black", StaticKind.Battle, 643, 50, "N's Castle" },         // Reshiram
+                { "black", StaticKind.Gift, 570, 10, "Castelia City" },        // Zorua
+                { "black", StaticKind.Egg, 636, 0, "Route 18" },               // Larvesta Egg
+                { "black2", StaticKind.Battle, 646, 70, "Giant Chasm" },       // Kyurem
+                { "black2", StaticKind.Battle, 377, 65, "Rock Peak Chamber" }, // Regirock
+                { "black2", StaticKind.Gift, 133, 10, "Castelia City" },       // Eevee
+                { "black2", StaticKind.Egg, 440, 0, "Nacrene" },               // Happiny Egg
+            };
+        }
+    }
 
     [Theory]
     [MemberData(nameof(KnownStatics))]

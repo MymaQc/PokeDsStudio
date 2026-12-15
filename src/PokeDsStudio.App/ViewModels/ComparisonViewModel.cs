@@ -94,21 +94,72 @@ public partial class ComparisonViewModel : ObservableObject
         }
     }
 
-    public string ToMarkdown() => RomDiff.ToMarkdown(_groups, $"Comparaison avec {Path.GetFileName(_project.SourcePath)}");
-    public bool HasResult => _groups.Count > 0;
+    public string ToMarkdown()
+    {
+        return RomDiff.ToMarkdown(_groups, $"Comparaison avec {Path.GetFileName(_project.SourcePath)}");
+    }
+
+    public bool HasResult
+    {
+        get
+        {
+            return _groups.Count > 0;
+        }
+    }
 }
 
 public sealed class DiffGroupViewModel(ComparisonViewModel owner, DiffGroup group)
 {
-    public string Name => group.Name;
-    public string Header => $"{group.Name} ({group.Entries.Count})";
+    public string Name
+    {
+        get
+        {
+            return group.Name;
+        }
+    }
+
+    public string Header
+    {
+        get
+        {
+            return $"{group.Name} ({group.Entries.Count})";
+        }
+    }
+
     public IReadOnlyList<DiffEntryViewModel> Entries { get; } = group.Entries.Select(e => new DiffEntryViewModel(owner, e)).ToList();
 }
 
 public sealed class DiffEntryViewModel(ComparisonViewModel owner, DiffEntry entry)
 {
-    public string Title => entry.Title;
-    public IReadOnlyList<string> Changes => entry.Changes;
-    public Bitmap? Icon => owner.Icon(entry.Species);
-    public bool HasIcon => entry.Species > 0;
+    public string Title
+    {
+        get
+        {
+            return entry.Title;
+        }
+    }
+
+    public IReadOnlyList<string> Changes
+    {
+        get
+        {
+            return entry.Changes;
+        }
+    }
+
+    public Bitmap? Icon
+    {
+        get
+        {
+            return owner.Icon(entry.Species);
+        }
+    }
+
+    public bool HasIcon
+    {
+        get
+        {
+            return entry.Species > 0;
+        }
+    }
 }

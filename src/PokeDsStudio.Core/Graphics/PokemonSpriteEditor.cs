@@ -41,12 +41,30 @@ public sealed class PokemonSpriteEditor
     }
 
     /// <summary>True if the ROM has the Pokémon sprite files.</summary>
-    public bool IsSupported => _project.Has(GameFile.PokemonSprites);
+    public bool IsSupported
+    {
+        get
+        {
+            return _project.Has(GameFile.PokemonSprites);
+        }
+    }
 
-    private bool IsGen4 => _project.Game.Generation == 4;
+    private bool IsGen4
+    {
+        get
+        {
+            return _project.Game.Generation == 4;
+        }
+    }
 
     /// <summary>Expected size of imported/exported images.</summary>
-    public (int Width, int Height) SheetSize => IsGen4 ? (160, 80) : (96, 96);
+    public (int Width, int Height) SheetSize
+    {
+        get
+        {
+            return IsGen4 ? (160, 80) : (96, 96);
+        }
+    }
 
     // ------------------------------------------------------------------ Low-level reading
 
@@ -82,10 +100,16 @@ public sealed class PokemonSpriteEditor
         }
     }
 
-    private static byte[] Unpack(byte[] data) => GraphicsFile.Unpack(data);
+    private static byte[] Unpack(byte[] data)
+    {
+        return GraphicsFile.Unpack(data);
+    }
 
     /// <summary>Recompresses with the same format as the original (LZ10/LZ11), or not at all.</summary>
-    private static byte[] Repack(byte[] original, byte[] data) => GraphicsFile.Repack(original, data);
+    private static byte[] Repack(byte[] original, byte[] data)
+    {
+        return GraphicsFile.Repack(original, data);
+    }
 
     /// <summary>Decodable NCGR (decrypted in Gen 4, split into OAM blocks in Gen 5) and its indices.</summary>
     private (Ncgr Layout, byte[] Indices) ReadGraphics(byte[] file)
@@ -266,14 +290,28 @@ public sealed class PokemonSpriteEditor
     // ------------------------------------------------------------------ Animation (Gen 5)
 
     /// <summary>Size of the sheet of animated pieces (Gen 5).</summary>
-    public static (int Width, int Height) SheetAnimated => (256, 128);
+    public static (int Width, int Height) SheetAnimated
+    {
+        get
+        {
+            return (256, 128);
+        }
+    }
 
     /// <summary>True if the game is Gen 5, whose sprites have an animated sheet.</summary>
-    public bool HasAnimatedSheet => !IsGen4;
+    public bool HasAnimatedSheet
+    {
+        get
+        {
+            return !IsGen4;
+        }
+    }
 
     /// <summary>Animated sheet matching a still image: two files further.</summary>
-    private static int AnimatedIndex(Narc narc, int stillIndex) =>
-        stillIndex + 2 < narc.Count && narc[stillIndex + 2].Length > 0 ? stillIndex + 2 : throw new InvalidDataException("Ce sprite n'a pas de planche animée.");
+    private static int AnimatedIndex(Narc narc, int stillIndex)
+    {
+        return stillIndex + 2 < narc.Count && narc[stillIndex + 2].Length > 0 ? stillIndex + 2 : throw new InvalidDataException("Ce sprite n'a pas de planche animée.");
+    }
 
     /// <summary>Animated sprite, or null if there is none.</summary>
     public AnimatedSprite? GetAnimation(int species, bool isBack, bool isShiny = false, bool isFemale = false)
@@ -410,7 +448,11 @@ public sealed class PokemonSpriteEditor
         {
             int j = NcgrEncoding.Nearest(reference, newNormal[i]) + 1;
             uint c = newNormal[i];
-            int Shift(int ch) => Math.Clamp((int)((c >> ch) & 0xFF) + (int)((oldShiny[j] >> ch) & 0xFF) - (int)((oldNormal[j] >> ch) & 0xFF), 0, 255);
+            int Shift(int ch)
+            {
+                return Math.Clamp((int)((c >> ch) & 0xFF) + (int)((oldShiny[j] >> ch) & 0xFF) - (int)((oldNormal[j] >> ch) & 0xFF), 0, 255);
+            }
+
             result.Add(NcgrEncoding.ToDsColor((uint)Shift(0) | (uint)Shift(8) << 8 | (uint)Shift(16) << 16 | 0xFF000000));
         }
 

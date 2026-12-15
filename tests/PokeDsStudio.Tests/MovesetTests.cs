@@ -8,7 +8,10 @@ namespace PokeDsStudio.Tests;
 /// <summary>Level-up moves, evolutions and Egg moves.</summary>
 public class MovesetTests
 {
-    private static byte[] Hex(string s) => Convert.FromHexString(s);
+    private static byte[] Hex(string s)
+    {
+        return Convert.FromHexString(s);
+    }
 
     // ------------------------------------------------------------------ Unit tests
 
@@ -145,10 +148,16 @@ public class MovesetTests
         return TestRoms.Accept(path);
     }
 
-    public static TheoryData<string> Roms => new()
+    public static TheoryData<string> Roms
     {
-        "diamond", "pearl", "platinum", "heartgold", "soulsilver", "black", "white", "black2", "white2",
-    };
+        get
+        {
+            return new()
+            {
+                "diamond", "pearl", "platinum", "heartgold", "soulsilver", "black", "white", "black2", "white2",
+            };
+        }
+    }
 
     [Theory]
     [MemberData(nameof(Roms))]

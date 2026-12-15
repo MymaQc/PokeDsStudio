@@ -6,10 +6,16 @@ namespace PokeDsStudio.Tests;
 
 public class CompressionTests
 {
-    public static TheoryData<int, int> Samples => new()
+    public static TheoryData<int, int> Samples
     {
-        { 0, 1 }, { 1, 2 }, { 7, 3 }, { 100, 4 }, { 5000, 5 }, { 70_000, 6 }, { 300_000, 7 },
-    };
+        get
+        {
+            return new()
+            {
+                { 0, 1 }, { 1, 2 }, { 7, 3 }, { 100, 4 }, { 5000, 5 }, { 70_000, 6 }, { 300_000, 7 },
+            };
+        }
+    }
 
     /// <summary>Half-random, half-repetitive data (like real game code/data).</summary>
     internal static byte[] MakeData(int length, int seed)
@@ -24,12 +30,17 @@ public class CompressionTests
             switch (mode)
             {
                 case 0:
+                {
                     rng.NextBytes(data.AsSpan(i, run));
                     break;
+                }
                 case 1:
+                {
                     data.AsSpan(i, run).Fill((byte)rng.Next(256));
                     break;
+                }
                 case 2 when i > 16:
+                {
                     int back = rng.Next(1, Math.Min(i, 4000));
                     for (int k = 0; k < run; k++)
                     {
@@ -37,13 +48,16 @@ public class CompressionTests
                     }
 
                     break;
+                }
                 default:
+                {
                     for (int k = 0; k < run; k++)
                     {
                         data[i + k] = (byte)(k % 7);
                     }
 
                     break;
+                }
             }
 
             i += run;

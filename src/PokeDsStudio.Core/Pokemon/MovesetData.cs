@@ -65,11 +65,17 @@ public static class MovesetData
         switch (project.Game.Family)
         {
             case GameFamily.HeartGoldSoulSilver:
+            {
                 return project.Rom.FileExists("a/2/2/9") ? new("a/2/2/9 (fichier unique)", "a/2/2/9", null, 0, 0) : null;
+            }
             case GameFamily.BlackWhite:
+            {
                 return project.Rom.FileExists("a/1/2/3") ? new("a/1/2/3 (une entrée par espèce)", "a/1/2/3", null, 0, 0) : null;
+            }
             case GameFamily.Black2White2:
+            {
                 return project.Rom.FileExists("a/1/2/4") ? new("a/1/2/4 (une entrée par espèce)", "a/1/2/4", null, 0, 0) : null;
+            }
         }
 
         // DP / Platinum: the table is in an overlay. Overlay 5 is tried first (DP), then all the others.

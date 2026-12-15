@@ -35,15 +35,21 @@ public sealed class TrainerSpriteEditor
     internal static readonly (int, int, int, int)[] s_poseBlocks = [(0, 0, 8, 8), (8, 0, 2, 8), (0, 8, 4, 2), (4, 8, 4, 2), (8, 8, 2, 2)];
 
     /// <summary>Archives containing the sprites; in Gen 5, the backs archive exists in two identical copies.</summary>
-    internal static string[] PathsOf(RomProject project, bool isBack) => project.Game.Family switch
+    internal static string[] PathsOf(RomProject project, bool isBack)
     {
-        GameFamily.DiamondPearl or GameFamily.Platinum => [isBack ? "poketool/trgra/trbgra.narc" : "poketool/trgra/trfgra.narc"],
-        GameFamily.HeartGoldSoulSilver => [isBack ? "a/0/0/6" : "a/0/5/8"],
-        GameFamily.BlackWhite => isBack ? ["a/0/7/3", "a/0/6/4"] : ["a/0/7/2"],
-        _ => isBack ? ["a/0/7/2", "a/0/6/3"] : ["a/0/7/1"],
-    };
+        return project.Game.Family switch
+        {
+            GameFamily.DiamondPearl or GameFamily.Platinum => [isBack ? "poketool/trgra/trbgra.narc" : "poketool/trgra/trfgra.narc"],
+            GameFamily.HeartGoldSoulSilver => [isBack ? "a/0/0/6" : "a/0/5/8"],
+            GameFamily.BlackWhite => isBack ? ["a/0/7/3", "a/0/6/4"] : ["a/0/7/2"],
+            _ => isBack ? ["a/0/7/2", "a/0/6/3"] : ["a/0/7/1"],
+        };
+    }
 
-    private string[] Paths(bool isBack) => PathsOf(_project, isBack);
+    private string[] Paths(bool isBack)
+    {
+        return PathsOf(_project, isBack);
+    }
 
     /// <summary>Number of files per sprite, or 0 if the archive is not recognized.</summary>
     internal static int PerSprite(RomProject project, Narc narc)
@@ -99,9 +105,18 @@ public sealed class TrainerSpriteEditor
     }
 
     /// <summary>True if the sprite has a separate animated sheet (Gen 5).</summary>
-    public bool HasAnimatedSheet => _project.Game.Generation == 5;
+    public bool HasAnimatedSheet
+    {
+        get
+        {
+            return _project.Game.Generation == 5;
+        }
+    }
 
-    private static byte[] Unpack(byte[] data) => GraphicsFile.Unpack(data);
+    private static byte[] Unpack(byte[] data)
+    {
+        return GraphicsFile.Unpack(data);
+    }
 
     private static (Narc, int) At((Narc Narc, int Per) archive, int index)
     {
@@ -128,14 +143,17 @@ public sealed class TrainerSpriteEditor
         return a.Count(v => v == 0) >= b.Count(v => v == 0) ? (a, true) : (b, false);
     }
 
-    private static Ncgr Scan(Ncgr source, byte[] plain) => new()
+    private static Ncgr Scan(Ncgr source, byte[] plain)
     {
-        TilesWide = source.TilesWide,
-        TilesTall = source.TilesTall,
-        BitDepth = source.BitDepth,
-        IsScanned = true,
-        Data = plain,
-    };
+        return new()
+        {
+            TilesWide = source.TilesWide,
+            TilesTall = source.TilesTall,
+            BitDepth = source.BitDepth,
+            IsScanned = true,
+            Data = plain,
+        };
+    }
 
     /// <summary>80x80 poses stored in tiles one after another → a single-row sheet.</summary>
     private static byte[] ReadPoses(Ncgr source, out int count)
@@ -151,14 +169,17 @@ public sealed class TrainerSpriteEditor
         return sheet;
     }
 
-    private static Ncgr PoseLayout(Ncgr source, int at, int size) => new()
+    private static Ncgr PoseLayout(Ncgr source, int at, int size)
     {
-        TilesWide = Pose / 8,
-        TilesTall = Pose / 8,
-        BitDepth = source.BitDepth,
-        Data = source.Data.AsSpan(at, size).ToArray(),
-        Blocks = s_poseBlocks,
-    };
+        return new()
+        {
+            TilesWide = Pose / 8,
+            TilesTall = Pose / 8,
+            BitDepth = source.BitDepth,
+            Data = source.Data.AsSpan(at, size).ToArray(),
+            Blocks = s_poseBlocks,
+        };
+    }
 
     private static void PutPose(byte[] sheet, int count, int index, ReadOnlySpan<byte> pose)
     {
@@ -181,7 +202,13 @@ public sealed class TrainerSpriteEditor
 
     private sealed record Picture(int Width, int Height, byte[] Indices, int BitDepth, uint[] Palette)
     {
-        public bool IsEmpty => Array.TrueForAll(Indices, i => i == 0);
+        public bool IsEmpty
+        {
+            get
+            {
+                return Array.TrueForAll(Indices, i => i == 0);
+            }
+        }
     }
 
     private static Picture Read(Narc narc, int first, int per, bool isAnimatedSheet)
@@ -191,10 +218,15 @@ public sealed class TrainerSpriteEditor
         switch (per)
         {
             case 2:
+            {
                 return new Picture(graphics.Width, graphics.Height, Scan(graphics, Decrypt(graphics.Data).Plain).GetIndices(), graphics.BitDepth, palette);
+            }
             case 8 when isAnimatedSheet:
+            {
                 return new Picture(graphics.Width, graphics.Height, graphics.GetIndices(), graphics.BitDepth, palette);
+            }
             default:
+            {
                 byte[] sheet = ReadPoses(graphics, out int count);
                 if (count == 0)
                 {
@@ -202,6 +234,7 @@ public sealed class TrainerSpriteEditor
                 }
 
                 return new Picture(count * Pose, Pose, sheet, graphics.BitDepth, palette);
+            }
         }
     }
 

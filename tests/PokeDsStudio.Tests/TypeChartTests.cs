@@ -15,12 +15,14 @@ public class TypeChartTests
         return TestRoms.Accept(path);
     }
 
-    private static RomProject Reload(RomProject p) =>
-        RomProject.FromRom(p.SourcePath, RomTestTools.Reload(p.Rom));
+    private static RomProject Reload(RomProject p)
+    {
+        return RomProject.FromRom(p.SourcePath, RomTestTools.Reload(p.Rom));
+    }
 
     private static readonly string[] s_gen5Order =
         ["Normal", "Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", "Ghost", "Steel",
-         "Fire", "Water", "Grass", "Electric", "Psychic", "Ice", "Dragon", "Dark"];
+            "Fire", "Water", "Grass", "Electric", "Psychic", "Ice", "Dragon", "Dark"];
 
     /// <summary>Identifier of a type: in Gen 4, "???" (9) is inserted before Fire.</summary>
     private static int Id(int gen, string name)
@@ -51,8 +53,9 @@ public class TypeChartTests
         Steel: Fire ½, Water ½, Electric ½, Ice 2, Rock 2, Steel ½
         """);
 
-    private static (string, string, Effectiveness)[] Parse(string text) =>
-        text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    private static (string, string, Effectiveness)[] Parse(string text)
+    {
+        return text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .SelectMany(line =>
             {
                 string[] parts = line.Split(':');
@@ -63,9 +66,12 @@ public class TypeChartTests
                     return (parts[0].Trim(), kv[0], e);
                 });
             }).ToArray();
+    }
 
-    private static Effectiveness Expected(string atk, string def) =>
-        s_reference.FirstOrDefault(r => r.Atk == atk && r.Def == def) is { Atk: not null } r ? r.E : Effectiveness.Normal;
+    private static Effectiveness Expected(string atk, string def)
+    {
+        return s_reference.FirstOrDefault(r => r.Atk == atk && r.Def == def) is { Atk: not null } r ? r.E : Effectiveness.Normal;
+    }
 
     private static Effectiveness[,] Snapshot(TypeChart c)
     {
@@ -82,8 +88,10 @@ public class TypeChartTests
         return m;
     }
 
-    private static byte[] Module(RomProject p, int overlay) =>
-        overlay < 0 ? EncounterLocations.DecompressedArm9Copy(p.Rom) : p.Rom.GetOverlay(overlay);
+    private static byte[] Module(RomProject p, int overlay)
+    {
+        return overlay < 0 ? EncounterLocations.DecompressedArm9Copy(p.Rom) : p.Rom.GetOverlay(overlay);
+    }
 
     [Theory]
     [InlineData("diamond", 11, 0x30DB8, 2)]

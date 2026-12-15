@@ -26,21 +26,33 @@ public class RealRomTests
     }
 
     /// <summary>File names of the games only (first column of <see cref="Games"/>).</summary>
-    public static TheoryData<string> GameNames => [.. Games.Select(g => (string)g[0])];
-
-    public static TheoryData<string, string, string, string> Games => new()
+    public static TheoryData<string> GameNames
     {
-        // ROM, name no. 1, name no. 25, type no. 0
-        { "diamond", "BULBASAUR", "PIKACHU", "NORMAL" },
-        { "pearl", "BULBASAUR", "PIKACHU", "NORMAL" },
-        { "platinum", "BULBASAUR", "PIKACHU", "NORMAL" },
-        { "heartgold", "BULBASAUR", "PIKACHU", "NORMAL" },
-        { "soulsilver", "BULBASAUR", "PIKACHU", "NORMAL" },
-        { "black", "Bulbasaur", "Pikachu", "Normal" },
-        { "white", "Bulbasaur", "Pikachu", "Normal" },
-        { "black2", "Bulbasaur", "Pikachu", "NORMAL" },
-        { "white2", "Bulbasaur", "Pikachu", "NORMAL" },
-    };
+        get
+        {
+            return [.. Games.Select(g => (string)g[0])];
+        }
+    }
+
+    public static TheoryData<string, string, string, string> Games
+    {
+        get
+        {
+            return new()
+            {
+                // ROM, name no. 1, name no. 25, type no. 0
+                { "diamond", "BULBASAUR", "PIKACHU", "NORMAL" },
+                { "pearl", "BULBASAUR", "PIKACHU", "NORMAL" },
+                { "platinum", "BULBASAUR", "PIKACHU", "NORMAL" },
+                { "heartgold", "BULBASAUR", "PIKACHU", "NORMAL" },
+                { "soulsilver", "BULBASAUR", "PIKACHU", "NORMAL" },
+                { "black", "Bulbasaur", "Pikachu", "Normal" },
+                { "white", "Bulbasaur", "Pikachu", "Normal" },
+                { "black2", "Bulbasaur", "Pikachu", "NORMAL" },
+                { "white2", "Bulbasaur", "Pikachu", "NORMAL" },
+            };
+        }
+    }
 
     [Theory]
     [MemberData(nameof(Games))]

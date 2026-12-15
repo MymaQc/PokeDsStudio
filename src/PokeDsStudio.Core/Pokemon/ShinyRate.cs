@@ -42,7 +42,10 @@ public static class ShinyRate
     public sealed record Site(int Offset, int Register, bool IsShinyBranch, int Threshold);
 
     /// <summary>Returns true if the game's ARM9 contains a shiny check that can be patched.</summary>
-    public static bool IsSupported(RomProject p) => FindSites(Arm9(p)).Any(s => !s.IsShinyBranch);
+    public static bool IsSupported(RomProject p)
+    {
+        return FindSites(Arm9(p)).Any(s => !s.IsShinyBranch);
+    }
 
     /// <summary>Current rate (1 chance in N), or null if the test cannot be found in this ROM.</summary>
     public static int? GetOdds(RomProject p)
@@ -81,7 +84,10 @@ public static class ShinyRate
         return sites.Count;
     }
 
-    private static byte[] Arm9(RomProject p) => EncounterLocations.DecompressedArm9Copy(p.Rom);
+    private static byte[] Arm9(RomProject p)
+    {
+        return EncounterLocations.DecompressedArm9Copy(p.Rom);
+    }
 
     // ------------------------------------------------------------------ Thumb pattern
 
@@ -171,5 +177,8 @@ public static class ShinyRate
         BinaryPrimitives.WriteUInt16LittleEndian(arm9.AsSpan(site.Offset + 2), (ushort)(0xD000 | cond << 8 | target));
     }
 
-    private static int U16(byte[] a, int o) => BinaryPrimitives.ReadUInt16LittleEndian(a.AsSpan(o));
+    private static int U16(byte[] a, int o)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(a.AsSpan(o));
+    }
 }

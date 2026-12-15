@@ -17,7 +17,13 @@ public class RomDiffTests
         return TestRoms.Accept(path);
     }
 
-    public static TheoryData<string> Roms => new() { "diamond", "pearl", "platinum", "heartgold", "soulsilver", "black", "white", "black2", "white2" };
+    public static TheoryData<string> Roms
+    {
+        get
+        {
+            return new() { "diamond", "pearl", "platinum", "heartgold", "soulsilver", "black", "white", "black2", "white2" };
+        }
+    }
 
     [Theory]
     [MemberData(nameof(Roms))]

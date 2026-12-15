@@ -25,23 +25,35 @@ public class FieldItemTests
         return TestRoms.Accept(path);
     }
 
-    public static TheoryData<string> Roms => new()
+    public static TheoryData<string> Roms
     {
-        "diamond", "pearl", "platinum", "heartgold", "soulsilver", "black", "white", "black2", "white2",
-    };
+        get
+        {
+            return new()
+            {
+                "diamond", "pearl", "platinum", "heartgold", "soulsilver", "black", "white", "black2", "white2",
+            };
+        }
+    }
 
-    public static TheoryData<string, int, int, int, int, int, string> Known => new()
+    public static TheoryData<string, int, int, int, int, int, string> Known
     {
-        // ROM, number of visible items, number of hidden items, index of a visible item, that item, hidden item #0,
-        // location of the visible item
-        { "diamond", 255, 229, 1, 17, 111, "Route 202" },     // Potion (Route 202), Odd Keystone
-        { "pearl", 255, 229, 1, 17, 111, "Route 202" },
-        { "heartgold", 255, 231, 0, 17, 17, "Route 29" },     // Potion (Route 29), Potion (New Bark Town)
-        { "soulsilver", 255, 231, 0, 17, 17, "Route 29" },
-        { "black", 306, 177, 267, 4, 580, "Route 2" },        // Poké Ball (Route 2), Balm Mushroom
-        { "white", 306, 177, 267, 4, 580, "Route 2" },
-        { "black2", 400, 213, 0, 380, 51, "Aspertia City" },  // TM53 (Aspertia City), PP Up
-    };
+        get
+        {
+            return new()
+            {
+                // ROM, number of visible items, number of hidden items, index of a visible item, that item, hidden item #0,
+                // location of the visible item
+                { "diamond", 255, 229, 1, 17, 111, "Route 202" },     // Potion (Route 202), Odd Keystone
+                { "pearl", 255, 229, 1, 17, 111, "Route 202" },
+                { "heartgold", 255, 231, 0, 17, 17, "Route 29" },     // Potion (Route 29), Potion (New Bark Town)
+                { "soulsilver", 255, 231, 0, 17, 17, "Route 29" },
+                { "black", 306, 177, 267, 4, 580, "Route 2" },        // Poké Ball (Route 2), Balm Mushroom
+                { "white", 306, 177, 267, 4, 580, "Route 2" },
+                { "black2", 400, 213, 0, 380, 51, "Aspertia City" },  // TM53 (Aspertia City), PP Up
+            };
+        }
+    }
 
     [Theory]
     [MemberData(nameof(Known))]
@@ -185,25 +197,31 @@ public class FieldItemTests
         switch (project.Game.Family)
         {
             case GameFamily.Black2White2:
+            {
                 Assert.Null(ShopSet.UnsupportedReason(project));
                 Assert.NotNull(shops);
                 Assert.Equal(32, shops.Shops.Count);
                 Assert.Equal([ItemCatalog.PokeBall, ItemCatalog.Potion], shops.Shops[0].Entries.Select(e => e.Item));
                 Assert.Equal(19, shops.Shops[5].Entries.Count);
                 break;
+            }
             case GameFamily.BlackWhite:
+            {
                 Assert.NotNull(shops);
                 Assert.Equal(26, shops.Shops.Count);
                 Assert.Equal([ItemCatalog.PokeBall, ItemCatalog.Potion], shops.Shops[0].Entries.Select(e => e.Item));
                 Assert.Equal(19, shops.Shops[5].Entries.Count);
                 break;
+            }
             default:
+            {
                 Assert.NotNull(shops);
                 Shop common = shops.Shops[0];
                 Assert.Equal(Gen4Shops.OriginalCommonItems.Select(i => (int)i), common.Entries.Select(e => e.Item));
                 Assert.All(common.Entries, e => Assert.InRange(e.Badges ?? -1, 0, 8));
                 Assert.Equal([146, 14], shops.Shops[1].Entries.Select(e => e.Item)); // Air Mail, Heal Ball
                 break;
+            }
         }
         // Without modification, saving touches nothing.
         byte[] arm9 = project.Rom.Arm9;

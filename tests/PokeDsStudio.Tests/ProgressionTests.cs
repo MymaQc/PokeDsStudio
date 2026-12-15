@@ -202,7 +202,11 @@ public class ProgressionTests
         ushort give = p.Game.Generation == 5 ? (ushort)0xB5 : p.Game.Family == GameFamily.HeartGoldSoulSilver ? (ushort)0x7D : (ushort)0x7B;
         Assert.Equal(before.Commands.Count(c => c.Opcode == give) + 3, after.Commands.Count(c => c.Opcode == give));
         // All the original commands are still executed, in the same number.
-        ushort[] Others(ScriptFile f) => [.. f.Commands.Select(c => c.Opcode).Where(o => o != give && o != (p.Game.Generation == 4 ? 0x16 : 0x1E)).Order()];
+        ushort[] Others(ScriptFile f)
+        {
+            return [.. f.Commands.Select(c => c.Opcode).Where(o => o != give && o != (p.Game.Generation == 4 ? 0x16 : 0x1E)).Order()];
+        }
+
         Assert.Equal(Others(before), Others(after));
 
         StartingItem[] second = [new(50, 10)];

@@ -49,7 +49,10 @@ public static class DifficultyMode
     private static readonly byte[] s_freeKey =
         [0x02, 0x29, 0xED, 0xD3, 0x8A, 0x00, 0x81, 0x18, 0x49, 0x69, 0x40, 0x6B, 0x41, 0x40, 0x03, 0x48, 0x80, 0x58, 0x81, 0x42, 0xE4, 0xD0, 0xE5, 0xE7];
 
-    private static byte[] Forced(int mode) => [(byte)mode, 0x20, 0x70, 0x47]; // mov r0, mode ; bx lr
+    private static byte[] Forced(int mode)
+    {
+        return [(byte)mode, 0x20, 0x70, 0x47]; // mov r0, mode ; bx lr
+    }
 
     private static (int Mode, int Key)? Find(RomProject p)
     {
@@ -64,10 +67,16 @@ public static class DifficultyMode
         return modes.Count == 1 && keys.Count == 1 ? (modes[0], keys[0]) : null;
     }
 
-    private static bool Is(byte[] a, int o, byte[] code) => a.AsSpan(o, code.Length).SequenceEqual(code);
+    private static bool Is(byte[] a, int o, byte[] code)
+    {
+        return a.AsSpan(o, code.Length).SequenceEqual(code);
+    }
 
     /// <summary>True if the difficulty code was recognized in this ROM.</summary>
-    public static bool IsSupported(RomProject p) => Find(p) is not null;
+    public static bool IsSupported(RomProject p)
+    {
+        return Find(p) is not null;
+    }
 
     /// <summary>Reads the difficulty setting currently applied to the ROM.</summary>
     public static DifficultySetting Get(RomProject p)

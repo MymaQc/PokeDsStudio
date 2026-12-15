@@ -32,7 +32,13 @@ public sealed class MachineTable
     public ushort[] Moves { get; }
 
     /// <summary>Number of machines in the table.</summary>
-    public int Count => Moves.Length;
+    public int Count
+    {
+        get
+        {
+            return Moves.Length;
+        }
+    }
 
     private MachineTable(int generation, int offset, ushort[] moves)
     {
@@ -42,17 +48,28 @@ public sealed class MachineTable
     }
 
     /// <summary>Returns the number of machines of a generation.</summary>
-    public static int CountFor(int generation) => generation == 4 ? CountGen4 : CountGen5;
+    public static int CountFor(int generation)
+    {
+        return generation == 4 ? CountGen4 : CountGen5;
+    }
 
     /// <summary>True if entry <paramref name="index"/> is an HM.</summary>
-    public bool IsHm(int index) => IsHmIndex(Generation, index);
+    public bool IsHm(int index)
+    {
+        return IsHmIndex(Generation, index);
+    }
 
     /// <summary>Returns true if the machine index is an HM in the given generation.</summary>
-    public static bool IsHmIndex(int generation, int index) =>
-        generation == 4 ? index >= 92 : index is >= 92 and < 98;
+    public static bool IsHmIndex(int generation, int index)
+    {
+        return generation == 4 ? index >= 92 : index is >= 92 and < 98;
+    }
 
     /// <summary>Displayed number of the machine ("CT01", "CS05"…).</summary>
-    public string Label(int index) => LabelFor(Generation, index);
+    public string Label(int index)
+    {
+        return LabelFor(Generation, index);
+    }
 
     /// <summary>Returns the French label of a machine, such as TM or HM with a two-digit number.</summary>
     public static string LabelFor(int generation, int index)

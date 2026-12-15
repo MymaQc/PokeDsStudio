@@ -31,25 +31,67 @@ public sealed class RomHistory
     public int Index { get; private set; }
 
     /// <summary>Number of restore points.</summary>
-    public int Count => _points.Count;
+    public int Count
+    {
+        get
+        {
+            return _points.Count;
+        }
+    }
 
     /// <summary>Labels of all restore points, in order.</summary>
-    public IReadOnlyList<string> Labels => _points.Select(p => p.Label).ToList();
+    public IReadOnlyList<string> Labels
+    {
+        get
+        {
+            return _points.Select(p => p.Label).ToList();
+        }
+    }
 
     /// <summary>ROM state of the current restore point.</summary>
-    public RomState Current => _points[Index].State;
+    public RomState Current
+    {
+        get
+        {
+            return _points[Index].State;
+        }
+    }
 
     /// <summary>True if there is an earlier restore point to go back to.</summary>
-    public bool CanUndo => Index > 0;
+    public bool CanUndo
+    {
+        get
+        {
+            return Index > 0;
+        }
+    }
 
     /// <summary>True if there is a later restore point to go forward to.</summary>
-    public bool CanRedo => Index < _points.Count - 1;
+    public bool CanRedo
+    {
+        get
+        {
+            return Index < _points.Count - 1;
+        }
+    }
 
     /// <summary>What <see cref="Undo"/> would undo (label of the current point).</summary>
-    public string? UndoLabel => CanUndo ? _points[Index].Label : null;
+    public string? UndoLabel
+    {
+        get
+        {
+            return CanUndo ? _points[Index].Label : null;
+        }
+    }
 
     /// <summary>What <see cref="Redo"/> would redo.</summary>
-    public string? RedoLabel => CanRedo ? _points[Index + 1].Label : null;
+    public string? RedoLabel
+    {
+        get
+        {
+            return CanRedo ? _points[Index + 1].Label : null;
+        }
+    }
 
     /// <summary>Incremented on every new point: used to tell whether the project changed since a save.</summary>
     public long Version { get; private set; }
@@ -80,10 +122,16 @@ public sealed class RomHistory
     }
 
     /// <summary>Goes back one restore point and returns the reloaded project; throws if there is none.</summary>
-    public RomProject Undo() => CanUndo ? GoTo(Index - 1) : throw new InvalidOperationException("Rien à annuler.");
+    public RomProject Undo()
+    {
+        return CanUndo ? GoTo(Index - 1) : throw new InvalidOperationException("Rien à annuler.");
+    }
 
     /// <summary>Goes forward one restore point and returns the reloaded project; throws if there is none.</summary>
-    public RomProject Redo() => CanRedo ? GoTo(Index + 1) : throw new InvalidOperationException("Rien à rétablir.");
+    public RomProject Redo()
+    {
+        return CanRedo ? GoTo(Index + 1) : throw new InvalidOperationException("Rien à rétablir.");
+    }
 
     /// <summary>Goes back to point <paramref name="index"/> and returns the matching project.</summary>
     public RomProject GoTo(int index)
@@ -100,7 +148,9 @@ public sealed class RomHistory
     private RomState Capture(RomProject project, RomState? previous)
     {
         // A file that was rewritten but is identical to the source is not a change (compared on disk, on demand).
-        using SourceRomReader? source = File.Exists(_sourcePath) ? new SourceRomReader(_sourcePath) : null;
-        return RomState.Capture(project.Rom, previous, source is null ? null : source.Read);
+        using (SourceRomReader? source = File.Exists(_sourcePath) ? new SourceRomReader(_sourcePath) : null)
+        {
+            return RomState.Capture(project.Rom, previous, source is null ? null : source.Read);
+        }
     }
 }

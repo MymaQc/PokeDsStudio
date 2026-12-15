@@ -17,10 +17,19 @@ public sealed class FacilityPokemonStep : IRandomizerStep
     private static readonly HashSet<int> s_banned = [0, 165];
 
     /// <inheritdoc />
-    public string Name => "Installations de combat";
+    public string Name
+    {
+        get
+        {
+            return "Installations de combat";
+        }
+    }
 
     /// <inheritdoc />
-    public bool IsEnabled(RandomizerSettings s) => s.ShouldRandomizeFacilityPokemon;
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.ShouldRandomizeFacilityPokemon;
+    }
 
     /// <inheritdoc />
     public void Apply(RandomizerContext ctx)

@@ -39,16 +39,22 @@ public static class TrainerData
 
     /// <summary>Trainer names (same index as the trainers). Editable, then
     /// <see cref="MarkTrainerNamesDirty"/>.</summary>
-    public static Text.TextBank TrainerNames(this RomProject project) =>
-        project.GetText(project.TextBanks.TrainerNames);
+    public static Text.TextBank TrainerNames(this RomProject project)
+    {
+        return project.GetText(project.TextBanks.TrainerNames);
+    }
 
     /// <summary>Marks the trainer name text bank as modified so it is saved.</summary>
-    public static void MarkTrainerNamesDirty(this RomProject project) =>
+    public static void MarkTrainerNamesDirty(this RomProject project)
+    {
         project.MarkTextDirty(project.TextBanks.TrainerNames);
+    }
 
     /// <summary>Returns the trainer class names, indexed by class number.</summary>
-    public static IReadOnlyList<string> TrainerClassNames(this RomProject project) =>
-        project.GetText(project.TextBanks.TrainerClasses).Lines;
+    public static IReadOnlyList<string> TrainerClassNames(this RomProject project)
+    {
+        return project.GetText(project.TextBanks.TrainerClasses).Lines;
+    }
 
     /// <summary>Maximum number of items a trainer can use in battle.</summary>
     public const int MaxTrainerItems = 4;

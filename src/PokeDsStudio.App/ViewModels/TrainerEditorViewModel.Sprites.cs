@@ -9,7 +9,14 @@ namespace PokeDsStudio.App.ViewModels;
 public partial class TrainerEditorViewModel
 {
     private TrainerSpriteEditor? _spriteEditor;
-    private TrainerSpriteEditor SpriteEditor => _spriteEditor ??= new TrainerSpriteEditor(_project, TrainerSprites);
+
+    private TrainerSpriteEditor SpriteEditor
+    {
+        get
+        {
+            return _spriteEditor ??= new TrainerSpriteEditor(_project, TrainerSprites);
+        }
+    }
 
     /// <summary>False: front sprite of the class; true: back sprite no. <see cref="BackIndex"/>.</summary>
     [ObservableProperty] private bool _isSpriteBack;
@@ -18,21 +25,79 @@ public partial class TrainerEditorViewModel
     [ObservableProperty] private bool _isSpriteAnimated = true;
     [ObservableProperty] private string _spriteStatus = "";
 
-    public bool HasAnimations => SpriteEditor.HasAnimatedSheet;
-    public bool CanEditSprites => TrainerSprites.Count > 0;
-    public IReadOnlyList<string> BackNames => field ??= Enumerable.Range(0, SpriteEditor.Count(true))
-        .Select(i => i switch { 0 => "Dos 0 (héros)", 1 => "Dos 1 (héroïne)", _ => $"Dos {i}" }).ToList();
+    public bool HasAnimations
+    {
+        get
+        {
+            return SpriteEditor.HasAnimatedSheet;
+        }
+    }
 
-    private int SpriteIndex => IsSpriteBack ? BackIndex : Selected is { } e ? TrainerSprites.SpriteIndexOf(e.Data.Class) : -1;
+    public bool CanEditSprites
+    {
+        get
+        {
+            return TrainerSprites.Count > 0;
+        }
+    }
 
-    public Bitmap? EditedSprite => SpriteIndex < 0 ? null : Imaging.ToBitmap(SpriteEditor.GetPicture(IsSpriteBack, SpriteIndex));
-    public AnimatedSprite? EditedAnimation => IsSpriteAnimated && HasAnimations && SpriteIndex >= 0 ? SpriteEditor.GetAnimation(IsSpriteBack, SpriteIndex) : null;
-    public bool IsAnimationVisible => EditedAnimation is not null;
+    public IReadOnlyList<string> BackNames
+    {
+        get
+        {
+            return field ??= Enumerable.Range(0, SpriteEditor.Count(true))
+                .Select(i => i switch { 0 => "Dos 0 (héros)", 1 => "Dos 1 (héroïne)", _ => $"Dos {i}" }).ToList();
+        }
+    }
+
+    private int SpriteIndex
+    {
+        get
+        {
+            return IsSpriteBack ? BackIndex : Selected is { } e ? TrainerSprites.SpriteIndexOf(e.Data.Class) : -1;
+        }
+    }
+
+    public Bitmap? EditedSprite
+    {
+        get
+        {
+            return SpriteIndex < 0 ? null : Imaging.ToBitmap(SpriteEditor.GetPicture(IsSpriteBack, SpriteIndex));
+        }
+    }
+
+    public AnimatedSprite? EditedAnimation
+    {
+        get
+        {
+            return IsSpriteAnimated && HasAnimations && SpriteIndex >= 0 ? SpriteEditor.GetAnimation(IsSpriteBack, SpriteIndex) : null;
+        }
+    }
+
+    public bool IsAnimationVisible
+    {
+        get
+        {
+            return EditedAnimation is not null;
+        }
+    }
 
     /// <summary>From the back, the second animation is the Poké Ball throw.</summary>
-    public int EditedSequence => IsSpriteBack ? 1 : 0;
+    public int EditedSequence
+    {
+        get
+        {
+            return IsSpriteBack ? 1 : 0;
+        }
+    }
 
-    public string SpriteTitle => IsSpriteBack ? "Sprite de dos" : $"Sprite de la classe {Selected?.ClassName}";
+    public string SpriteTitle
+    {
+        get
+        {
+            return IsSpriteBack ? "Sprite de dos" : $"Sprite de la classe {Selected?.ClassName}";
+        }
+    }
 
     /// <summary>Classes that share this sprite all change together.</summary>
     public string SpriteUsers
@@ -51,11 +116,28 @@ public partial class TrainerEditorViewModel
         }
     }
 
-    public string SpriteFileName => IsSpriteBack ? $"dos {BackIndex}" : $"classe {Selected?.Data.Class:D3} {Selected?.ClassName}";
+    public string SpriteFileName
+    {
+        get
+        {
+            return IsSpriteBack ? $"dos {BackIndex}" : $"classe {Selected?.Data.Class:D3} {Selected?.ClassName}";
+        }
+    }
 
-    partial void OnIsSpriteBackChanged(bool value) => RefreshSprites();
-    partial void OnBackIndexChanged(int value) => RefreshSprites();
-    partial void OnIsSpriteAnimatedChanged(bool value) => RefreshSprites();
+    partial void OnIsSpriteBackChanged(bool value)
+    {
+        RefreshSprites();
+    }
+
+    partial void OnBackIndexChanged(int value)
+    {
+        RefreshSprites();
+    }
+
+    partial void OnIsSpriteAnimatedChanged(bool value)
+    {
+        RefreshSprites();
+    }
 
     internal void RefreshSprites(bool keepStatus = false)
     {

@@ -67,8 +67,13 @@ public sealed class Preferences
     /// Theme to use at startup: the POKEDS_THEME environment variable (System, Light, Dark) takes priority,
     /// which is used for automatic screenshots without touching the user's preferences.
     /// </summary>
-    public static ThemeMode StartupTheme =>
-        Enum.TryParse<ThemeMode>(Environment.GetEnvironmentVariable("POKEDS_THEME"), true, out ThemeMode forced) ? forced : Current.Theme;
+    public static ThemeMode StartupTheme
+    {
+        get
+        {
+            return Enum.TryParse<ThemeMode>(Environment.GetEnvironmentVariable("POKEDS_THEME"), true, out ThemeMode forced) ? forced : Current.Theme;
+        }
+    }
 
     public static void ApplyTheme(ThemeMode mode)
     {

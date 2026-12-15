@@ -10,15 +10,28 @@ namespace PokeDsStudio.Tests;
 /// <summary>Trainer sprites as PNG and Gen 5 animated sprites (real ROMs).</summary>
 public class TrainerSpriteTests
 {
-    public static TheoryData<string> Roms =>
-        ["diamond", "pearl", "platinum", "heartgold", "soulsilver", "black", "white", "black2", "white2"];
+    public static TheoryData<string> Roms
+    {
+        get
+        {
+            return ["diamond", "pearl", "platinum", "heartgold", "soulsilver", "black", "white", "black2", "white2"];
+        }
+    }
 
-    public static TheoryData<string> Gen5Roms => ["black", "white", "black2", "white2"];
+    public static TheoryData<string> Gen5Roms
+    {
+        get
+        {
+            return ["black", "white", "black2", "white2"];
+        }
+    }
 
-    private static RomProject? Open(string rom) =>
-        Environment.GetEnvironmentVariable("POKEDS_ROM_DIR") is { Length: > 0 } dir && TestRoms.Accept(Path.Combine(dir, rom + ".nds")) is { } path
+    private static RomProject? Open(string rom)
+    {
+        return Environment.GetEnvironmentVariable("POKEDS_ROM_DIR") is { Length: > 0 } dir && TestRoms.Accept(Path.Combine(dir, rom + ".nds")) is { } path
             ? RomProject.Open(path)
             : null;
+    }
 
     private static List<byte[]> Files(RomProject p, bool isBack)
     {
@@ -51,8 +64,10 @@ public class TrainerSpriteTests
         return new RgbaImage(size, size, px);
     }
 
-    private static int Opaque(RgbaImage image) =>
-        Enumerable.Range(0, image.Width * image.Height).Count(i => image.Pixels[i * 4 + 3] != 0);
+    private static int Opaque(RgbaImage image)
+    {
+        return Enumerable.Range(0, image.Width * image.Height).Count(i => image.Pixels[i * 4 + 3] != 0);
+    }
 
     [Theory]
     [MemberData(nameof(Roms))]

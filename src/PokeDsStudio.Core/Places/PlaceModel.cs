@@ -39,10 +39,26 @@ public enum PlaceRole
 internal sealed record PlaceSource(string? Path, int Index, GameFile? Shared = null)
 {
     /// <summary>File of an archive that other editors also modify (scripts): always go through the project.</summary>
-    public static PlaceSource Game(GameFile file, int index) => new(null, index, file);
-    public static PlaceSource File(string path) => new(path, -1);
-    public static PlaceSource Narc(string path, int index) => new(path, index);
-    public static PlaceSource Overlay(int id) => new(null, id);
+    public static PlaceSource Game(GameFile file, int index)
+    {
+        return new(null, index, file);
+    }
+
+    public static PlaceSource File(string path)
+    {
+        return new(path, -1);
+    }
+
+    public static PlaceSource Narc(string path, int index)
+    {
+        return new(path, index);
+    }
+
+    public static PlaceSource Overlay(int id)
+    {
+        return new(null, id);
+    }
+
     public static PlaceSource Arm9 { get; } = new(null, -1);
 }
 
@@ -96,16 +112,28 @@ public sealed class PlaceField
     public int Original { get; private set; }
 
     /// <summary>True if the current value differs from the original one.</summary>
-    public bool IsModified => Value != Original;
-
-    internal void MarkSaved() => Original = Value;
-
-    private static int Read(ReadOnlySpan<byte> d, int o, int size) => size switch
+    public bool IsModified
     {
-        1 => d[o],
-        2 => BinaryPrimitives.ReadUInt16LittleEndian(d[o..]),
-        _ => BinaryPrimitives.ReadInt32LittleEndian(d[o..]),
-    };
+        get
+        {
+            return Value != Original;
+        }
+    }
+
+    internal void MarkSaved()
+    {
+        Original = Value;
+    }
+
+    private static int Read(ReadOnlySpan<byte> d, int o, int size)
+    {
+        return size switch
+        {
+            1 => d[o],
+            2 => BinaryPrimitives.ReadUInt16LittleEndian(d[o..]),
+            _ => BinaryPrimitives.ReadInt32LittleEndian(d[o..]),
+        };
+    }
 
     internal void Write(Span<byte> d)
     {
@@ -127,14 +155,20 @@ public sealed class PlaceField
         switch (Size)
         {
             case 1:
+            {
                 d[offset] = (byte)Value;
                 break;
+            }
             case 2:
+            {
                 BinaryPrimitives.WriteUInt16LittleEndian(d[offset..], (ushort)Value);
                 break;
+            }
             default:
+            {
                 BinaryPrimitives.WriteInt32LittleEndian(d[offset..], Value);
                 break;
+            }
         }
     }
 }
@@ -158,13 +192,25 @@ public sealed class PlaceRow
     public IReadOnlyList<PlaceField> Fields { get; }
 
     /// <summary>True if at least one field of the row was modified.</summary>
-    public bool IsModified => Fields.Any(f => f.IsModified);
+    public bool IsModified
+    {
+        get
+        {
+            return Fields.Any(f => f.IsModified);
+        }
+    }
 
     /// <summary>Species → (possible gender, moves at the row's level); Pokéwalker only.</summary>
     internal Func<int, int, (byte GenderRatio, IReadOnlyList<int> Moves)>? SpeciesInfo { get; init; }
 
     /// <summary>First field of the row that holds a species, or null if there is none.</summary>
-    public PlaceField? Species => Fields.FirstOrDefault(f => f.Kind == PlaceFieldKind.Species);
+    public PlaceField? Species
+    {
+        get
+        {
+            return Fields.FirstOrDefault(f => f.Kind == PlaceFieldKind.Species);
+        }
+    }
 
     /// <summary>
     /// Changes a value while keeping the row consistent: min level ≤ max; in the Pokéwalker, a new species gets
@@ -240,10 +286,22 @@ internal sealed record MenuCaption(int Bank, int Line);
 public sealed record PlaceGroup(string Name, string Detail, IReadOnlyList<PlaceSection> Sections)
 {
     /// <summary>All rows of all sections of the place.</summary>
-    public IEnumerable<PlaceRow> Rows => Sections.SelectMany(s => s.Rows);
+    public IEnumerable<PlaceRow> Rows
+    {
+        get
+        {
+            return Sections.SelectMany(s => s.Rows);
+        }
+    }
 
     /// <summary>True if at least one row of the place was modified.</summary>
-    public bool IsModified => Rows.Any(r => r.IsModified);
+    public bool IsModified
+    {
+        get
+        {
+            return Rows.Any(r => r.IsModified);
+        }
+    }
 }
 
 /// <summary>What a table can provide to the randomizer.</summary>
@@ -263,10 +321,22 @@ public enum PlaceContent
 public sealed record PlaceTable(string Name, string Help, PlaceContent Content, IReadOnlyList<PlaceGroup> Groups)
 {
     /// <summary>All rows of all places of the table.</summary>
-    public IEnumerable<PlaceRow> Rows => Groups.SelectMany(g => g.Rows);
+    public IEnumerable<PlaceRow> Rows
+    {
+        get
+        {
+            return Groups.SelectMany(g => g.Rows);
+        }
+    }
 
     /// <summary>Number of places of the table that contain at least one modification.</summary>
-    public int ModifiedCount => Groups.Count(g => g.IsModified);
+    public int ModifiedCount
+    {
+        get
+        {
+            return Groups.Count(g => g.IsModified);
+        }
+    }
 
     /// <summary>Probability of a weight, in % (null if the value is not a weight).</summary>
     public double? Share(PlaceField field)

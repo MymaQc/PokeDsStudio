@@ -221,8 +221,9 @@ Example of `settings.json` (missing options keep their default value):
 
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/).
 - Commit messages, code comments and documentation are written in English.
-- The C# conventions are defined in [.editorconfig](.editorconfig) and checked by every build: Allman braces on every
-  block, one statement per line, explicit types unless the type is obvious, `_field` and `s_staticField`, `Async`
+- The C# conventions are defined in [.editorconfig](.editorconfig) and checked by every build: Allman braces
+  wherever the language allows them (block bodies instead of `=>` members, braced `case` sections, `using` blocks; only
+  lambdas and `switch` expressions stay short), one statement per line, explicit types unless the type is obvious, `_field` and `s_staticField`, `Async`
   suffix, and Boolean names such as `IsValid`, `HasItems` or `ShouldContinue`. Public members of `Nds` and `Core` have an
   XML documentation comment.
 - Run `dotnet format` before committing. CI rejects any warning or formatting difference.

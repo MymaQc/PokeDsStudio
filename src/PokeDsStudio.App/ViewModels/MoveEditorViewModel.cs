@@ -19,13 +19,48 @@ public partial class MoveEditorViewModel : ObservableObject
     public ObservableCollection<MoveEntryViewModel> Entries { get; }
     public IReadOnlyList<string> TypeNames { get; }
     public IReadOnlyList<string> Categories { get; } = ["Physique", "Spéciale", "Statut"];
-    public int Generation => _project.Game.Generation;
-    public bool IsGen5 => Generation == 5;
-    public bool IsGen4 => Generation == 4;
+
+    public int Generation
+    {
+        get
+        {
+            return _project.Game.Generation;
+        }
+    }
+
+    public bool IsGen5
+    {
+        get
+        {
+            return Generation == 5;
+        }
+    }
+
+    public bool IsGen4
+    {
+        get
+        {
+            return Generation == 4;
+        }
+    }
 
     internal MoveTexts Texts { get; }
-    public bool HasDescriptions => Texts.HasDescriptions;
-    public int MaxNameLength => Texts.MaxNameLength;
+
+    public bool HasDescriptions
+    {
+        get
+        {
+            return Texts.HasDescriptions;
+        }
+    }
+
+    public int MaxNameLength
+    {
+        get
+        {
+            return Texts.MaxNameLength;
+        }
+    }
 
     public MoveEditorViewModel(RomProject project)
     {
@@ -46,15 +81,29 @@ public partial class MoveEditorViewModel : ObservableObject
     partial void OnFilterChanged(string value)
     {
         Entries.Clear();
-        foreach (var e in _all.Where(e => e.Matches(value)))
+        foreach (MoveEntryViewModel e in _all.Where(e => e.Matches(value)))
+        {
             Entries.Add(e);
+        }
     }
 
-    public int ModifiedCount => _all.Count(e => e.IsModified);
+    public int ModifiedCount
+    {
+        get
+        {
+            return _all.Count(e => e.IsModified);
+        }
+    }
 
-    internal void NotifyModified() => OnPropertyChanged(nameof(ModifiedCount));
+    internal void NotifyModified()
+    {
+        OnPropertyChanged(nameof(ModifiedCount));
+    }
 
-    internal string TypeName(int type) => type >= 0 && type < TypeNames.Count ? TypeNames[type] : $"Type {type}";
+    internal string TypeName(int type)
+    {
+        return type >= 0 && type < TypeNames.Count ? TypeNames[type] : $"Type {type}";
+    }
 
     public void ApplyChanges()
     {
@@ -82,7 +131,10 @@ public partial class MoveFlagViewModel : ObservableObject
 
     public bool IsChecked
     {
-        get => (_owner.Data.Flags & Mask) != 0;
+        get
+        {
+            return (_owner.Data.Flags & Mask) != 0;
+        }
         set
         {
             if (value == IsChecked)
@@ -105,8 +157,23 @@ public partial class MoveEntryViewModel : ObservableObject
 
     /// <summary>The move has a line in the name and description banks (it is not an internal move).</summary>
     public bool HasText { get; }
-    public int Index => Data.Index;
-    public string Number => $"#{Data.Index:D3}";
+
+    public int Index
+    {
+        get
+        {
+            return Data.Index;
+        }
+    }
+
+    public string Number
+    {
+        get
+        {
+            return $"#{Data.Index:D3}";
+        }
+    }
+
     public bool IsModified { get; private set; }
     public IReadOnlyList<MoveFlagViewModel> FlagItems { get; }
 
@@ -123,7 +190,10 @@ public partial class MoveEntryViewModel : ObservableObject
     /// <summary>Name shown in the game (editable).</summary>
     public string Name
     {
-        get => _name;
+        get
+        {
+            return _name;
+        }
         set
         {
             value = value.Trim();
@@ -139,14 +209,23 @@ public partial class MoveEntryViewModel : ObservableObject
         }
     }
 
-    public string NameWarning => Name.Length > _owner.MaxNameLength
-        ? $"⚠ {Name.Length} caractères : le plus long nom d'origine en compte {_owner.MaxNameLength}, il risque d'être coupé à l'écran."
-        : "";
+    public string NameWarning
+    {
+        get
+        {
+            return Name.Length > _owner.MaxNameLength
+                ? $"⚠ {Name.Length} caractères : le plus long nom d'origine en compte {_owner.MaxNameLength}, il risque d'être coupé à l'écran."
+                : "";
+        }
+    }
 
     /// <summary>Game description, with real line breaks ("\n" in the game texts).</summary>
     public string Description
     {
-        get => HasText ? s_escapedNewLine.Replace(_owner.Texts.Description(Index), "\n") : "";
+        get
+        {
+            return HasText ? s_escapedNewLine.Replace(_owner.Texts.Description(Index), "\n") : "";
+        }
         set
         {
             if (!HasText || value == Description)
@@ -162,10 +241,12 @@ public partial class MoveEntryViewModel : ObservableObject
     /// <summary>A "\n" not preceded by a backslash ("\\n" is a literal "\" followed by an n).</summary>
     private static readonly System.Text.RegularExpressions.Regex s_escapedNewLine = new(@"(?<!\\)\\n");
 
-    public bool Matches(string filter) =>
-        string.IsNullOrWhiteSpace(filter) ||
-        Name.Contains(filter, StringComparison.CurrentCultureIgnoreCase) ||
-        Index.ToString() == filter.Trim().TrimStart('#');
+    public bool Matches(string filter)
+    {
+        return string.IsNullOrWhiteSpace(filter) ||
+            Name.Contains(filter, StringComparison.CurrentCultureIgnoreCase) ||
+            Index.ToString() == filter.Trim().TrimStart('#');
+    }
 
     private void Changed(string? property = null)
     {
@@ -184,24 +265,64 @@ public partial class MoveEntryViewModel : ObservableObject
         Changed(nameof(FlagsHex));
     }
 
-    private static byte B(int v) => (byte)Math.Clamp(v, 0, 255);
-
-    public IBrush TypeBrush => Imaging.TypeBrush(Data.Generation, Data.Type);
-    public string TypeName => _owner.TypeName(Data.Type);
-    public string CategoryName => Data.Category switch
+    private static byte B(int v)
     {
-        MoveCategory.Physical => "Physique",
-        MoveCategory.Special => "Spéciale",
-        _ => "Statut",
-    };
-    public string Summary => Data.Category == MoveCategory.Status
-        ? $"{CategoryName} · {Data.PP} PP"
-        : $"{CategoryName} · Puissance {Data.Power} · {Data.PP} PP";
-    public string FlagsHex => $"0x{Data.Flags:X}";
+        return (byte)Math.Clamp(v, 0, 255);
+    }
+
+    public IBrush TypeBrush
+    {
+        get
+        {
+            return Imaging.TypeBrush(Data.Generation, Data.Type);
+        }
+    }
+
+    public string TypeName
+    {
+        get
+        {
+            return _owner.TypeName(Data.Type);
+        }
+    }
+
+    public string CategoryName
+    {
+        get
+        {
+            return Data.Category switch
+            {
+                MoveCategory.Physical => "Physique",
+                MoveCategory.Special => "Spéciale",
+                _ => "Statut",
+            };
+        }
+    }
+
+    public string Summary
+    {
+        get
+        {
+            return Data.Category == MoveCategory.Status
+                ? $"{CategoryName} · {Data.PP} PP"
+                : $"{CategoryName} · Puissance {Data.Power} · {Data.PP} PP";
+        }
+    }
+
+    public string FlagsHex
+    {
+        get
+        {
+            return $"0x{Data.Flags:X}";
+        }
+    }
 
     public int Type
     {
-        get => Data.Type;
+        get
+        {
+            return Data.Type;
+        }
         set
         {
             if (value >= 0 && value != Data.Type)
@@ -214,7 +335,10 @@ public partial class MoveEntryViewModel : ObservableObject
 
     public int Category
     {
-        get => (int)Data.Category;
+        get
+        {
+            return (int)Data.Category;
+        }
         set
         {
             if (value >= 0 && value <= 2 && value != (int)Data.Category)
@@ -227,7 +351,10 @@ public partial class MoveEntryViewModel : ObservableObject
 
     public int Power
     {
-        get => Data.Power;
+        get
+        {
+            return Data.Power;
+        }
         set
         {
             if (B(value) != Data.Power)
@@ -241,7 +368,10 @@ public partial class MoveEntryViewModel : ObservableObject
     /// <summary>Accuracy in % (0 = never misses).</summary>
     public int Accuracy
     {
-        get => Data.Accuracy;
+        get
+        {
+            return Data.Accuracy;
+        }
         set
         {
             if (B(value) != Data.Accuracy)
@@ -254,7 +384,10 @@ public partial class MoveEntryViewModel : ObservableObject
 
     public int PP
     {
-        get => Data.PP;
+        get
+        {
+            return Data.PP;
+        }
         set
         {
             if (B(value) != Data.PP)
@@ -267,7 +400,10 @@ public partial class MoveEntryViewModel : ObservableObject
 
     public int Priority
     {
-        get => Data.Priority;
+        get
+        {
+            return Data.Priority;
+        }
         set
         {
             sbyte v = (sbyte)Math.Clamp(value, -7, 7);
@@ -281,7 +417,10 @@ public partial class MoveEntryViewModel : ObservableObject
 
     public int EffectChance
     {
-        get => Data.EffectChance;
+        get
+        {
+            return Data.EffectChance;
+        }
         set
         {
             if (B(value) != Data.EffectChance)
@@ -294,7 +433,10 @@ public partial class MoveEntryViewModel : ObservableObject
 
     public int Effect
     {
-        get => Data.Effect;
+        get
+        {
+            return Data.Effect;
+        }
         set
         {
             ushort v = (ushort)Math.Clamp(value, 0, 65535);
@@ -308,7 +450,10 @@ public partial class MoveEntryViewModel : ObservableObject
 
     public int Target
     {
-        get => Data.Target;
+        get
+        {
+            return Data.Target;
+        }
         set
         {
             ushort v = (ushort)Math.Clamp(value, 0, 65535);
@@ -323,7 +468,10 @@ public partial class MoveEntryViewModel : ObservableObject
     // Gen 5 only
     public int CritStage
     {
-        get => Data.CritStage;
+        get
+        {
+            return Data.CritStage;
+        }
         set
         {
             if (B(value) != Data.CritStage)
@@ -336,7 +484,10 @@ public partial class MoveEntryViewModel : ObservableObject
 
     public int FlinchChance
     {
-        get => Data.FlinchChance;
+        get
+        {
+            return Data.FlinchChance;
+        }
         set
         {
             if (B(value) != Data.FlinchChance)
@@ -349,7 +500,10 @@ public partial class MoveEntryViewModel : ObservableObject
 
     public int MinHits
     {
-        get => Data.MinHits;
+        get
+        {
+            return Data.MinHits;
+        }
         set
         {
             byte v = (byte)Math.Clamp(value, 0, 15);
@@ -363,7 +517,10 @@ public partial class MoveEntryViewModel : ObservableObject
 
     public int MaxHits
     {
-        get => Data.MaxHits;
+        get
+        {
+            return Data.MaxHits;
+        }
         set
         {
             byte v = (byte)Math.Clamp(value, 0, 15);
@@ -377,7 +534,10 @@ public partial class MoveEntryViewModel : ObservableObject
 
     public int Recoil
     {
-        get => Data.Recoil;
+        get
+        {
+            return Data.Recoil;
+        }
         set
         {
             sbyte v = (sbyte)Math.Clamp(value, -128, 127);
@@ -391,7 +551,10 @@ public partial class MoveEntryViewModel : ObservableObject
 
     public int Heal
     {
-        get => Data.Heal;
+        get
+        {
+            return Data.Heal;
+        }
         set
         {
             if (B(value) != Data.Heal)
@@ -404,7 +567,10 @@ public partial class MoveEntryViewModel : ObservableObject
 
     public int InflictedStatus
     {
-        get => Data.InflictedStatus;
+        get
+        {
+            return Data.InflictedStatus;
+        }
         set
         {
             ushort v = (ushort)Math.Clamp(value, 0, 65535);
@@ -419,7 +585,10 @@ public partial class MoveEntryViewModel : ObservableObject
     // Gen 4 only
     public int ContestType
     {
-        get => Data.ContestType;
+        get
+        {
+            return Data.ContestType;
+        }
         set
         {
             if (B(value) != Data.ContestType)
@@ -432,7 +601,10 @@ public partial class MoveEntryViewModel : ObservableObject
 
     public int ContestEffect
     {
-        get => Data.ContestEffect;
+        get
+        {
+            return Data.ContestEffect;
+        }
         set
         {
             if (B(value) != Data.ContestEffect)

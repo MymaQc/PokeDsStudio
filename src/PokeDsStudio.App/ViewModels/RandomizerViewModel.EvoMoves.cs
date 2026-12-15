@@ -16,24 +16,46 @@ public partial class RandomizerViewModel
     [ObservableProperty] private int _movesetsGoodDamagingPercent;
 
     /// <summary>The "same type" and "3 stages" options only apply to random evolutions.</summary>
-    public bool AreEvolutionsRandomized => Evolutions != (int)EvolutionsMode.Unchanged;
+    public bool AreEvolutionsRandomized
+    {
+        get
+        {
+            return Evolutions != (int)EvolutionsMode.Unchanged;
+        }
+    }
 
     /// <summary>The banned moves and "good" moves options only apply to random moves.</summary>
-    public bool AreMovesetsRandomized => Movesets is (int)MovesetsMode.Random or (int)MovesetsMode.PreferSameType;
-
-    partial void OnEvolutionsChanged(int value) => OnPropertyChanged(nameof(AreEvolutionsRandomized));
-    partial void OnMovesetsChanged(int value) => OnPropertyChanged(nameof(AreMovesetsRandomized));
-
-    private RandomizerSettings WithEvoMoves(RandomizerSettings s) => s with
+    public bool AreMovesetsRandomized
     {
-        ShouldKeepEvolutionType = ShouldKeepEvolutionType,
-        ShouldLimitEvolutionsToThreeStages = ShouldLimitEvolutionsToThreeStages,
-        EvolutionsMaxLevel = ShouldEaseEvolutions ? Math.Clamp(EvolutionsMaxLevel, 2, 100) : 0,
-        ShouldRemoveTimeBasedEvolutions = ShouldRemoveTimeBasedEvolutions,
-        ShouldReorderDamagingMoves = ShouldReorderDamagingMoves,
-        ShouldBanBrokenMoves = ShouldBanBrokenMoves,
-        MovesetsGoodDamagingPercent = MovesetsGoodDamagingPercent,
-    };
+        get
+        {
+            return Movesets is (int)MovesetsMode.Random or (int)MovesetsMode.PreferSameType;
+        }
+    }
+
+    partial void OnEvolutionsChanged(int value)
+    {
+        OnPropertyChanged(nameof(AreEvolutionsRandomized));
+    }
+
+    partial void OnMovesetsChanged(int value)
+    {
+        OnPropertyChanged(nameof(AreMovesetsRandomized));
+    }
+
+    private RandomizerSettings WithEvoMoves(RandomizerSettings s)
+    {
+        return s with
+        {
+            ShouldKeepEvolutionType = ShouldKeepEvolutionType,
+            ShouldLimitEvolutionsToThreeStages = ShouldLimitEvolutionsToThreeStages,
+            EvolutionsMaxLevel = ShouldEaseEvolutions ? Math.Clamp(EvolutionsMaxLevel, 2, 100) : 0,
+            ShouldRemoveTimeBasedEvolutions = ShouldRemoveTimeBasedEvolutions,
+            ShouldReorderDamagingMoves = ShouldReorderDamagingMoves,
+            ShouldBanBrokenMoves = ShouldBanBrokenMoves,
+            MovesetsGoodDamagingPercent = MovesetsGoodDamagingPercent,
+        };
+    }
 
     private void LoadEvoMoves(RandomizerSettings s)
     {

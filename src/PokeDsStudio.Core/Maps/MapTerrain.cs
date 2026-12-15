@@ -52,7 +52,10 @@ public sealed class MapTerrain
     public uint[] Raw { get; private init; } = [];
 
     /// <summary>Returns the category of the tile at a position, or <c>TileKind.None</c> if out of range.</summary>
-    public TileKind KindAt(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height ? Kinds[y * Width + x] : TileKind.None;
+    public TileKind KindAt(int x, int y)
+    {
+        return x >= 0 && y >= 0 && x < Width && y < Height ? Kinds[y * Width + x] : TileKind.None;
+    }
 
     /// <summary>Permissions of a terrain file, or null if the format is not recognized.</summary>
     public static MapTerrain? Parse(byte[] d, int generation)
@@ -94,7 +97,10 @@ public sealed class MapTerrain
     }
 
     /// <summary>Position of the 32×32 tiles in a Gen 4 terrain.</summary>
-    private static int Gen4Tiles(byte[] d) => U16(d, 0x10) == 0x1234 ? 0x14 + U16(d, 0x12) : 0x10;
+    private static int Gen4Tiles(byte[] d)
+    {
+        return U16(d, 0x10) == 0x1234 ? 0x14 + U16(d, 0x12) : 0x10;
+    }
 
     /// <summary>Gen 4: changes the behavior of a tile and makes it walkable (the other bits are kept).</summary>
     internal static void SetBehavior(byte[] d, int x, int y, int behavior)
@@ -103,16 +109,19 @@ public sealed class MapTerrain
         BinaryPrimitives.WriteUInt16LittleEndian(d.AsSpan(o), (ushort)(U16(d, o) & 0x7F00 | behavior));
     }
 
-    internal static TileKind ClassifyGen4(int behavior, bool isBlocked) => behavior switch
+    internal static TileKind ClassifyGen4(int behavior, bool isBlocked)
     {
-        0x02 or 0x03 => TileKind.Grass,
-        >= 0x10 and <= 0x15 or 0x19 => TileKind.Water,
-        >= 0x38 and <= 0x3F => TileKind.Ledge,
-        >= 0x5E and <= 0x6F => TileKind.Door,
-        _ when isBlocked => TileKind.Obstacle,
-        0 => TileKind.Floor,
-        _ => TileKind.Special,
-    };
+        return behavior switch
+        {
+            0x02 or 0x03 => TileKind.Grass,
+            >= 0x10 and <= 0x15 or 0x19 => TileKind.Water,
+            >= 0x38 and <= 0x3F => TileKind.Ledge,
+            >= 0x5E and <= 0x6F => TileKind.Door,
+            _ when isBlocked => TileKind.Obstacle,
+            0 => TileKind.Floor,
+            _ => TileKind.Special,
+        };
+    }
 
     private static MapTerrain? ParseGen5(byte[] d)
     {
@@ -153,13 +162,22 @@ public sealed class MapTerrain
         return new MapTerrain { Width = w, Height = h, Kinds = kinds, Raw = raw };
     }
 
-    internal static TileKind ClassifyGen5(int flags) =>
-        (flags & 0x20) != 0 ? TileKind.Grass
-        : (flags & 0x10) != 0 ? TileKind.Water
-        : (flags & 0x01) != 0 ? TileKind.Obstacle
-        : (flags & 0x04) != 0 ? TileKind.Special
-        : TileKind.Floor;
+    internal static TileKind ClassifyGen5(int flags)
+    {
+        return (flags & 0x20) != 0 ? TileKind.Grass
+            : (flags & 0x10) != 0 ? TileKind.Water
+            : (flags & 0x01) != 0 ? TileKind.Obstacle
+            : (flags & 0x04) != 0 ? TileKind.Special
+            : TileKind.Floor;
+    }
 
-    private static int U16(byte[] d, int o) => BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(o));
-    private static uint U32(byte[] d, int o) => BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(o));
+    private static int U16(byte[] d, int o)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(o));
+    }
+
+    private static uint U32(byte[] d, int o)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(o));
+    }
 }

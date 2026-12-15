@@ -4,5 +4,8 @@ namespace PokeDsStudio.App.Views;
 
 public partial class SpecialPlacesView : UserControl
 {
-    public SpecialPlacesView() => InitializeComponent();
+    public SpecialPlacesView()
+    {
+        InitializeComponent();
+    }
 }

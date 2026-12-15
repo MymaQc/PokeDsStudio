@@ -203,7 +203,7 @@ static int DumpPokemon(string path)
         string name = p.Index < names.Count ? names[p.Index] : $"(forme #{p.Index})";
         string type = types.ElementAtOrDefault(p.Type1) + (p.Type2 != p.Type1 ? "/" + types.ElementAtOrDefault(p.Type2) : "");
         Console.WriteLine($"{p.Index,4} {name,-12} {type,-18} {string.Join('/', p.BaseStats),-24} (total {p.BaseStatTotal}) " +
-                          $"talents : {abilities.ElementAtOrDefault(p.Abilities[0])}, {abilities.ElementAtOrDefault(p.Abilities[1])}");
+            $"talents : {abilities.ElementAtOrDefault(p.Abilities[0])}, {abilities.ElementAtOrDefault(p.Abilities[1])}");
     }
 
     return 0;
@@ -341,23 +341,33 @@ static int Randomize(string path, string output, string[] options)
         switch (options[i])
         {
             case "--count":
+            {
                 count = Math.Clamp(int.Parse(options[++i]), 1, 1000);
                 break;
+            }
             case "--settings":
+            {
                 settings = RandomizerSettings.FromJson(File.ReadAllText(options[++i]));
                 break;
+            }
             case "--code":
+            {
                 settings = RandomizerSettings.FromShareCode(options[++i]);
                 break;
+            }
             case "--seed":
+            {
                 settings = settings with { Seed = long.Parse(options[++i]) };
                 break;
+            }
             case "--preset":
+            {
                 string name = options[++i];
                 RandomizerPreset preset = RandomizerPresets.All.FirstOrDefault(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
                     ?? throw new ArgumentException($"Préréglage inconnu : {name}. Disponibles : {string.Join(", ", RandomizerPresets.All.Select(x => x.Name))}");
                 settings = RandomizerPresets.Apply(preset, settings.Seed);
                 break;
+            }
         }
     }
     // Batch randomization: --count N creates N ROMs "sortie 01 (graine …).nds", with seeds derived from the first one.
@@ -431,8 +441,10 @@ static int TextImport(string path, string csv, string output)
 }
 
 // Opens a ROM or a .pdsproj project.
-static RomProject OpenAny(string path) =>
-    path.EndsWith(ProjectFile.Extension, StringComparison.OrdinalIgnoreCase) ? ProjectFile.Open(path).Project : RomProject.Open(path);
+static RomProject OpenAny(string path)
+{
+    return path.EndsWith(ProjectFile.Extension, StringComparison.OrdinalIgnoreCase) ? ProjectFile.Open(path).Project : RomProject.Open(path);
+}
 
 static int Validate(string path)
 {

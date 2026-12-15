@@ -12,10 +12,19 @@ namespace PokeDsStudio.Core.Randomizer;
 public sealed class MapMusicStep : IRandomizerStep
 {
     /// <inheritdoc />
-    public string Name => "Musique des zones";
+    public string Name
+    {
+        get
+        {
+            return "Musique des zones";
+        }
+    }
 
     /// <inheritdoc />
-    public bool IsEnabled(RandomizerSettings s) => s.MapMusic != MusicMode.Unchanged;
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.MapMusic != MusicMode.Unchanged;
+    }
 
     /// <inheritdoc />
     public void Apply(RandomizerContext ctx)
@@ -28,13 +37,22 @@ public sealed class MapMusicStep : IRandomizerStep
         }
 
         var sdat = SdatInfo.Load(ctx.Project);
-        string Track(int id) => sdat?.Name(id) ?? $"Séquence {id}";
-        string Label(Unit u) => string.Join(" / ", u.Music.Distinct().Select(Track));
+        string Track(int id)
+        {
+            return sdat?.Name(id) ?? $"Séquence {id}";
+        }
 
-        bool IsFixed(int id) =>
-            id < SdatInfo.FirstBgm + 3 // SEQ_DUMMY, SEQ_SILENCE_FIELD, SEQ_SILENCE_DUNGEON (Gen 4 and 5)
-            || sdat is not null && (sdat.IsFanfare(id)
-                || sdat.Name(id) is var n && (n.Contains("DUMMY", StringComparison.Ordinal) || n.Contains("SILENCE", StringComparison.Ordinal)));
+        string Label(Unit u)
+        {
+            return string.Join(" / ", u.Music.Distinct().Select(Track));
+        }
+
+        bool IsFixed(int id)
+        {
+            return id < SdatInfo.FirstBgm + 3 // SEQ_DUMMY, SEQ_SILENCE_FIELD, SEQ_SILENCE_DUNGEON (Gen 4 and 5)
+                || sdat is not null && (sdat.IsFanfare(id)
+                    || sdat.Name(id) is var n && (n.Contains("DUMMY", StringComparison.Ordinal) || n.Contains("SILENCE", StringComparison.Ordinal)));
+        }
 
         // Distinct sets of tracks (in area order: deterministic).
         var units = new List<Unit>();
@@ -127,7 +145,10 @@ public sealed class MapMusicStep : IRandomizerStep
         public string Key { get; } = KeyOf(music);
         public int Zones { get; set; }
 
-        public static string KeyOf(IEnumerable<int> music) => string.Join(',', music);
+        public static string KeyOf(IEnumerable<int> music)
+        {
+            return string.Join(',', music);
+        }
     }
 }
 
@@ -138,10 +159,19 @@ public sealed class MapMusicStep : IRandomizerStep
 public sealed class BattleMusicStep : IRandomizerStep
 {
     /// <inheritdoc />
-    public string Name => "Musique de combat";
+    public string Name
+    {
+        get
+        {
+            return "Musique de combat";
+        }
+    }
 
     /// <inheritdoc />
-    public bool IsEnabled(RandomizerSettings s) => s.ShouldRandomizeBattleMusic;
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.ShouldRandomizeBattleMusic;
+    }
 
     /// <inheritdoc />
     public void Apply(RandomizerContext ctx)
@@ -153,7 +183,11 @@ public sealed class BattleMusicStep : IRandomizerStep
         }
 
         var sdat = SdatInfo.Load(ctx.Project);
-        string Track(int id) => sdat?.Name(id) ?? $"Séquence {id}";
+        string Track(int id)
+        {
+            return sdat?.Name(id) ?? $"Séquence {id}";
+        }
+
         var themes = table.Entries.Select(e => e.Music).Distinct().ToList();
         int[] targets = themes.ToArray();
         new Random(unchecked((int)(ctx.Settings.Seed ^ (ctx.Settings.Seed >> 32))) ^ 0x626174).Shuffle(targets);

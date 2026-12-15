@@ -154,10 +154,16 @@ public static class Lz
     }
 
     /// <summary>Compresses data with the LZ10 format.</summary>
-    public static byte[] CompressLz10(ReadOnlySpan<byte> src) => Compress(src, TypeLz10);
+    public static byte[] CompressLz10(ReadOnlySpan<byte> src)
+    {
+        return Compress(src, TypeLz10);
+    }
 
     /// <summary>Compresses data with the LZ11 format.</summary>
-    public static byte[] CompressLz11(ReadOnlySpan<byte> src) => Compress(src, TypeLz11);
+    public static byte[] CompressLz11(ReadOnlySpan<byte> src)
+    {
+        return Compress(src, TypeLz11);
+    }
 
     /// <summary>
     /// Greedy compression with hash chains. The minimum distance is 2 (not 1)
@@ -280,8 +286,10 @@ internal ref struct MatchFinder
         _prev = new int[Math.Max(src.Length, 1)];
     }
 
-    private readonly int Hash(int pos) =>
-        ((_src[pos] << 10) ^ (_src[pos + 1] << 5) ^ _src[pos + 2]) & ((1 << HashBits) - 1);
+    private readonly int Hash(int pos)
+    {
+        return ((_src[pos] << 10) ^ (_src[pos + 1] << 5) ^ _src[pos + 2]) & ((1 << HashBits) - 1);
+    }
 
     public readonly (int Length, int Distance) Find(int pos, int maxLen)
     {

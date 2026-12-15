@@ -23,13 +23,16 @@ public class TrainerExtrasTests
     }
 
     /// <summary>First Gym Leader of each game (trainer no.).</summary>
-    private static int FirstLeader(string rom) => rom switch
+    private static int FirstLeader(string rom)
     {
-        "diamond" or "pearl" => 246,
-        "heartgold" or "soulsilver" => 20,
-        "black" or "white" => 12,
-        _ => 156,
-    };
+        return rom switch
+        {
+            "diamond" or "pearl" => 246,
+            "heartgold" or "soulsilver" => 20,
+            "black" or "white" => 12,
+            _ => 156,
+        };
+    }
 
     private static readonly RandomizerSettings s_base = new()
     {
@@ -42,8 +45,10 @@ public class TrainerExtrasTests
         Movesets = MovesetsMode.PreferSameType,
     };
 
-    private static bool IsNewStep(IRandomizerStep s) =>
-        s is TrainerExtraPokemonStep or TrainerForceEvolvedStep or TrainerDoubleBattlesStep or TrainerNamesStep;
+    private static bool IsNewStep(IRandomizerStep s)
+    {
+        return s is TrainerExtraPokemonStep or TrainerForceEvolvedStep or TrainerDoubleBattlesStep or TrainerNamesStep;
+    }
 
     /// <summary>Randomizes then saves to a temporary file; returns the path.</summary>
     private static (string Path, RandomizerResult Result) RunAndSave(string source, RandomizerSettings settings, string tag,

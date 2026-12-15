@@ -158,10 +158,16 @@ public class MoveItemTests
         return TestRoms.Accept(path);
     }
 
-    public static TheoryData<string> Roms => new()
+    public static TheoryData<string> Roms
     {
-        "diamond", "pearl", "platinum", "heartgold", "soulsilver", "black", "white", "black2", "white2",
-    };
+        get
+        {
+            return new()
+            {
+                "diamond", "pearl", "platinum", "heartgold", "soulsilver", "black", "white", "black2", "white2",
+            };
+        }
+    }
 
     [Theory]
     [MemberData(nameof(Roms))]
@@ -230,7 +236,11 @@ public class MoveItemTests
         Assert.Equal(p.ItemNames.Count, index.Count);
         Assert.All(index, e => Assert.InRange(e.DataIndex, 0, narc.Count - 1));
 
-        ItemData Item(int id) => data[index[id].DataIndex];
+        ItemData Item(int id)
+        {
+            return data[index[id].DataIndex];
+        }
+
         Assert.Equal(1200, Item(2).Price);       // Ultra Ball
         Assert.Equal(300, Item(17).Price);       // Potion
         Assert.Equal(gen == 4 ? 2 : 0, Item(1).Pocket);  // Master Ball

@@ -12,10 +12,24 @@ public partial class MachineEditorViewModel : ObservableObject
 
     public IReadOnlyList<string> MoveNames { get; }
     public IReadOnlyList<MachineEntryViewModel> Entries { get; }
-    public bool IsAvailable => _table is not null;
-    public string Status => _table is null
-        ? "Table des CT/CS introuvable dans l'ARM9 de cette ROM."
-        : $"{_table.Count} machines · table à l'offset 0x{_table.Arm9Offset:X} de l'ARM9";
+
+    public bool IsAvailable
+    {
+        get
+        {
+            return _table is not null;
+        }
+    }
+
+    public string Status
+    {
+        get
+        {
+            return _table is null
+                ? "Table des CT/CS introuvable dans l'ARM9 de cette ROM."
+                : $"{_table.Count} machines · table à l'offset 0x{_table.Arm9Offset:X} de l'ARM9";
+        }
+    }
 
     public MachineEditorViewModel(RomProject project)
     {
@@ -27,9 +41,18 @@ public partial class MachineEditorViewModel : ObservableObject
             : Enumerable.Range(0, _table.Count).Select(i => new MachineEntryViewModel(this, _table, i)).ToList();
     }
 
-    public int ModifiedCount => Entries.Count(e => e.IsModified);
+    public int ModifiedCount
+    {
+        get
+        {
+            return Entries.Count(e => e.IsModified);
+        }
+    }
 
-    internal void NotifyModified() => OnPropertyChanged(nameof(ModifiedCount));
+    internal void NotifyModified()
+    {
+        OnPropertyChanged(nameof(ModifiedCount));
+    }
 
     public void ApplyChanges()
     {
@@ -47,9 +70,30 @@ public partial class MachineEntryViewModel : ObservableObject
     private readonly ushort _original;
 
     public int Index { get; }
-    public string Label => _table.Label(Index);
-    public bool IsHm => _table.IsHm(Index);
-    public bool IsModified => _table.Moves[Index] != _original;
+
+    public string Label
+    {
+        get
+        {
+            return _table.Label(Index);
+        }
+    }
+
+    public bool IsHm
+    {
+        get
+        {
+            return _table.IsHm(Index);
+        }
+    }
+
+    public bool IsModified
+    {
+        get
+        {
+            return _table.Moves[Index] != _original;
+        }
+    }
 
     public MachineEntryViewModel(MachineEditorViewModel owner, MachineTable table, int index)
     {
@@ -62,7 +106,10 @@ public partial class MachineEntryViewModel : ObservableObject
     /// <summary>Move taught (index in the name list; 0 not allowed).</summary>
     public int Move
     {
-        get => _table.Moves[Index];
+        get
+        {
+            return _table.Moves[Index];
+        }
         set
         {
             if (value <= 0 || value >= _owner.MoveNames.Count || value == _table.Moves[Index])

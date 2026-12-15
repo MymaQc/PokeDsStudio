@@ -67,11 +67,16 @@ public static class TradeTutorSteps
     /// The three steps, in order (tutor moves before their compatibility), to pass to
     /// <c>new Randomizer(extraSteps)</c>. <paramref name="options"/> reads the settings from
     /// <see cref="RandomizerSettings"/>. </summary>
-    public static IReadOnlyList<IRandomizerStep> All(Func<RandomizerSettings, TradeTutorOptions> options) =>
-        [new InGameTradesStep(options), new TutorMovesStep(options), new TutorCompatibilityStep(options)];
+    public static IReadOnlyList<IRandomizerStep> All(Func<RandomizerSettings, TradeTutorOptions> options)
+    {
+        return [new InGameTradesStep(options), new TutorMovesStep(options), new TutorCompatibilityStep(options)];
+    }
 
     /// <summary>Fixed-settings variant (independent of <see cref="RandomizerSettings"/>).</summary>
-    public static IReadOnlyList<IRandomizerStep> All(TradeTutorOptions options) => All(_ => options);
+    public static IReadOnlyList<IRandomizerStep> All(TradeTutorOptions options)
+    {
+        return All(_ => options);
+    }
 
     /// <summary>DP and BW have no move tutors (information only); elsewhere, table not found (warning).</summary>
     internal static void NoTutors(RandomizerContext ctx)
@@ -111,7 +116,13 @@ public static class TradeTutorSteps
 /// <summary>In-game trades: species, nicknames, trainer names, IVs and items.</summary>
 internal sealed class InGameTradesStep(Func<RandomizerSettings, TradeTutorOptions> options) : IRandomizerStep
 {
-    public string Name => "Échanges en jeu";
+    public string Name
+    {
+        get
+        {
+            return "Échanges en jeu";
+        }
+    }
 
     public bool IsEnabled(RandomizerSettings s)
     {
@@ -275,8 +286,18 @@ internal sealed class TutorMovesStep(Func<RandomizerSettings, TradeTutorOptions>
 {
     private const int Headbutt = 29;
 
-    public string Name => "Capacités des Donneurs de capacités";
-    public bool IsEnabled(RandomizerSettings s) => options(s).TutorMoves != TutorMovesMode.Unchanged;
+    public string Name
+    {
+        get
+        {
+            return "Capacités des Donneurs de capacités";
+        }
+    }
+
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return options(s).TutorMoves != TutorMovesMode.Unchanged;
+    }
 
     public void Apply(RandomizerContext ctx)
     {
@@ -289,7 +310,11 @@ internal sealed class TutorMovesStep(Func<RandomizerSettings, TradeTutorOptions>
         }
 
         var machine = (ctx.MachineMoves ?? []).ToHashSet();
-        bool Keep(TutorMove m) => o.ShouldKeepTutorFieldMoves && m.Move == Headbutt;
+        bool Keep(TutorMove m)
+        {
+            return o.ShouldKeepTutorFieldMoves && m.Move == Headbutt;
+        }
+
         var used = table.Moves.Where(Keep).Select(m => m.Move).ToHashSet();
         var candidates = Enumerable.Range(1, ctx.MoveCount)
             .Where(m => m is not (165 or 448) && !machine.Contains(m)).ToList();
@@ -321,8 +346,18 @@ internal sealed class TutorMovesStep(Func<RandomizerSettings, TradeTutorOptions>
 /// <summary>Move tutor compatibility, like that of TMs.</summary>
 internal sealed class TutorCompatibilityStep(Func<RandomizerSettings, TradeTutorOptions> options) : IRandomizerStep
 {
-    public string Name => "Compatibilité des Donneurs de capacités";
-    public bool IsEnabled(RandomizerSettings s) => options(s).TutorCompatibility != TmCompatibilityMode.Unchanged;
+    public string Name
+    {
+        get
+        {
+            return "Compatibilité des Donneurs de capacités";
+        }
+    }
+
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return options(s).TutorCompatibility != TmCompatibilityMode.Unchanged;
+    }
 
     public void Apply(RandomizerContext ctx)
     {

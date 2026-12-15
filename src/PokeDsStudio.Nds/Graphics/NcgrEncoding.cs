@@ -114,7 +114,10 @@ public static class NcgrEncoding
     }
 
     /// <summary>Color reduced to DS precision (5 bits per component), opaque.</summary>
-    public static uint ToDsColor(uint c) => Nclr.Bgr555ToRgba(RgbaToBgr555(c));
+    public static uint ToDsColor(uint c)
+    {
+        return Nclr.Bgr555ToRgba(RgbaToBgr555(c));
+    }
 
     /// <summary>
     /// Replaces the colors of palette no. <paramref name="paletteIndex"/> in an NCLR file.

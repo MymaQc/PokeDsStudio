@@ -17,8 +17,22 @@ public partial class TypeChartEditorViewModel : ObservableObject
 
     /// <summary>Grid cells, row by row, headers included (18 × 18).</summary>
     public IReadOnlyList<TypeCellViewModel> Cells { get; }
-    public int Columns => _chart.Types.Count + 1;
-    public bool HasCapacityLimit => _chart.Generation == 4;
+
+    public int Columns
+    {
+        get
+        {
+            return _chart.Types.Count + 1;
+        }
+    }
+
+    public bool HasCapacityLimit
+    {
+        get
+        {
+            return _chart.Generation == 4;
+        }
+    }
 
     [ObservableProperty] private string _status = "";
 
@@ -30,7 +44,11 @@ public partial class TypeChartEditorViewModel : ObservableObject
         _project = project;
         _chart = chart ?? throw new NotSupportedException("Table des types introuvable dans cette ROM.");
         IReadOnlyList<string> names = project.TypeNames;
-        string Name(int t) => names.ElementAtOrDefault(t) ?? $"Type {t}";
+        string Name(int t)
+        {
+            return names.ElementAtOrDefault(t) ?? $"Type {t}";
+        }
+
         int gen = project.Game.Generation;
 
         var cells = new List<TypeCellViewModel> { TypeCellViewModel.Header("Att. ↓  Déf. →", Brushes.Transparent, isSmall: true) };
@@ -45,9 +63,15 @@ public partial class TypeChartEditorViewModel : ObservableObject
         UpdateStatus();
     }
 
-    private static string Short(string name) => name.Length <= 5 ? name : name[..4] + ".";
+    private static string Short(string name)
+    {
+        return name.Length <= 5 ? name : name[..4] + ".";
+    }
 
-    internal Effectiveness Get(int atk, int def) => _chart.Get(atk, def);
+    internal Effectiveness Get(int atk, int def)
+    {
+        return _chart.Get(atk, def);
+    }
 
     /// <summary>Moves to the next effectiveness. Returns false if there is no room left (Gen 4).</summary>
     internal bool Cycle(int atk, int def)
@@ -72,9 +96,12 @@ public partial class TypeChartEditorViewModel : ObservableObject
         return true;
     }
 
-    private void UpdateStatus() => Status = HasCapacityLimit
-        ? $"{_chart.UsedEntries} combinaisons différentes de ×1, sur {_chart.Capacity} possibles dans ce jeu."
-        : $"{_chart.UsedEntries} combinaisons différentes de ×1.";
+    private void UpdateStatus()
+    {
+        Status = HasCapacityLimit
+            ? $"{_chart.UsedEntries} combinaisons différentes de ×1, sur {_chart.Capacity} possibles dans ce jeu."
+            : $"{_chart.UsedEntries} combinaisons différentes de ×1.";
+    }
 
     public void ApplyChanges()
     {
@@ -94,8 +121,22 @@ public partial class TypeCellViewModel : ObservableObject
     private readonly int _atk;
     private readonly int _def;
 
-    public bool IsHeader => _owner is null;
-    public bool IsCell => _owner is not null;
+    public bool IsHeader
+    {
+        get
+        {
+            return _owner is null;
+        }
+    }
+
+    public bool IsCell
+    {
+        get
+        {
+            return _owner is not null;
+        }
+    }
+
     public string Tip { get; }
     public IBrush HeaderBrush { get; } = Brushes.Transparent;
     public string HeaderText { get; } = "";
@@ -109,8 +150,10 @@ public partial class TypeCellViewModel : ObservableObject
         HeaderFontSize = isSmall ? 9 : 11;
     }
 
-    public static TypeCellViewModel Header(string text, IBrush brush, string? tip = null, bool isSmall = false) =>
-        new(text, brush, tip ?? text, isSmall);
+    public static TypeCellViewModel Header(string text, IBrush brush, string? tip = null, bool isSmall = false)
+    {
+        return new(text, brush, tip ?? text, isSmall);
+    }
 
     public TypeCellViewModel(TypeChartEditorViewModel owner, int atk, int def, string tip)
     {
@@ -120,29 +163,59 @@ public partial class TypeCellViewModel : ObservableObject
         Tip = tip;
     }
 
-    private Effectiveness Value => _owner?.Get(_atk, _def) ?? Effectiveness.Normal;
-
-    public string Text => IsHeader ? HeaderText : Value switch
+    private Effectiveness Value
     {
-        Effectiveness.Super => "2",
-        Effectiveness.NotVery => "½",
-        Effectiveness.Immune => "0",
-        _ => "",
-    };
+        get
+        {
+            return _owner?.Get(_atk, _def) ?? Effectiveness.Normal;
+        }
+    }
 
-    public IBrush Background => IsHeader ? HeaderBrush : Value switch
+    public string Text
     {
-        Effectiveness.Super => new SolidColorBrush(Color.Parse("#4CAF50")),
-        Effectiveness.NotVery => new SolidColorBrush(Color.Parse("#E57373")),
-        Effectiveness.Immune => new SolidColorBrush(Color.Parse("#424242")),
-        _ => new SolidColorBrush(Color.Parse("#18808080")),
-    };
+        get
+        {
+            return IsHeader ? HeaderText : Value switch
+            {
+                Effectiveness.Super => "2",
+                Effectiveness.NotVery => "½",
+                Effectiveness.Immune => "0",
+                _ => "",
+            };
+        }
+    }
 
-    public IBrush Foreground => IsHeader || Value is Effectiveness.Super or Effectiveness.Immune or Effectiveness.NotVery
-        ? Brushes.White
-        : Brushes.Gray;
+    public IBrush Background
+    {
+        get
+        {
+            return IsHeader ? HeaderBrush : Value switch
+            {
+                Effectiveness.Super => new SolidColorBrush(Color.Parse("#4CAF50")),
+                Effectiveness.NotVery => new SolidColorBrush(Color.Parse("#E57373")),
+                Effectiveness.Immune => new SolidColorBrush(Color.Parse("#424242")),
+                _ => new SolidColorBrush(Color.Parse("#18808080")),
+            };
+        }
+    }
 
-    public string ToolTip => IsHeader ? Tip : $"{Tip} : ×{TypeChart.Multiplier(Value):0.#} (clic pour changer)";
+    public IBrush Foreground
+    {
+        get
+        {
+            return IsHeader || Value is Effectiveness.Super or Effectiveness.Immune or Effectiveness.NotVery
+                ? Brushes.White
+                : Brushes.Gray;
+        }
+    }
+
+    public string ToolTip
+    {
+        get
+        {
+            return IsHeader ? Tip : $"{Tip} : ×{TypeChart.Multiplier(Value):0.#} (clic pour changer)";
+        }
+    }
 
     public void Click()
     {

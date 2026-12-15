@@ -13,7 +13,10 @@ public sealed class Ncer
     public List<CellPiece[]> Cells { get; } = [];
 
     /// <summary>True if the data starts with the NCER signature.</summary>
-    public static bool IsNcer(ReadOnlySpan<byte> d) => d.Length >= 0x30 && d[..4].SequenceEqual("RECN"u8);
+    public static bool IsNcer(ReadOnlySpan<byte> d)
+    {
+        return d.Length >= 0x30 && d[..4].SequenceEqual("RECN"u8);
+    }
 
     /// <summary>Width and height by shape (square, wide, tall) and size.</summary>
     internal static readonly (int W, int H)[,] s_sizes =
@@ -76,7 +79,13 @@ public sealed record AnimationFrame(int Index, double Rotation, double ScaleX, d
 public sealed record AnimationSequence(AnimationFrame[] Frames, int LoopStart, int PlayMode)
 {
     /// <summary>Total duration of the sequence, the sum of the durations of its frames.</summary>
-    public int Length => Frames.Sum(f => f.Duration);
+    public int Length
+    {
+        get
+        {
+            return Frames.Sum(f => f.Duration);
+        }
+    }
 
     /// <summary>Frame displayed after <paramref name="time"/> sixtieths of a second, the sequence always being replayed
     /// in a loop.</summary>
@@ -136,8 +145,10 @@ public sealed class Nanr
     public List<AnimationSequence> Sequences { get; } = [];
 
     /// <summary>True if the data is a NANR or NMAR file.</summary>
-    public static bool IsNanr(ReadOnlySpan<byte> d) =>
-        d.Length >= 0x30 && (d[..4].SequenceEqual("RNAN"u8) || d[..4].SequenceEqual("RAMN"u8));
+    public static bool IsNanr(ReadOnlySpan<byte> d)
+    {
+        return d.Length >= 0x30 && (d[..4].SequenceEqual("RNAN"u8) || d[..4].SequenceEqual("RAMN"u8));
+    }
 
     /// <summary>
     /// Parses NANR or NMAR bytes into sequences, and throws InvalidDataException if the data is neither.
@@ -199,7 +210,10 @@ public sealed class Nmcr
     public List<(int Sequence, int X, int Y)[]> Cells { get; } = [];
 
     /// <summary>True if the data starts with the NMCR signature.</summary>
-    public static bool IsNmcr(ReadOnlySpan<byte> d) => d.Length >= 0x30 && d[..4].SequenceEqual("RCMN"u8);
+    public static bool IsNmcr(ReadOnlySpan<byte> d)
+    {
+        return d.Length >= 0x30 && d[..4].SequenceEqual("RCMN"u8);
+    }
 
     /// <summary>
     /// Parses NMCR bytes into multi-cells, and throws InvalidDataException if the data is not a NMCR.
@@ -268,10 +282,19 @@ public sealed class AnimatedSprite
     }
 
     /// <summary>Number of animations of the sprite.</summary>
-    public int SequenceCount => _multiAnimations.Sequences.Count;
+    public int SequenceCount
+    {
+        get
+        {
+            return _multiAnimations.Sequences.Count;
+        }
+    }
 
     /// <summary>True if the animation plays only once (a trainer's entrance).</summary>
-    public bool PlaysOnce(int sequence) => (uint)sequence < SequenceCount && _multiAnimations.Sequences[sequence].PlayMode == 1;
+    public bool PlaysOnce(int sequence)
+    {
+        return (uint)sequence < SequenceCount && _multiAnimations.Sequences[sequence].PlayMode == 1;
+    }
 
     /// <summary>Recommended duration of one preview loop, in 1/60 s (at most 10 seconds).</summary>
     public int Duration(int sequence = 0)
@@ -318,8 +341,10 @@ public sealed class AnimatedSprite
     /// Rest pose. A trainer first makes an entrance (animation played only once, which may start off
     /// screen): the rest pose is then the last frame; a Pokémon moves in a loop: it is the first frame.
     /// </summary>
-    public RgbaImage RenderAtRest(int width, int height, int originX, int originY) =>
-        Render(SequenceCount > 0 && _multiAnimations.Sequences[0] is { PlayMode: 1 } s ? Math.Max(Duration(), s.Length) : 0, width, height, originX, originY);
+    public RgbaImage RenderAtRest(int width, int height, int originX, int originY)
+    {
+        return Render(SequenceCount > 0 && _multiAnimations.Sequences[0] is { PlayMode: 1 } s ? Math.Max(Duration(), s.Length) : 0, width, height, originX, originY);
+    }
 
     private void DrawNodes((int Sequence, int X, int Y)[] nodes, int time, Matrix whole, byte[] pixels, int width, int height)
     {
@@ -423,7 +448,10 @@ public sealed class AnimatedSprite
     /// <summary>Plane transform: (x, y) → (A·x + B·y + X, C·x + D·y + Y).</summary>
     private readonly record struct Matrix(double A, double B, double C, double D, double X, double Y)
     {
-        public static Matrix Translation(double x, double y) => new(1, 0, 0, 1, x, y);
+        public static Matrix Translation(double x, double y)
+        {
+            return new(1, 0, 0, 1, x, y);
+        }
 
         public static Matrix Of(AnimationFrame f)
         {
@@ -432,12 +460,18 @@ public sealed class AnimatedSprite
             return new Matrix(cos * f.ScaleX, -sin * f.ScaleY, sin * f.ScaleX, cos * f.ScaleY, f.X, f.Y);
         }
 
-        public (double X, double Y) Apply(double x, double y) => (A * x + B * y + X, C * x + D * y + Y);
+        public (double X, double Y) Apply(double x, double y)
+        {
+            return (A * x + B * y + X, C * x + D * y + Y);
+        }
 
-        public Matrix Then(Matrix n) => new(
-            n.A * A + n.B * C, n.A * B + n.B * D,
-            n.C * A + n.D * C, n.C * B + n.D * D,
-            n.A * X + n.B * Y + n.X, n.C * X + n.D * Y + n.Y);
+        public Matrix Then(Matrix n)
+        {
+            return new(
+                n.A * A + n.B * C, n.A * B + n.B * D,
+                n.C * A + n.D * C, n.C * B + n.D * D,
+                n.A * X + n.B * Y + n.X, n.C * X + n.D * Y + n.Y);
+        }
 
         public bool TryInvert(out Matrix inverse)
         {

@@ -40,12 +40,15 @@ public static class NationalDexAtStart
     /// variable).</summary>
     private sealed record Opcodes(ushort GivePokedex, ushort NationalDex);
 
-    private static Opcodes? OpcodesOf(GameFamily family) => family switch
+    private static Opcodes? OpcodesOf(GameFamily family)
     {
-        GameFamily.DiamondPearl or GameFamily.Platinum => new(0x158, 0x22D),
-        GameFamily.HeartGoldSoulSilver => new(0x123, 0x1DD),
-        _ => null,
-    };
+        return family switch
+        {
+            GameFamily.DiamondPearl or GameFamily.Platinum => new(0x158, 0x22D),
+            GameFamily.HeartGoldSoulSilver => new(0x123, 0x1DD),
+            _ => null,
+        };
+    }
 
     private const byte ActionEnable = 1;
 
@@ -56,8 +59,10 @@ public static class NationalDexAtStart
     internal sealed record Site(int File, int Offset, int Length, int? Block);
 
     /// <summary>True if the National Pokédex patch can be applied to this ROM.</summary>
-    public static bool IsSupported(RomProject p) =>
-        p.Game.Generation == 5 ? FindGen5(p.GetArm9View()) is not null : FindSites(p).Count > 0;
+    public static bool IsSupported(RomProject p)
+    {
+        return p.Game.Generation == 5 ? FindGen5(p.GetArm9View()) is not null : FindSites(p).Count > 0;
+    }
 
     /// <summary>True if the National Pokédex patch is currently applied.</summary>
     public static bool IsEnabled(RomProject p)

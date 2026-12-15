@@ -6,7 +6,13 @@ namespace PokeDsStudio.Core.Scripts;
 public sealed record ScriptCommand(int Offset, ushort Opcode, int[] ParamOffsets, int[] ParamSizes)
 {
     /// <summary>Total size of the command in bytes: 2 for the opcode plus all parameter sizes.</summary>
-    public int Length => 2 + ParamSizes.Sum();
+    public int Length
+    {
+        get
+        {
+            return 2 + ParamSizes.Sum();
+        }
+    }
 }
 
 /// <summary>
@@ -27,13 +33,25 @@ public sealed class ScriptFile
     public IReadOnlyList<ScriptCommand> Commands { get; }
 
     /// <summary>Code paths whose decoding failed (unknown command, overrun…).</summary>
-    public int Errors => ErrorDetails.Count;
+    public int Errors
+    {
+        get
+        {
+            return ErrorDetails.Count;
+        }
+    }
 
     /// <summary>Details of the failures (position and opcode), for diagnostics.</summary>
     public IReadOnlyList<(int Offset, int Opcode, string Trail)> ErrorDetails { get; }
 
     /// <summary>File without a script table (level script, data…).</summary>
-    public bool IsCodeless => EntryPoints.Count == 0;
+    public bool IsCodeless
+    {
+        get
+        {
+            return EntryPoints.Count == 0;
+        }
+    }
 
     private ScriptFile(byte[] data, List<int> entries, List<ScriptCommand> commands, List<(int, int, string)> errors)
     {
@@ -139,12 +157,15 @@ public sealed class ScriptFile
     }
 
     /// <summary>Reads a command parameter as an unsigned little-endian value of 1, 2 or 4 bytes.</summary>
-    public int ReadParam(ScriptCommand cmd, int index) => cmd.ParamSizes[index] switch
+    public int ReadParam(ScriptCommand cmd, int index)
     {
-        1 => Data[cmd.ParamOffsets[index]],
-        2 => BinaryPrimitives.ReadUInt16LittleEndian(Data.AsSpan(cmd.ParamOffsets[index])),
-        _ => BinaryPrimitives.ReadInt32LittleEndian(Data.AsSpan(cmd.ParamOffsets[index])),
-    };
+        return cmd.ParamSizes[index] switch
+        {
+            1 => Data[cmd.ParamOffsets[index]],
+            2 => BinaryPrimitives.ReadUInt16LittleEndian(Data.AsSpan(cmd.ParamOffsets[index])),
+            _ => BinaryPrimitives.ReadInt32LittleEndian(Data.AsSpan(cmd.ParamOffsets[index])),
+        };
+    }
 
     /// <summary>
     /// Writes a value into a command parameter in place, using the parameter's size of 1, 2 or 4 bytes.
@@ -154,14 +175,20 @@ public sealed class ScriptFile
         switch (cmd.ParamSizes[index])
         {
             case 1:
+            {
                 Data[cmd.ParamOffsets[index]] = (byte)value;
                 break;
+            }
             case 2:
+            {
                 BinaryPrimitives.WriteUInt16LittleEndian(Data.AsSpan(cmd.ParamOffsets[index]), (ushort)value);
                 break;
+            }
             default:
+            {
                 BinaryPrimitives.WriteInt32LittleEndian(Data.AsSpan(cmd.ParamOffsets[index]), value);
                 break;
+            }
         }
     }
 }

@@ -19,7 +19,15 @@ public partial class ItemEditorViewModel : ObservableObject
     public ObservableCollection<ItemEntryViewModel> Entries { get; }
     public IReadOnlyList<string> TypeNames { get; }
     public IReadOnlyList<string> Pockets { get; }
-    public int Generation => _project.Game.Generation;
+
+    public int Generation
+    {
+        get
+        {
+            return _project.Game.Generation;
+        }
+    }
+
     public bool HasIcons { get; }
 
     public ItemEditorViewModel(RomProject project)
@@ -47,13 +55,24 @@ public partial class ItemEditorViewModel : ObservableObject
     partial void OnFilterChanged(string value)
     {
         Entries.Clear();
-        foreach (var e in _all.Where(e => e.Matches(value)))
+        foreach (ItemEntryViewModel e in _all.Where(e => e.Matches(value)))
+        {
             Entries.Add(e);
+        }
     }
 
-    public int ModifiedCount => _modified.Count;
+    public int ModifiedCount
+    {
+        get
+        {
+            return _modified.Count;
+        }
+    }
 
-    internal Bitmap? LoadIcon(int itemId) => HasIcons ? Imaging.ToBitmap(_project.GetItemIcon(itemId)) : null;
+    internal Bitmap? LoadIcon(int itemId)
+    {
+        return HasIcons ? Imaging.ToBitmap(_project.GetItemIcon(itemId)) : null;
+    }
 
     internal void NotifyModified(ItemData data)
     {
@@ -79,8 +98,23 @@ public partial class ItemEntryViewModel : ObservableObject
     public ItemIndexEntry Entry { get; }
     public ItemData Data { get; }
     public string Name { get; }
-    public int Index => Entry.ItemId;
-    public string Number => $"#{Entry.ItemId:D3}";
+
+    public int Index
+    {
+        get
+        {
+            return Entry.ItemId;
+        }
+    }
+
+    public string Number
+    {
+        get
+        {
+            return $"#{Entry.ItemId:D3}";
+        }
+    }
+
     public string DataInfo { get; }
 
     public ItemEntryViewModel(ItemEditorViewModel owner, ItemIndexEntry entry, ItemData data, string name, int shared)
@@ -94,10 +128,12 @@ public partial class ItemEntryViewModel : ObservableObject
             : $"Données n° {entry.DataIndex}";
     }
 
-    public bool Matches(string filter) =>
-        string.IsNullOrWhiteSpace(filter) ||
-        Name.Contains(filter, StringComparison.CurrentCultureIgnoreCase) ||
-        Index.ToString() == filter.Trim().TrimStart('#');
+    public bool Matches(string filter)
+    {
+        return string.IsNullOrWhiteSpace(filter) ||
+            Name.Contains(filter, StringComparison.CurrentCultureIgnoreCase) ||
+            Index.ToString() == filter.Trim().TrimStart('#');
+    }
 
     public Bitmap? Icon
     {
@@ -119,12 +155,18 @@ public partial class ItemEntryViewModel : ObservableObject
         _owner.NotifyModified(Data);
     }
 
-    private static byte B(int v) => (byte)Math.Clamp(v, 0, 255);
+    private static byte B(int v)
+    {
+        return (byte)Math.Clamp(v, 0, 255);
+    }
 
     /// <summary>Actual price in Poké Dollars (Gen 5 stores it divided by 10).</summary>
     public int Price
     {
-        get => Data.Price;
+        get
+        {
+            return Data.Price;
+        }
         set
         {
             int max = _owner.Generation == 5 ? 655350 : 65535;
@@ -144,7 +186,10 @@ public partial class ItemEntryViewModel : ObservableObject
 
     public int HoldEffect
     {
-        get => Data.HoldEffect;
+        get
+        {
+            return Data.HoldEffect;
+        }
         set
         {
             if (B(value) != Data.HoldEffect)
@@ -157,7 +202,10 @@ public partial class ItemEntryViewModel : ObservableObject
 
     public int HoldEffectParam
     {
-        get => Data.HoldEffectParam;
+        get
+        {
+            return Data.HoldEffectParam;
+        }
         set
         {
             if (B(value) != Data.HoldEffectParam)
@@ -170,7 +218,10 @@ public partial class ItemEntryViewModel : ObservableObject
 
     public int PluckEffect
     {
-        get => Data.PluckEffect;
+        get
+        {
+            return Data.PluckEffect;
+        }
         set
         {
             if (B(value) != Data.PluckEffect)
@@ -183,7 +234,10 @@ public partial class ItemEntryViewModel : ObservableObject
 
     public int FlingEffect
     {
-        get => Data.FlingEffect;
+        get
+        {
+            return Data.FlingEffect;
+        }
         set
         {
             if (B(value) != Data.FlingEffect)
@@ -196,7 +250,10 @@ public partial class ItemEntryViewModel : ObservableObject
 
     public int FlingPower
     {
-        get => Data.FlingPower;
+        get
+        {
+            return Data.FlingPower;
+        }
         set
         {
             if (B(value) != Data.FlingPower)
@@ -209,7 +266,10 @@ public partial class ItemEntryViewModel : ObservableObject
 
     public int NaturalGiftPower
     {
-        get => Data.NaturalGiftPower;
+        get
+        {
+            return Data.NaturalGiftPower;
+        }
         set
         {
             if (B(value) != Data.NaturalGiftPower)
@@ -223,7 +283,10 @@ public partial class ItemEntryViewModel : ObservableObject
     /// <summary>Natural Gift type (31 = none, outside the type list).</summary>
     public int NaturalGiftType
     {
-        get => Data.NaturalGiftType;
+        get
+        {
+            return Data.NaturalGiftType;
+        }
         set
         {
             if (value >= 0 && value <= 31 && value != Data.NaturalGiftType)
@@ -236,7 +299,10 @@ public partial class ItemEntryViewModel : ObservableObject
 
     public int Pocket
     {
-        get => Data.Pocket;
+        get
+        {
+            return Data.Pocket;
+        }
         set
         {
             if (value >= 0 && value <= 15 && value != Data.Pocket)
@@ -249,7 +315,10 @@ public partial class ItemEntryViewModel : ObservableObject
 
     public int BattlePocket
     {
-        get => Data.BattlePocket;
+        get
+        {
+            return Data.BattlePocket;
+        }
         set
         {
             byte v = (byte)Math.Clamp(value, 0, 31);
@@ -263,7 +332,10 @@ public partial class ItemEntryViewModel : ObservableObject
 
     public int FieldUseFunction
     {
-        get => Data.FieldUseFunction;
+        get
+        {
+            return Data.FieldUseFunction;
+        }
         set
         {
             if (B(value) != Data.FieldUseFunction)
@@ -276,7 +348,10 @@ public partial class ItemEntryViewModel : ObservableObject
 
     public int BattleUseCategory
     {
-        get => Data.BattleUseCategory;
+        get
+        {
+            return Data.BattleUseCategory;
+        }
         set
         {
             if (B(value) != Data.BattleUseCategory)
@@ -289,7 +364,10 @@ public partial class ItemEntryViewModel : ObservableObject
 
     public bool IsTossPrevented
     {
-        get => Data.IsTossPrevented;
+        get
+        {
+            return Data.IsTossPrevented;
+        }
         set
         {
             if (value != Data.IsTossPrevented)
@@ -302,7 +380,10 @@ public partial class ItemEntryViewModel : ObservableObject
 
     public bool CanRegister
     {
-        get => Data.CanRegister;
+        get
+        {
+            return Data.CanRegister;
+        }
         set
         {
             if (value != Data.CanRegister)

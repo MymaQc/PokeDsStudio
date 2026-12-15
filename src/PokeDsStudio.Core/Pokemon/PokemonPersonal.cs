@@ -114,7 +114,13 @@ public sealed class PokemonPersonal
     public ushort Weight { get; set; }
 
     /// <summary>Sum of the six base stats.</summary>
-    public int BaseStatTotal => BaseStats.Sum(b => b);
+    public int BaseStatTotal
+    {
+        get
+        {
+            return BaseStats.Sum(b => b);
+        }
+    }
 
     private PokemonPersonal(int generation, int index, byte[] raw)
     {

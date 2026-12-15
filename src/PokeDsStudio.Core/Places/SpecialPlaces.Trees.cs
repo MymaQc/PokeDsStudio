@@ -24,8 +24,10 @@ public sealed partial class SpecialPlaces
     /// <summary>Apricorns in code order, which is not the item order.</summary>
     private static readonly string[] s_apricornNames = ["", "Rouge", "Jaune", "Bleu", "Vert", "Rose", "Blanc", "Noir"];
 
-    private static string BerryDataPath(RomProject p) =>
-        p.Game.Family == GameFamily.HeartGoldSoulSilver ? "a/0/6/6" : "itemtool/itemdata/nuts_data.narc";
+    private static string BerryDataPath(RomProject p)
+    {
+        return p.Game.Family == GameFamily.HeartGoldSoulSilver ? "a/0/6/6" : "itemtool/itemdata/nuts_data.narc";
+    }
 
     /// <summary>
     /// One 12-byte file per Berry: u16 size (half mm), u8 firmness, u8 yield, u8 hours per stage, u8 moisture lost
@@ -46,12 +48,22 @@ public sealed partial class SpecialPlaces
             return null;
         }
 
-        string Name(int k) => p.ItemNames.ElementAtOrDefault(FirstBerry + k) ?? $"Baie {k + 1}";
-        PlaceField[] Growth(Reader r) =>
-        [
-            r.Number(4, 1, "Heures par étape", 1, 60), r.Number(3, 1, "Récolte", 1, 9), r.Number(5, 1, "Humidité perdue par heure", 0, 100),
-        ];
-        Reader Of(int k) => new(p, PlaceSource.Narc(path, k), files[k]);
+        string Name(int k)
+        {
+            return p.ItemNames.ElementAtOrDefault(FirstBerry + k) ?? $"Baie {k + 1}";
+        }
+
+        PlaceField[] Growth(Reader r)
+        {
+            return [
+                    r.Number(4, 1, "Heures par étape", 1, 60), r.Number(3, 1, "Récolte", 1, 9), r.Number(5, 1, "Humidité perdue par heure", 0, 100),
+                ];
+        }
+
+        Reader Of(int k)
+        {
+            return new(p, PlaceSource.Narc(path, k), files[k]);
+        }
 
         const string Help = "Une Baie plantée mûrit en 4 étapes. La récolte est multipliée par le soin : ×5 si la terre n'a jamais séché (2 Baies au moins). "
             + "La terre passe de 100 à 0 selon l'humidité perdue par heure.";

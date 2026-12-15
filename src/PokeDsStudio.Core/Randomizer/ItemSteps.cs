@@ -52,16 +52,21 @@ public static class ItemSteps
     /// <summary>
     /// Creates the item steps, reading their settings from the randomizer settings with the given selector.
     /// </summary>
-    public static IReadOnlyList<IRandomizerStep> Create(Func<RandomizerSettings, ItemRandomizerSettings> select) =>
-    [
-        new FieldItemsStep(select),
-        new ShopItemsStep(select),
-        new WildHeldItemsStep(select),
-        new TrainerHeldItemsStep(select),
-    ];
+    public static IReadOnlyList<IRandomizerStep> Create(Func<RandomizerSettings, ItemRandomizerSettings> select)
+    {
+        return [
+                new FieldItemsStep(select),
+                new ShopItemsStep(select),
+                new WildHeldItemsStep(select),
+                new TrainerHeldItemsStep(select),
+            ];
+    }
 
     /// <summary>Creates the item steps using fixed item settings.</summary>
-    public static IReadOnlyList<IRandomizerStep> Create(ItemRandomizerSettings settings) => Create(_ => settings);
+    public static IReadOnlyList<IRandomizerStep> Create(ItemRandomizerSettings settings)
+    {
+        return Create(_ => settings);
+    }
 }
 
 /// <summary>
@@ -70,8 +75,18 @@ public static class ItemSteps
 /// </summary>
 internal sealed class FieldItemsStep(Func<RandomizerSettings, ItemRandomizerSettings> select) : IRandomizerStep
 {
-    public string Name => "Objets trouvés";
-    public bool IsEnabled(RandomizerSettings s) => select(s).FieldItems != FieldItemsMode.Unchanged;
+    public string Name
+    {
+        get
+        {
+            return "Objets trouvés";
+        }
+    }
+
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return select(s).FieldItems != FieldItemsMode.Unchanged;
+    }
 
     public void Apply(RandomizerContext ctx)
     {
@@ -150,8 +165,18 @@ internal sealed class FieldItemsStep(Func<RandomizerSettings, ItemRandomizerSett
 /// </summary>
 internal sealed class ShopItemsStep(Func<RandomizerSettings, ItemRandomizerSettings> select) : IRandomizerStep
 {
-    public string Name => "Boutiques";
-    public bool IsEnabled(RandomizerSettings s) => select(s).ShopItems != ShopItemsMode.Unchanged;
+    public string Name
+    {
+        get
+        {
+            return "Boutiques";
+        }
+    }
+
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return select(s).ShopItems != ShopItemsMode.Unchanged;
+    }
 
     public void Apply(RandomizerContext ctx)
     {
@@ -186,7 +211,10 @@ internal sealed class ShopItemsStep(Func<RandomizerSettings, ItemRandomizerSetti
         ctx.Project.SaveShops(shops);
     }
 
-    private static bool IsEssential(int item) => item is ItemCatalog.PokeBall or ItemCatalog.Potion;
+    private static bool IsEssential(int item)
+    {
+        return item is ItemCatalog.PokeBall or ItemCatalog.Potion;
+    }
 }
 
 /// <summary>
@@ -195,8 +223,18 @@ internal sealed class ShopItemsStep(Func<RandomizerSettings, ItemRandomizerSetti
 /// </summary>
 internal sealed class WildHeldItemsStep(Func<RandomizerSettings, ItemRandomizerSettings> select) : IRandomizerStep
 {
-    public string Name => "Objets tenus (Pokémon sauvages)";
-    public bool IsEnabled(RandomizerSettings s) => select(s).ShouldRandomizeWildHeldItems;
+    public string Name
+    {
+        get
+        {
+            return "Objets tenus (Pokémon sauvages)";
+        }
+    }
+
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return select(s).ShouldRandomizeWildHeldItems;
+    }
 
     public void Apply(RandomizerContext ctx)
     {
@@ -250,8 +288,18 @@ internal sealed class WildHeldItemsStep(Func<RandomizerSettings, ItemRandomizerS
 /// </summary>
 internal sealed class TrainerHeldItemsStep(Func<RandomizerSettings, ItemRandomizerSettings> select) : IRandomizerStep
 {
-    public string Name => "Objets tenus (dresseurs)";
-    public bool IsEnabled(RandomizerSettings s) => select(s).ShouldRandomizeTrainerHeldItems;
+    public string Name
+    {
+        get
+        {
+            return "Objets tenus (dresseurs)";
+        }
+    }
+
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return select(s).ShouldRandomizeTrainerHeldItems;
+    }
 
     public void Apply(RandomizerContext ctx)
     {
@@ -295,10 +343,19 @@ internal sealed class TrainerHeldItemsStep(Func<RandomizerSettings, ItemRandomiz
 public sealed class PickupItemsStep : IRandomizerStep
 {
     /// <inheritdoc />
-    public string Name => "Objets du Ramassage";
+    public string Name
+    {
+        get
+        {
+            return "Objets du Ramassage";
+        }
+    }
 
     /// <inheritdoc />
-    public bool IsEnabled(RandomizerSettings s) => s.ShouldRandomizePickupItems;
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.ShouldRandomizePickupItems;
+    }
 
     /// <inheritdoc />
     public void Apply(RandomizerContext ctx)

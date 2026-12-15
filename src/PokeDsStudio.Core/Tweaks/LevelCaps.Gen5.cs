@@ -307,7 +307,10 @@ public static partial class LevelCaps
         p.Rom.Arm9 = result;
     }
 
-    private static void Write32(byte[] a, int o, uint v) => System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(a.AsSpan(o), v);
+    private static void Write32(byte[] a, int o, uint v)
+    {
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(a.AsSpan(o), v);
+    }
 
     /// <summary>Complete Gen 5 block, assembled for the ITCM address <paramref name="address"/>.</summary>
     internal static byte[] Emit(Gen5Sites s, uint address, int[] caps, byte[] originals)

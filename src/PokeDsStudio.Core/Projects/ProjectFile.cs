@@ -87,50 +87,54 @@ public static class ProjectFile
         string? notes = null, string? randomizerSettings = null)
     {
         project.Flush();
-        using var source = new SourceRomReader(project.SourcePath);
-        var state = RomState.Capture(project.Rom, null, source.Read);
-
-        ProjectManifest manifest = (previous ?? new ProjectManifest { Created = DateTime.Now }) with
+        using (var source = new SourceRomReader(project.SourcePath))
         {
-            Format = CurrentFormat,
-            GameCode = project.Game.GameCode,
-            GameName = project.Game.DisplayName,
-            SourcePath = Path.GetFullPath(project.SourcePath),
-            SourceFileName = Path.GetFileName(project.SourcePath),
-            SourceSize = new FileInfo(project.SourcePath).Length,
-            SourceSha1 = Sha1Of(project.SourcePath),
-            Modified = DateTime.Now,
-            Notes = notes ?? previous?.Notes ?? "",
-            RandomizerSettings = randomizerSettings ?? previous?.RandomizerSettings,
-            ModifiedFileCount = state.Files.Count,
-        };
+            var state = RomState.Capture(project.Rom, null, source.Read);
 
-        string tmp = path + ".tmp";
-        using (ZipArchive zip = ZipFile.Open(tmp, ZipArchiveMode.Create))
-        {
-            Write(zip, "manifest.json", JsonSerializer.SerializeToUtf8Bytes(manifest, s_json));
-            Write(zip, "state/header.bin", state.Header);
-            Write(zip, "state/arm9.bin", state.Arm9);
-            Write(zip, "state/arm7.bin", state.Arm7);
-            Write(zip, "state/banner.bin", state.Banner);
-            Write(zip, "state/overlays9.bin", state.Arm9OverlayTable);
-            Write(zip, "state/overlays7.bin", state.Arm7OverlayTable);
-            Write(zip, "state/filecount.txt", System.Text.Encoding.ASCII.GetBytes(state.FileCount.ToString()));
-            foreach ((int id, byte[] data) in state.Files)
+            ProjectManifest manifest = (previous ?? new ProjectManifest { Created = DateTime.Now }) with
             {
-                Write(zip, $"state/files/{id}.bin", data);
-            }
-        }
+                Format = CurrentFormat,
+                GameCode = project.Game.GameCode,
+                GameName = project.Game.DisplayName,
+                SourcePath = Path.GetFullPath(project.SourcePath),
+                SourceFileName = Path.GetFileName(project.SourcePath),
+                SourceSize = new FileInfo(project.SourcePath).Length,
+                SourceSha1 = Sha1Of(project.SourcePath),
+                Modified = DateTime.Now,
+                Notes = notes ?? previous?.Notes ?? "",
+                RandomizerSettings = randomizerSettings ?? previous?.RandomizerSettings,
+                ModifiedFileCount = state.Files.Count,
+            };
 
-        File.Move(tmp, path, overwrite: true);
-        return manifest;
+            string tmp = path + ".tmp";
+            using (ZipArchive zip = ZipFile.Open(tmp, ZipArchiveMode.Create))
+            {
+                Write(zip, "manifest.json", JsonSerializer.SerializeToUtf8Bytes(manifest, s_json));
+                Write(zip, "state/header.bin", state.Header);
+                Write(zip, "state/arm9.bin", state.Arm9);
+                Write(zip, "state/arm7.bin", state.Arm7);
+                Write(zip, "state/banner.bin", state.Banner);
+                Write(zip, "state/overlays9.bin", state.Arm9OverlayTable);
+                Write(zip, "state/overlays7.bin", state.Arm7OverlayTable);
+                Write(zip, "state/filecount.txt", System.Text.Encoding.ASCII.GetBytes(state.FileCount.ToString()));
+                foreach ((int id, byte[] data) in state.Files)
+                {
+                    Write(zip, $"state/files/{id}.bin", data);
+                }
+            }
+
+            File.Move(tmp, path, overwrite: true);
+            return manifest;
+        }
     }
 
     /// <summary>Reads and returns only the manifest of the project file at the given path.</summary>
     public static ProjectManifest ReadManifest(string path)
     {
-        using ZipArchive zip = ZipFile.OpenRead(path);
-        return ReadManifest(zip);
+        using (ZipArchive zip = ZipFile.OpenRead(path))
+        {
+            return ReadManifest(zip);
+        }
     }
 
     /// <summary>
@@ -141,55 +145,57 @@ public static class ProjectFile
     /// <exception cref="SourceRomMismatchException">The ROM found is not the right one.</exception>
     public static (RomProject Project, ProjectManifest Manifest) Open(string path, string? sourceOverride = null)
     {
-        using ZipArchive zip = ZipFile.OpenRead(path);
-        ProjectManifest manifest = ReadManifest(zip);
-        if (manifest.Format > CurrentFormat)
+        using (ZipArchive zip = ZipFile.OpenRead(path))
         {
-            throw new NotSupportedException("Ce projet vient d'une version plus récente de PokeDsStudio.");
-        }
-
-        string? source = sourceOverride;
-        if (source is null)
-        {
-            string nextToProject = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path)) ?? "", manifest.SourceFileName);
-            source = new[] { manifest.SourcePath, nextToProject }.FirstOrDefault(p => p.Length > 0 && File.Exists(p));
-        }
-
-        if (source is null || !File.Exists(source))
-        {
-            throw new SourceRomNotFoundException(manifest);
-        }
-
-        if (manifest.SourceSha1.Length > 0 && !string.Equals(Sha1Of(source), manifest.SourceSha1, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new SourceRomMismatchException(manifest, source);
-        }
-
-        var files = new Dictionary<int, byte[]>();
-        foreach (ZipArchiveEntry entry in zip.Entries.Where(e => e.FullName.StartsWith("state/files/", StringComparison.Ordinal)))
-        {
-            string name = Path.GetFileNameWithoutExtension(entry.Name);
-            if (int.TryParse(name, out int id))
+            ProjectManifest manifest = ReadManifest(zip);
+            if (manifest.Format > CurrentFormat)
             {
-                files[id] = ReadAll(entry);
+                throw new NotSupportedException("Ce projet vient d'une version plus récente de PokeDsStudio.");
             }
+
+            string? source = sourceOverride;
+            if (source is null)
+            {
+                string nextToProject = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path)) ?? "", manifest.SourceFileName);
+                source = new[] { manifest.SourcePath, nextToProject }.FirstOrDefault(p => p.Length > 0 && File.Exists(p));
+            }
+
+            if (source is null || !File.Exists(source))
+            {
+                throw new SourceRomNotFoundException(manifest);
+            }
+
+            if (manifest.SourceSha1.Length > 0 && !string.Equals(Sha1Of(source), manifest.SourceSha1, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new SourceRomMismatchException(manifest, source);
+            }
+
+            var files = new Dictionary<int, byte[]>();
+            foreach (ZipArchiveEntry entry in zip.Entries.Where(e => e.FullName.StartsWith("state/files/", StringComparison.Ordinal)))
+            {
+                string name = Path.GetFileNameWithoutExtension(entry.Name);
+                if (int.TryParse(name, out int id))
+                {
+                    files[id] = ReadAll(entry);
+                }
+            }
+
+            var state = new RomState
+            {
+                Header = Read(zip, "state/header.bin"),
+                Arm9 = Read(zip, "state/arm9.bin"),
+                Arm7 = Read(zip, "state/arm7.bin"),
+                Banner = Read(zip, "state/banner.bin"),
+                Arm9OverlayTable = Read(zip, "state/overlays9.bin"),
+                Arm7OverlayTable = Read(zip, "state/overlays7.bin"),
+                FileCount = int.Parse(System.Text.Encoding.ASCII.GetString(Read(zip, "state/filecount.txt"))),
+                Files = files,
+            };
+
+            var rom = NdsRom.Load(source);
+            state.ApplyTo(rom);
+            return (RomProject.FromRom(source, rom), manifest);
         }
-
-        var state = new RomState
-        {
-            Header = Read(zip, "state/header.bin"),
-            Arm9 = Read(zip, "state/arm9.bin"),
-            Arm7 = Read(zip, "state/arm7.bin"),
-            Banner = Read(zip, "state/banner.bin"),
-            Arm9OverlayTable = Read(zip, "state/overlays9.bin"),
-            Arm7OverlayTable = Read(zip, "state/overlays7.bin"),
-            FileCount = int.Parse(System.Text.Encoding.ASCII.GetString(Read(zip, "state/filecount.txt"))),
-            Files = files,
-        };
-
-        var rom = NdsRom.Load(source);
-        state.ApplyTo(rom);
-        return (RomProject.FromRom(source, rom), manifest);
     }
 
     private static readonly Dictionary<(string Path, long Size, DateTime Time), string> s_shaCache = [];
@@ -207,14 +213,16 @@ public static class ProjectFile
             }
         }
 
-        using FileStream stream = File.OpenRead(path);
-        string sha = Convert.ToHexString(SHA1.HashData(stream));
-        lock (s_shaCache)
+        using (FileStream stream = File.OpenRead(path))
         {
-            s_shaCache[key] = sha;
-        }
+            string sha = Convert.ToHexString(SHA1.HashData(stream));
+            lock (s_shaCache)
+            {
+                s_shaCache[key] = sha;
+            }
 
-        return sha;
+            return sha;
+        }
     }
 
     private static ProjectManifest ReadManifest(ZipArchive zip)
@@ -226,18 +234,26 @@ public static class ProjectFile
 
     private static void Write(ZipArchive zip, string name, byte[] data)
     {
-        using Stream s = zip.CreateEntry(name, CompressionLevel.Optimal).Open();
-        s.Write(data);
+        using (Stream s = zip.CreateEntry(name, CompressionLevel.Optimal).Open())
+        {
+            s.Write(data);
+        }
     }
 
-    private static byte[] Read(ZipArchive zip, string name) =>
-        ReadAll(zip.GetEntry(name) ?? throw new InvalidDataException($"Projet incomplet : {name} manquant."));
+    private static byte[] Read(ZipArchive zip, string name)
+    {
+        return ReadAll(zip.GetEntry(name) ?? throw new InvalidDataException($"Projet incomplet : {name} manquant."));
+    }
 
     private static byte[] ReadAll(ZipArchiveEntry entry)
     {
-        using Stream s = entry.Open();
-        using var ms = new MemoryStream((int)entry.Length);
-        s.CopyTo(ms);
-        return ms.ToArray();
+        using (Stream s = entry.Open())
+        {
+            using (var ms = new MemoryStream((int)entry.Length))
+            {
+                s.CopyTo(ms);
+                return ms.ToArray();
+            }
+        }
     }
 }

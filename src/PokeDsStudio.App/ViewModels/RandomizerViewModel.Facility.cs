@@ -11,17 +11,32 @@ public partial class RandomizerViewModel
     [ObservableProperty] private bool _shouldFacilitiesKeepSimilarStrength;
 
     /// <summary>The game has a recognized battle facility (Battle Tower or Battle Subway).</summary>
-    public bool HasFacility => BattleFacility.IsSupported(_project);
-
-    public string FacilityLabel => _project.Game.Generation == 4
-        ? "Pokémon de la Tour de Combat aléatoires"
-        : "Pokémon du Métro de Combat aléatoires";
-
-    private RandomizerSettings WithFacility(RandomizerSettings s) => s with
+    public bool HasFacility
     {
-        ShouldRandomizeFacilityPokemon = ShouldRandomizeFacilityPokemon,
-        ShouldFacilitiesKeepSimilarStrength = ShouldFacilitiesKeepSimilarStrength,
-    };
+        get
+        {
+            return BattleFacility.IsSupported(_project);
+        }
+    }
+
+    public string FacilityLabel
+    {
+        get
+        {
+            return _project.Game.Generation == 4
+                ? "Pokémon de la Tour de Combat aléatoires"
+                : "Pokémon du Métro de Combat aléatoires";
+        }
+    }
+
+    private RandomizerSettings WithFacility(RandomizerSettings s)
+    {
+        return s with
+        {
+            ShouldRandomizeFacilityPokemon = ShouldRandomizeFacilityPokemon,
+            ShouldFacilitiesKeepSimilarStrength = ShouldFacilitiesKeepSimilarStrength,
+        };
+    }
 
     private void LoadFacility(RandomizerSettings s)
     {

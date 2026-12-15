@@ -28,9 +28,31 @@ public partial class TutorEditorViewModel : ObservableObject
     public IReadOnlyList<TutorGroupViewModel> Groups { get; }
     public ObservableCollection<TutorPokemonViewModel> Pokemon { get; }
     public PokemonSprites? Sprites { get; }
-    public bool IsAvailable => _table is not null;
-    public bool IsB2W2 => _table?.IsB2W2 == true;
-    public string CostLabel => IsB2W2 ? "Tessons" : "PCo";
+
+    public bool IsAvailable
+    {
+        get
+        {
+            return _table is not null;
+        }
+    }
+
+    public bool IsB2W2
+    {
+        get
+        {
+            return _table?.IsB2W2 == true;
+        }
+    }
+
+    public string CostLabel
+    {
+        get
+        {
+            return IsB2W2 ? "Tessons" : "PCo";
+        }
+    }
+
     public string Status { get; }
 
     public TutorEditorViewModel(RomProject project, PokemonSprites? sprites = null)
@@ -57,7 +79,7 @@ public partial class TutorEditorViewModel : ObservableObject
         }
 
         Status = $"{_table.Count} capacités · overlay {_table.Overlay}, offset 0x{_table.Offset:X}"
-                 + (IsB2W2 ? " · compatibilité dans les fiches personnelles" : $" · compatibilité dans {MoveTutorData.Gen4CompatibilityPath}");
+            + (IsB2W2 ? " · compatibilité dans les fiches personnelles" : $" · compatibilité dans {MoveTutorData.Gen4CompatibilityPath}");
         Moves = _table.Moves.Select(m => new TutorMoveViewModel(this, _table, m)).ToList();
         Groups = Moves.GroupBy(m => m.Data.Group)
             .Select(g => new TutorGroupViewModel(_table.GroupName(g.Key), g.ToList()))
@@ -75,13 +97,18 @@ public partial class TutorEditorViewModel : ObservableObject
         Selected = Pokemon.FirstOrDefault();
     }
 
-    private (int, int)[] Snapshot() => _table!.Moves.Select(m => (m.Move, m.Cost)).ToArray();
+    private (int, int)[] Snapshot()
+    {
+        return _table!.Moves.Select(m => (m.Move, m.Cost)).ToArray();
+    }
 
     partial void OnFilterChanged(string value)
     {
         Pokemon.Clear();
-        foreach (var p in _allPokemon.Where(p => p.Matches(value)))
+        foreach (TutorPokemonViewModel p in _allPokemon.Where(p => p.Matches(value)))
+        {
             Pokemon.Add(p);
+        }
     }
 
     public int ModifiedCount
@@ -99,10 +126,16 @@ public partial class TutorEditorViewModel : ObservableObject
         }
     }
 
-    internal void NotifyModified() => OnPropertyChanged(nameof(ModifiedCount));
+    internal void NotifyModified()
+    {
+        OnPropertyChanged(nameof(ModifiedCount));
+    }
 
     /// <summary>Displayed name of a tutor move (follows the table's modifications).</summary>
-    internal string MoveName(int move) => MoveNames.ElementAtOrDefault(move) ?? $"Capacité {move}";
+    internal string MoveName(int move)
+    {
+        return MoveNames.ElementAtOrDefault(move) ?? $"Capacité {move}";
+    }
 
     internal void MoveChanged()
     {
@@ -144,7 +177,14 @@ public partial class TutorMoveViewModel : ObservableObject
     private readonly TutorTable _table;
 
     public TutorMove Data { get; }
-    public TutorEditorViewModel Owner => _owner;
+
+    public TutorEditorViewModel Owner
+    {
+        get
+        {
+            return _owner;
+        }
+    }
 
     public TutorMoveViewModel(TutorEditorViewModel owner, TutorTable table, TutorMove data)
     {
@@ -155,7 +195,10 @@ public partial class TutorMoveViewModel : ObservableObject
 
     public int Move
     {
-        get => Data.Move;
+        get
+        {
+            return Data.Move;
+        }
         set
         {
             if (value <= 0 || value >= _owner.MoveNames.Count || value == Data.Move)
@@ -172,7 +215,10 @@ public partial class TutorMoveViewModel : ObservableObject
     /// <summary>Cost (BP in HGSS/Platinum, Shards in B2W2; 1 byte in Gen 4).</summary>
     public decimal? Cost
     {
-        get => Data.Cost;
+        get
+        {
+            return Data.Cost;
+        }
         set
         {
             int v = (int)Math.Clamp(value ?? 0, 0, 255);
@@ -197,7 +243,15 @@ public partial class TutorPokemonViewModel : ObservableObject
 
     public int Index { get; }
     public string Name { get; }
-    public string Number => $"#{Index:D3}";
+
+    public string Number
+    {
+        get
+        {
+            return $"#{Index:D3}";
+        }
+    }
+
     public IReadOnlyList<TutorCompatViewModel> Moves { get; }
 
     public TutorPokemonViewModel(TutorEditorViewModel owner, TutorTable table, int index, string name)
@@ -209,10 +263,29 @@ public partial class TutorPokemonViewModel : ObservableObject
         Moves = table.Moves.Select(m => new TutorCompatViewModel(this, m)).ToList();
     }
 
-    internal bool[] Row => _table.Compatibility[Index];
-    internal TutorEditorViewModel Owner => _owner;
+    internal bool[] Row
+    {
+        get
+        {
+            return _table.Compatibility[Index];
+        }
+    }
 
-    public string CountText => $"{Row.Count(b => b)} / {Row.Length}";
+    internal TutorEditorViewModel Owner
+    {
+        get
+        {
+            return _owner;
+        }
+    }
+
+    public string CountText
+    {
+        get
+        {
+            return $"{Row.Count(b => b)} / {Row.Length}";
+        }
+    }
 
     public Bitmap? Sprite
     {
@@ -232,10 +305,12 @@ public partial class TutorPokemonViewModel : ObservableObject
         }
     }
 
-    public bool Matches(string filter) =>
-        string.IsNullOrWhiteSpace(filter)
-        || Name.Contains(filter.Trim(), StringComparison.CurrentCultureIgnoreCase)
-        || Index.ToString() == filter.Trim();
+    public bool Matches(string filter)
+    {
+        return string.IsNullOrWhiteSpace(filter)
+            || Name.Contains(filter.Trim(), StringComparison.CurrentCultureIgnoreCase)
+            || Index.ToString() == filter.Trim();
+    }
 
     internal void RefreshNames()
     {
@@ -252,10 +327,16 @@ public partial class TutorPokemonViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void CheckAll() => SetAll(true);
+    private void CheckAll()
+    {
+        SetAll(true);
+    }
 
     [RelayCommand]
-    private void UncheckAll() => SetAll(false);
+    private void UncheckAll()
+    {
+        SetAll(false);
+    }
 
     private void SetAll(bool value)
     {
@@ -277,13 +358,25 @@ public partial class TutorCompatViewModel : ObservableObject
         _move = move;
     }
 
-    public string MoveName => _pokemon.Owner.MoveName(_move.Move);
+    public string MoveName
+    {
+        get
+        {
+            return _pokemon.Owner.MoveName(_move.Move);
+        }
+    }
 
-    internal void RefreshName() => OnPropertyChanged(nameof(MoveName));
+    internal void RefreshName()
+    {
+        OnPropertyChanged(nameof(MoveName));
+    }
 
     public bool IsChecked
     {
-        get => _pokemon.Row[_move.Index];
+        get
+        {
+            return _pokemon.Row[_move.Index];
+        }
         set
         {
             if (value == _pokemon.Row[_move.Index])

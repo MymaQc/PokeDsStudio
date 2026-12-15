@@ -28,10 +28,16 @@ public static class FrequentPokerus
     }
 
     /// <summary>True if the Pokérus draw code was recognized in this ROM.</summary>
-    public static bool IsSupported(RomProject p) => FindSite(p.GetArm9View(), p.Game.Generation) is not null;
+    public static bool IsSupported(RomProject p)
+    {
+        return FindSite(p.GetArm9View(), p.Game.Generation) is not null;
+    }
 
     /// <summary>True if the Pokérus patch is currently applied.</summary>
-    public static bool IsEnabled(RomProject p) => p.GetArm9View() is var a && FindSite(a, p.Game.Generation) is { } o && a[o] == Always;
+    public static bool IsEnabled(RomProject p)
+    {
+        return p.GetArm9View() is var a && FindSite(a, p.Game.Generation) is { } o && a[o] == Always;
+    }
 
     /// <summary>
     /// Applies or removes the Pokérus patch, and throws NotSupportedException if the draw code is not recognized.

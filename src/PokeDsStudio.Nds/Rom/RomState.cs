@@ -36,8 +36,14 @@ public sealed class RomState
     public required IReadOnlyDictionary<int, byte[]> Files { get; init; }
 
     /// <summary>Total size of the data specific to this snapshot (approximate).</summary>
-    public long Size => Header.Length + Arm9.Length + Arm7.Length + Banner.Length
-        + Arm9OverlayTable.Length + Arm7OverlayTable.Length + Files.Values.Sum(f => (long)f.Length);
+    public long Size
+    {
+        get
+        {
+            return Header.Length + Arm9.Length + Arm7.Length + Banner.Length
+                + Arm9OverlayTable.Length + Arm7OverlayTable.Length + Files.Values.Sum(f => (long)f.Length);
+        }
+    }
 
     /// <summary>
     /// Captures the state of <paramref name="rom"/>.
@@ -137,14 +143,21 @@ public sealed class RomState
     }
 
     /// <summary>IDs of the files whose content differs between two snapshots.</summary>
-    public IEnumerable<int> ChangedFiles(RomState other) =>
-        Files.Keys.Union(other.Files.Keys).Where(id =>
+    public IEnumerable<int> ChangedFiles(RomState other)
+    {
+        return Files.Keys.Union(other.Files.Keys).Where(id =>
             !Files.TryGetValue(id, out byte[]? a) || !other.Files.TryGetValue(id, out byte[]? b) || !Same(a, b));
+    }
 
-    private static bool Same(byte[] a, byte[] b) => ReferenceEquals(a, b) || a.AsSpan().SequenceEqual(b);
+    private static bool Same(byte[] a, byte[] b)
+    {
+        return ReferenceEquals(a, b) || a.AsSpan().SequenceEqual(b);
+    }
 
-    private static byte[] Share(byte[] current, byte[]? previous) =>
-        previous is not null && previous.AsSpan().SequenceEqual(current) ? previous : (byte[])current.Clone();
+    private static byte[] Share(byte[] current, byte[]? previous)
+    {
+        return previous is not null && previous.AsSpan().SequenceEqual(current) ? previous : (byte[])current.Clone();
+    }
 
     private static byte[] WriteTable(List<OverlayEntry> table)
     {
@@ -201,7 +214,13 @@ public sealed class SourceRomReader : IDisposable
     }
 
     /// <summary>Number of files in the ROM.</summary>
-    public int FileCount => _fileCount;
+    public int FileCount
+    {
+        get
+        {
+            return _fileCount;
+        }
+    }
 
     /// <summary>Content of file <paramref name="id"/>, or null if it does not exist in the source.</summary>
     public byte[]? Read(int id)
@@ -228,5 +247,8 @@ public sealed class SourceRomReader : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => _stream.Dispose();
+    public void Dispose()
+    {
+        _stream.Dispose();
+    }
 }

@@ -26,22 +26,34 @@ public partial class RandomizerViewModel : ObservableObject
     [ObservableProperty] private int _selectedPreset;
     [ObservableProperty] private bool _shouldCreateReport = true;
 
-    public string PresetDescription => SelectedPreset > 0
-        ? RandomizerPresets.All[SelectedPreset - 1].Description + " Vous pouvez ensuite ajuster chaque option."
-        : "Choisissez un préréglage comme point de départ, ou réglez chaque option vous-même.";
+    public string PresetDescription
+    {
+        get
+        {
+            return SelectedPreset > 0
+                ? RandomizerPresets.All[SelectedPreset - 1].Description + " Vous pouvez ensuite ajuster chaque option."
+                : "Choisissez un préréglage comme point de départ, ou réglez chaque option vous-même.";
+        }
+    }
 
     partial void OnSelectedPresetChanged(int value)
     {
         OnPropertyChanged(nameof(PresetDescription));
         if (value <= 0)
+        {
             return;
+        }
+
         long seed = long.TryParse(Seed.Trim(), out long s) ? s : 0;
         Load(RandomizerPresets.Apply(RandomizerPresets.All[value - 1], seed));
         Message = $"Préréglage « {RandomizerPresets.All[value - 1].Name} » appliqué.";
     }
 
     /// <summary>Attaches the tab to a new project (after undo/redo), without losing the settings or the log.</summary>
-    public void Attach(RomProject project) => _project = project;
+    public void Attach(RomProject project)
+    {
+        _project = project;
+    }
 
     /// <summary>Extra steps provided by the other modules (trainers, encounters…).</summary>
     public static Func<IEnumerable<IRandomizerStep>>? ExtraSteps { get; set; }
@@ -91,7 +103,14 @@ public partial class RandomizerViewModel : ObservableObject
     [ObservableProperty] private bool _hasInstantText;
     [ObservableProperty] private bool _hasReusableTms;
     [ObservableProperty] private bool _hasNationalDexAtStart;
-    public bool IsGen4Game => !IsGen5Game;
+
+    public bool IsGen4Game
+    {
+        get
+        {
+            return !IsGen5Game;
+        }
+    }
 
     // --- Allowed species ---
     [ObservableProperty] private bool _allowGen1 = true;
@@ -181,9 +200,19 @@ public partial class RandomizerViewModel : ObservableObject
 
     public IReadOnlyList<string> PokemonNames { get; }
     public bool AreStartersSupported { get; }
-    public bool ShowCustomStarters => Starters == (int)StartersMode.Custom;
 
-    partial void OnStartersChanged(int value) => OnPropertyChanged(nameof(ShowCustomStarters));
+    public bool ShowCustomStarters
+    {
+        get
+        {
+            return Starters == (int)StartersMode.Custom;
+        }
+    }
+
+    partial void OnStartersChanged(int value)
+    {
+        OnPropertyChanged(nameof(ShowCustomStarters));
+    }
 
     public RandomizerViewModel(RomProject project)
     {
@@ -204,7 +233,13 @@ public partial class RandomizerViewModel : ObservableObject
         Load(new RandomizerSettings());
     }
 
-    public string SourceName => Path.GetFileName(_project.SourcePath);
+    public string SourceName
+    {
+        get
+        {
+            return Path.GetFileName(_project.SourcePath);
+        }
+    }
 
     /// <summary>Recomputes the share code whenever a setting changes.</summary>
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
@@ -225,69 +260,72 @@ public partial class RandomizerViewModel : ObservableObject
         }
     }
 
-    public RandomizerSettings Build() => WithPlaces(WithProgression(WithLevelCaps(WithFacility(WithMusic(WithTrainerExtras(WithEvoMoves(WithMoveData(new()
+    public RandomizerSettings Build()
     {
-        Seed = long.TryParse(Seed.Trim(), out long s) ? s : throw new FormatException("La graine doit être un nombre."),
-        BaseStats = (BaseStatsMode)BaseStats,
-        ShouldBaseStatsFollowEvolutions = ShouldBaseStatsFollowEvolutions,
-        Types = (TypesMode)Types,
-        ShouldTypesFollowEvolutions = ShouldTypesFollowEvolutions,
-        DualTypePercent = DualTypePercent,
-        Abilities = (AbilitiesMode)Abilities,
-        ShouldAbilitiesFollowEvolutions = ShouldAbilitiesFollowEvolutions,
-        ShouldBanWonderGuard = ShouldBanWonderGuard,
-        ShouldBanTrappingAbilities = ShouldBanTrappingAbilities,
-        ShouldBanNegativeAbilities = ShouldBanNegativeAbilities,
-        TmCompatibility = (TmCompatibilityMode)TmCompatibility,
-        TmCompatibilityPercent = TmCompatibilityPercent,
-        MinimumCatchRate = MinimumCatchRate,
-        ShinyOdds = ShinyOddsIndex <= 0 ? 0 : ShinyRate.SupportedOdds[ShinyOddsIndex - 1],
-        ExperiencePercent = ExperienceIndex <= 0 ? 0 : Core.Tweaks.ExperienceRate.SupportedPercents[ExperienceIndex - 1],
-        AllowedGenerations = AllowedGenerations(),
-        HasInstantText = HasInstantText,
-        HasReusableTms = HasReusableTms,
-        HasNationalDexAtStart = HasNationalDexAtStart,
-        MonotypeType = MonotypeIndex switch
+        return WithPlaces(WithProgression(WithLevelCaps(WithFacility(WithMusic(WithTrainerExtras(WithEvoMoves(WithMoveData(new()
         {
-            <= 0 => -1,
-            1 => RandomizerSettings.RandomMonotype,
-            int i => _monotypeTypes[Math.Min(i - 2, _monotypeTypes.Count - 1)],
-        },
-        TmMoves = (TmMovesMode)TmMoves,
-        Starters = (StartersMode)Starters,
-        CustomStarters = Starters == (int)StartersMode.Custom ? [Starter1, Starter2, Starter3] : [],
-        Evolutions = (EvolutionsMode)Evolutions,
-        ShouldAvoidWeakerEvolutions = ShouldAvoidWeakerEvolutions,
-        ShouldFixImpossibleEvolutions = ShouldFixImpossibleEvolutions,
-        Movesets = (MovesetsMode)Movesets,
-        ShouldGuaranteeDamagingStart = ShouldGuaranteeDamagingStart,
-        TrainerPokemon = (TrainerPokemonMode)TrainerPokemon,
-        ShouldTrainersKeepSimilarStrength = ShouldTrainersKeepSimilarStrength,
-        ShouldExcludeTrainerLegendaries = ShouldExcludeTrainerLegendaries,
-        TrainerLevelPercent = TrainerLevelPercent,
-        WildPokemon = (WildPokemonMode)WildPokemon,
-        ShouldWildPokemonKeepSimilarStrength = ShouldWildPokemonKeepSimilarStrength,
-        ShouldExcludeWildLegendaries = ShouldExcludeWildLegendaries,
-        WildLevelPercent = WildLevelPercent,
-        FieldItems = (FieldItemsMode)FieldItems,
-        ShouldKeepFieldItemTms = ShouldKeepFieldItemTms,
-        ShopItems = (ShopItemsMode)ShopItems,
-        ShouldRandomizeWildHeldItems = ShouldRandomizeWildHeldItems,
-        ShouldRandomizeTrainerHeldItems = ShouldRandomizeTrainerHeldItems,
-        ShouldMakeAllSpeciesCatchable = ShouldMakeAllSpeciesCatchable,
-        StaticPokemon = (StaticPokemonMode)StaticPokemon,
-        StaticLevelPercent = StaticLevelPercent,
-        ShouldRivalCarryStarter = ShouldRivalCarryStarter,
-        InGameTrades = (InGameTradesMode)InGameTrades,
-        ShouldRandomizeTradeNicknames = ShouldRandomizeTradeNicknames,
-        ShouldRandomizeTradeOtNames = ShouldRandomizeTradeOtNames,
-        ShouldRandomizeTradeIvs = ShouldRandomizeTradeIvs,
-        ShouldRandomizeTradeItems = ShouldRandomizeTradeItems,
-        TutorMoves = (TutorMovesMode)TutorMoves,
-        ShouldKeepTutorFieldMoves = ShouldKeepTutorFieldMoves,
-        TutorCompatibility = (TmCompatibilityMode)TutorCompatibility,
-        TutorCompatibilityPercent = TutorCompatibilityPercent,
-    }))))))));
+            Seed = long.TryParse(Seed.Trim(), out long s) ? s : throw new FormatException("La graine doit être un nombre."),
+            BaseStats = (BaseStatsMode)BaseStats,
+            ShouldBaseStatsFollowEvolutions = ShouldBaseStatsFollowEvolutions,
+            Types = (TypesMode)Types,
+            ShouldTypesFollowEvolutions = ShouldTypesFollowEvolutions,
+            DualTypePercent = DualTypePercent,
+            Abilities = (AbilitiesMode)Abilities,
+            ShouldAbilitiesFollowEvolutions = ShouldAbilitiesFollowEvolutions,
+            ShouldBanWonderGuard = ShouldBanWonderGuard,
+            ShouldBanTrappingAbilities = ShouldBanTrappingAbilities,
+            ShouldBanNegativeAbilities = ShouldBanNegativeAbilities,
+            TmCompatibility = (TmCompatibilityMode)TmCompatibility,
+            TmCompatibilityPercent = TmCompatibilityPercent,
+            MinimumCatchRate = MinimumCatchRate,
+            ShinyOdds = ShinyOddsIndex <= 0 ? 0 : ShinyRate.SupportedOdds[ShinyOddsIndex - 1],
+            ExperiencePercent = ExperienceIndex <= 0 ? 0 : Core.Tweaks.ExperienceRate.SupportedPercents[ExperienceIndex - 1],
+            AllowedGenerations = AllowedGenerations(),
+            HasInstantText = HasInstantText,
+            HasReusableTms = HasReusableTms,
+            HasNationalDexAtStart = HasNationalDexAtStart,
+            MonotypeType = MonotypeIndex switch
+            {
+                <= 0 => -1,
+                1 => RandomizerSettings.RandomMonotype,
+                int i => _monotypeTypes[Math.Min(i - 2, _monotypeTypes.Count - 1)],
+            },
+            TmMoves = (TmMovesMode)TmMoves,
+            Starters = (StartersMode)Starters,
+            CustomStarters = Starters == (int)StartersMode.Custom ? [Starter1, Starter2, Starter3] : [],
+            Evolutions = (EvolutionsMode)Evolutions,
+            ShouldAvoidWeakerEvolutions = ShouldAvoidWeakerEvolutions,
+            ShouldFixImpossibleEvolutions = ShouldFixImpossibleEvolutions,
+            Movesets = (MovesetsMode)Movesets,
+            ShouldGuaranteeDamagingStart = ShouldGuaranteeDamagingStart,
+            TrainerPokemon = (TrainerPokemonMode)TrainerPokemon,
+            ShouldTrainersKeepSimilarStrength = ShouldTrainersKeepSimilarStrength,
+            ShouldExcludeTrainerLegendaries = ShouldExcludeTrainerLegendaries,
+            TrainerLevelPercent = TrainerLevelPercent,
+            WildPokemon = (WildPokemonMode)WildPokemon,
+            ShouldWildPokemonKeepSimilarStrength = ShouldWildPokemonKeepSimilarStrength,
+            ShouldExcludeWildLegendaries = ShouldExcludeWildLegendaries,
+            WildLevelPercent = WildLevelPercent,
+            FieldItems = (FieldItemsMode)FieldItems,
+            ShouldKeepFieldItemTms = ShouldKeepFieldItemTms,
+            ShopItems = (ShopItemsMode)ShopItems,
+            ShouldRandomizeWildHeldItems = ShouldRandomizeWildHeldItems,
+            ShouldRandomizeTrainerHeldItems = ShouldRandomizeTrainerHeldItems,
+            ShouldMakeAllSpeciesCatchable = ShouldMakeAllSpeciesCatchable,
+            StaticPokemon = (StaticPokemonMode)StaticPokemon,
+            StaticLevelPercent = StaticLevelPercent,
+            ShouldRivalCarryStarter = ShouldRivalCarryStarter,
+            InGameTrades = (InGameTradesMode)InGameTrades,
+            ShouldRandomizeTradeNicknames = ShouldRandomizeTradeNicknames,
+            ShouldRandomizeTradeOtNames = ShouldRandomizeTradeOtNames,
+            ShouldRandomizeTradeIvs = ShouldRandomizeTradeIvs,
+            ShouldRandomizeTradeItems = ShouldRandomizeTradeItems,
+            TutorMoves = (TutorMovesMode)TutorMoves,
+            ShouldKeepTutorFieldMoves = ShouldKeepTutorFieldMoves,
+            TutorCompatibility = (TmCompatibilityMode)TutorCompatibility,
+            TutorCompatibilityPercent = TutorCompatibilityPercent,
+        }))))))));
+    }
 
     public void Load(RandomizerSettings s)
     {
@@ -370,7 +408,10 @@ public partial class RandomizerViewModel : ObservableObject
         LoadProgression(s);
     }
 
-    public void NewSeed() => Seed = Random.Shared.NextInt64(1, 1_000_000_000_000).ToString();
+    public void NewSeed()
+    {
+        Seed = Random.Shared.NextInt64(1, 1_000_000_000_000).ToString();
+    }
 
     public void ApplyShareCode()
     {

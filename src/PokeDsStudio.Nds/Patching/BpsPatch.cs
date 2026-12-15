@@ -154,14 +154,18 @@ public static class BpsPatch
             switch (command)
             {
                 case SourceRead:
+                {
                     source.Slice(outPos, length).CopyTo(target.AsSpan(outPos));
                     outPos += length;
                     break;
+                }
                 case TargetRead:
+                {
                     patch.Slice(pos, length).CopyTo(target.AsSpan(outPos));
                     pos += length;
                     outPos += length;
                     break;
+                }
                 case SourceCopy:
                 {
                     ulong d = ReadNumber(patch, ref pos);

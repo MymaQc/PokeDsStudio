@@ -25,7 +25,10 @@ public sealed class Nclr
     public List<uint[]> Palettes { get; } = [];   // each color as 0xAABBGGRR
 
     /// <summary>True if the data starts with the NCLR signature and is long enough.</summary>
-    public static bool IsNclr(ReadOnlySpan<byte> d) => d.Length > 0x28 && d[..4].SequenceEqual("RLCN"u8);
+    public static bool IsNclr(ReadOnlySpan<byte> d)
+    {
+        return d.Length > 0x28 && d[..4].SequenceEqual("RLCN"u8);
+    }
 
     /// <summary>Parses NCLR bytes into palettes, and throws InvalidDataException if the data is not a NCLR.</summary>
     public static Nclr Parse(ReadOnlySpan<byte> data)
@@ -98,7 +101,10 @@ public sealed class Ncgr
     public int DataOffset { get; init; }
 
     /// <summary>True if the data starts with the NCGR signature and is long enough.</summary>
-    public static bool IsNcgr(ReadOnlySpan<byte> d) => d.Length > 0x30 && d[..4].SequenceEqual("RGCN"u8);
+    public static bool IsNcgr(ReadOnlySpan<byte> d)
+    {
+        return d.Length > 0x30 && d[..4].SequenceEqual("RGCN"u8);
+    }
 
     /// <summary>Parses NCGR bytes into a graphic, and throws InvalidDataException if the data is not a NCGR.</summary>
     public static Ncgr Parse(ReadOnlySpan<byte> data)
@@ -137,10 +143,22 @@ public sealed class Ncgr
     }
 
     /// <summary>Width of the image in pixels.</summary>
-    public int Width => TilesWide * 8;
+    public int Width
+    {
+        get
+        {
+            return TilesWide * 8;
+        }
+    }
 
     /// <summary>Height of the image in pixels.</summary>
-    public int Height => TilesTall * 8;
+    public int Height
+    {
+        get
+        {
+            return TilesTall * 8;
+        }
+    }
 
     /// <summary>
     /// Optional split into blocks (OAM "cells", in tiles): tiles are stored block by block,

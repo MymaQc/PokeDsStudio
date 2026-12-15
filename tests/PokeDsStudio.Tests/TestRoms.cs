@@ -86,7 +86,9 @@ internal static class RomTestTools
     /// <summary>Fingerprint of a file, read in chunks (to compare two saved ROMs).</summary>
     public static string FileHash(string path)
     {
-        using FileStream stream = File.OpenRead(path);
-        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream));
+        using (FileStream stream = File.OpenRead(path))
+        {
+            return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream));
+        }
     }
 }

@@ -55,18 +55,27 @@ public sealed class ShopSet
     /// Reason why a game's shops are not editable (null if they are).
     /// All supported games currently have editable shops.
     /// </summary>
-    public static string? UnsupportedReason(RomProject p) => null;
+    public static string? UnsupportedReason(RomProject p)
+    {
+        return null;
+    }
 
     /// <summary>Displayed name of a Gen 5 shop (list index: Poké Mart tiers first).</summary>
-    private static string Gen5Name(int index, int martTiers, string firstItem) => index < martTiers
-        ? $"Boutique Pokémon (palier {index + 1})"
-        : $"Boutique spécialisée n°{index - martTiers + 1} ({firstItem}…)";
+    private static string Gen5Name(int index, int martTiers, string firstItem)
+    {
+        return index < martTiers
+            ? $"Boutique Pokémon (palier {index + 1})"
+            : $"Boutique spécialisée n°{index - martTiers + 1} ({firstItem}…)";
+    }
 
     /// <summary>Reads all the shops of a ROM project, or returns null if unsupported.</summary>
     public static ShopSet? Load(RomProject p)
     {
         IReadOnlyList<string> names = p.ItemNames;
-        string ItemName(int i) => i >= 0 && i < names.Count ? names[i] : $"#{i}";
+        string ItemName(int i)
+        {
+            return i >= 0 && i < names.Count ? names[i] : $"#{i}";
+        }
 
         if (p.Game.Generation == 4)
         {
@@ -265,8 +274,14 @@ public sealed class ShopSet
 public static class ShopExtensions
 {
     /// <summary>Reads all the shops of the ROM project, or returns null if unsupported.</summary>
-    public static ShopSet? LoadShops(this RomProject p) => ShopSet.Load(p);
+    public static ShopSet? LoadShops(this RomProject p)
+    {
+        return ShopSet.Load(p);
+    }
 
     /// <summary>Writes the shops back into the ROM project.</summary>
-    public static void SaveShops(this RomProject p, ShopSet shops) => shops.Save(p);
+    public static void SaveShops(this RomProject p, ShopSet shops)
+    {
+        shops.Save(p);
+    }
 }

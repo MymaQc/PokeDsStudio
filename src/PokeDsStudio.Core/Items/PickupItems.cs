@@ -51,7 +51,10 @@ public sealed class PickupItems
     }
 
     /// <summary>Returns true if the Pickup lists were found in the ROM.</summary>
-    public static bool IsSupported(RomProject p) => Load(p) is not null;
+    public static bool IsSupported(RomProject p)
+    {
+        return Load(p) is not null;
+    }
 
     /// <summary>Reads the two lists, or null if they are not found (or found several times).</summary>
     public static PickupItems? Load(RomProject p)
@@ -192,8 +195,10 @@ public sealed class PickupItems
         return result;
     }
 
-    private static int[] Read(byte[] data, int offset, int count) =>
-        Enumerable.Range(0, count).Select(k => (int)BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset + k * 2))).ToArray();
+    private static int[] Read(byte[] data, int offset, int count)
+    {
+        return Enumerable.Range(0, count).Select(k => (int)BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset + k * 2))).ToArray();
+    }
 
     private static void Write(byte[] data, int offset, int[] items)
     {

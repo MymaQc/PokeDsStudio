@@ -12,10 +12,19 @@ namespace PokeDsStudio.Core.Randomizer;
 public sealed class ModernBaseStatsStep : IRandomizerStep
 {
     /// <inheritdoc />
-    public string Name => "Stats de base mises à jour";
+    public string Name
+    {
+        get
+        {
+            return "Stats de base mises à jour";
+        }
+    }
 
     /// <inheritdoc />
-    public bool IsEnabled(RandomizerSettings s) => s.UpdateBaseStatsGeneration > 0;
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.UpdateBaseStatsGeneration > 0;
+    }
 
     /// <inheritdoc />
     public void Apply(RandomizerContext ctx)
@@ -99,12 +108,20 @@ public sealed class MoveDataStep : IRandomizerStep
     };
 
     /// <inheritdoc />
-    public string Name => "Données des capacités";
+    public string Name
+    {
+        get
+        {
+            return "Données des capacités";
+        }
+    }
 
     /// <inheritdoc />
-    public bool IsEnabled(RandomizerSettings s) =>
-        s.UpdateMovesGeneration > 0 || s.ShouldRandomizeMovePower || s.ShouldRandomizeMoveAccuracy || s.ShouldRandomizeMovePP
-        || s.ShouldRandomizeMoveTypes || s.ShouldRandomizeMoveCategories;
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.UpdateMovesGeneration > 0 || s.ShouldRandomizeMovePower || s.ShouldRandomizeMoveAccuracy || s.ShouldRandomizeMovePP
+            || s.ShouldRandomizeMoveTypes || s.ShouldRandomizeMoveCategories;
+    }
 
     /// <inheritdoc />
     public void Apply(RandomizerContext ctx)
@@ -217,10 +234,13 @@ public sealed class MoveDataStep : IRandomizerStep
         ctx.Log.Line($"{changed.Count} capacités modifiées.");
     }
 
-    private static string CategoryName(MoveCategory c) => c switch
+    private static string CategoryName(MoveCategory c)
     {
-        MoveCategory.Physical => "physique",
-        MoveCategory.Special => "spéciale",
-        _ => "statut",
-    };
+        return c switch
+        {
+            MoveCategory.Physical => "physique",
+            MoveCategory.Special => "spéciale",
+            _ => "statut",
+        };
+    }
 }

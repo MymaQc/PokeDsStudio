@@ -24,7 +24,13 @@ public partial class MapEditorView : UserControl
         Surface.KeyDown += OnSurfaceKeyDown;
     }
 
-    private MapEditorViewModel? ViewModel => DataContext as MapEditorViewModel;
+    private MapEditorViewModel? ViewModel
+    {
+        get
+        {
+            return DataContext as MapEditorViewModel;
+        }
+    }
 
     private (int X, int Y)? TileAt(PointerEventArgs e)
     {
@@ -116,12 +122,25 @@ public partial class MapEditorView : UserControl
         e.Handled = true;
     }
 
-    private void OnOpenEncounters(object? sender, RoutedEventArgs e) => ViewModel?.ShowEncounters();
+    private void OnOpenEncounters(object? sender, RoutedEventArgs e)
+    {
+        ViewModel?.ShowEncounters();
+    }
 
-    private void OnDuplicate(object? sender, RoutedEventArgs e) => ViewModel?.DuplicateSelected();
-    private void OnDelete(object? sender, RoutedEventArgs e) => ViewModel?.DeleteSelected();
+    private void OnDuplicate(object? sender, RoutedEventArgs e)
+    {
+        ViewModel?.DuplicateSelected();
+    }
 
-    private void OnActivateWarp(object? sender, RoutedEventArgs e) => ViewModel?.ActivateWarp();
+    private void OnDelete(object? sender, RoutedEventArgs e)
+    {
+        ViewModel?.DeleteSelected();
+    }
+
+    private void OnActivateWarp(object? sender, RoutedEventArgs e)
+    {
+        ViewModel?.ActivateWarp();
+    }
 
     private void OnCreatePassage(object? sender, RoutedEventArgs e)
     {

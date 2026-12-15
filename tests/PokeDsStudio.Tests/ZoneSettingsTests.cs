@@ -9,7 +9,13 @@ namespace PokeDsStudio.Tests;
 /// <summary>Location, weather and battle background of the zones.</summary>
 public class ZoneSettingsTests
 {
-    public static TheoryData<string> AllRoms => new() { "diamond", "pearl", "heartgold", "soulsilver", "black", "white", "black2" };
+    public static TheoryData<string> AllRoms
+    {
+        get
+        {
+            return new() { "diamond", "pearl", "heartgold", "soulsilver", "black", "white", "black2" };
+        }
+    }
 
     [Theory]
     [MemberData(nameof(AllRoms))]
@@ -125,8 +131,10 @@ public class ZoneSettingsTests
         return RomProject.FromRom(p.SourcePath, RomTestTools.Reload(p.Rom));
     }
 
-    private static byte[] Headers(RomProject p) =>
-        p.Game.Generation == 5 ? p.Rom.GetFile(p.Paths[GameFile.MapHeaders]) : p.GetArm9View().ToArray();
+    private static byte[] Headers(RomProject p)
+    {
+        return p.Game.Generation == 5 ? p.Rom.GetFile(p.Paths[GameFile.MapHeaders]) : p.GetArm9View().ToArray();
+    }
 
     private static string? Rom(string name)
     {

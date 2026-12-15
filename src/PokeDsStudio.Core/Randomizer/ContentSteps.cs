@@ -13,8 +13,18 @@ namespace PokeDsStudio.Core.Randomizer;
 /// </summary>
 internal sealed class EvolutionsStep : IRandomizerStep
 {
-    public string Name => "Évolutions";
-    public bool IsEnabled(RandomizerSettings s) => s.Evolutions != EvolutionsMode.Unchanged;
+    public string Name
+    {
+        get
+        {
+            return "Évolutions";
+        }
+    }
+
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.Evolutions != EvolutionsMode.Unchanged;
+    }
 
     public void Apply(RandomizerContext ctx)
     {
@@ -84,9 +94,11 @@ internal sealed class EvolutionsStep : IRandomizerStep
             return children.TryGetValue(s, out List<int>? c) && c.Count > 0 ? 1 + c.Max(x => Height(x, guard + 1)) : 0;
         }
 
-        bool SharesType(int a, int b) =>
-            ctx.Personal[a].Type1 == ctx.Personal[b].Type1 || ctx.Personal[a].Type1 == ctx.Personal[b].Type2
-            || ctx.Personal[a].Type2 == ctx.Personal[b].Type1 || ctx.Personal[a].Type2 == ctx.Personal[b].Type2;
+        bool SharesType(int a, int b)
+        {
+            return ctx.Personal[a].Type1 == ctx.Personal[b].Type1 || ctx.Personal[a].Type1 == ctx.Personal[b].Type2
+                || ctx.Personal[a].Type2 == ctx.Personal[b].Type1 || ctx.Personal[a].Type2 == ctx.Personal[b].Type2;
+        }
 
         foreach (EvolutionSet set in sets.Where(e => e.Index >= 1 && e.Index <= ctx.SpeciesCount && e.Evolutions.Count > 0))
         {
@@ -115,14 +127,19 @@ internal sealed class EvolutionsStep : IRandomizerStep
 
                 bool isSimilar = ctx.Settings.Evolutions == EvolutionsMode.RandomSimilarStrength;
                 // Structure: no loop, a single pre-evolution per species, at most 3 stages.
-                bool Structural(int t) =>
-                    t != source && !used.Contains(t) && !parent.ContainsKey(t) && !IsAncestor(t, source)
-                    && (!hasStageLimit || Depth(source) + Height(t) <= 1);
-                bool Allowed(int t) =>
-                    t != source && !used.Contains(t) && !parent.ContainsKey(t) && !IsAncestor(t, source)
-                    && (!ctx.Settings.ShouldAvoidWeakerEvolutions || ctx.Bst(t) >= ctx.Bst(source) * 0.9)
-                    && (!hasStageLimit || Depth(source) + Height(t) <= 1)
-                    && (!shouldKeepType || SharesType(t, source));
+                bool Structural(int t)
+                {
+                    return t != source && !used.Contains(t) && !parent.ContainsKey(t) && !IsAncestor(t, source)
+                        && (!hasStageLimit || Depth(source) + Height(t) <= 1);
+                }
+
+                bool Allowed(int t)
+                {
+                    return t != source && !used.Contains(t) && !parent.ContainsKey(t) && !IsAncestor(t, source)
+                        && (!ctx.Settings.ShouldAvoidWeakerEvolutions || ctx.Bst(t) >= ctx.Bst(source) * 0.9)
+                        && (!hasStageLimit || Depth(source) + Height(t) <= 1)
+                        && (!shouldKeepType || SharesType(t, source));
+                }
 
                 int target = ctx.PickSimilar(original, pool, isSimilar, Allowed);
                 if (!Allowed(target))
@@ -164,7 +181,11 @@ internal sealed class EvolutionsStep : IRandomizerStep
                 // then the power; -1 if even the structure (3 stages) is impossible.
                 int Fallback()
                 {
-                    bool NoType(int t) => Structural(t) && (!ctx.Settings.ShouldAvoidWeakerEvolutions || ctx.Bst(t) >= ctx.Bst(source) * 0.9);
+                    bool NoType(int t)
+                    {
+                        return Structural(t) && (!ctx.Settings.ShouldAvoidWeakerEvolutions || ctx.Bst(t) >= ctx.Bst(source) * 0.9);
+                    }
+
                     if (shouldKeepType)
                     {
                         int t = ctx.PickSimilar(original, pool, isSimilar, NoType);
@@ -205,8 +226,18 @@ internal sealed class MovesetsStep : IRandomizerStep
     /// <summary>Struggle (165) and Chatter (448, exclusive to Chatot) are never handed out.</summary>
     private static readonly HashSet<int> s_banned = [0, 165, 448];
 
-    public string Name => "Attaques apprises par niveau";
-    public bool IsEnabled(RandomizerSettings s) => s.Movesets != MovesetsMode.Unchanged || s.ShouldReorderDamagingMoves;
+    public string Name
+    {
+        get
+        {
+            return "Attaques apprises par niveau";
+        }
+    }
+
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.Movesets != MovesetsMode.Unchanged || s.ShouldReorderDamagingMoves;
+    }
 
     public void Apply(RandomizerContext ctx)
     {
@@ -323,8 +354,18 @@ internal sealed class MovesetsStep : IRandomizerStep
 /// <summary>Wild Pokémon: grass, water, fishing, caves, swarms… with seasons in Gen 5.</summary>
 internal sealed class WildPokemonStep : IRandomizerStep
 {
-    public string Name => "Pokémon sauvages";
-    public bool IsEnabled(RandomizerSettings s) => s.WildPokemon != WildPokemonMode.Unchanged || s.WildLevelPercent != 100;
+    public string Name
+    {
+        get
+        {
+            return "Pokémon sauvages";
+        }
+    }
+
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.WildPokemon != WildPokemonMode.Unchanged || s.WildLevelPercent != 100;
+    }
 
     public void Apply(RandomizerContext ctx)
     {
@@ -363,8 +404,11 @@ internal sealed class WildPokemonStep : IRandomizerStep
             ctx.Log.Warn("Zones à thème : sans effet en mode « 1 pour 1 global » (une espèce a le même remplaçant partout).");
         }
 
-        bool HasType(int species, int type) =>
-            species < ctx.Personal.Count && (ctx.Personal[species].Type1 == type || ctx.Personal[species].Type2 == type);
+        bool HasType(int species, int type)
+        {
+            return species < ctx.Personal.Count && (ctx.Personal[species].Type1 == type || ctx.Personal[species].Type2 == type);
+        }
+
         IReadOnlyList<int> zonePool = pool;
 
         int Replace(int original, Dictionary<int, int>? map, List<int>? unused)
@@ -466,8 +510,18 @@ internal sealed class WildPokemonStep : IRandomizerStep
 /// <summary>TMs: taught moves drawn at random (damaging first). HMs are left untouched.</summary>
 internal sealed class TmMovesStep : IRandomizerStep
 {
-    public string Name => "Capacités des CT";
-    public bool IsEnabled(RandomizerSettings s) => s.TmMoves != TmMovesMode.Unchanged;
+    public string Name
+    {
+        get
+        {
+            return "Capacités des CT";
+        }
+    }
+
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.TmMoves != TmMovesMode.Unchanged;
+    }
 
     public void Apply(RandomizerContext ctx)
     {
@@ -515,8 +569,18 @@ internal sealed class TmMovesStep : IRandomizerStep
 /// </summary>
 internal sealed class TrainersStep : IRandomizerStep
 {
-    public string Name => "Dresseurs";
-    public bool IsEnabled(RandomizerSettings s) => s.TrainerPokemon != TrainerPokemonMode.Unchanged || s.TrainerLevelPercent != 100;
+    public string Name
+    {
+        get
+        {
+            return "Dresseurs";
+        }
+    }
+
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.TrainerPokemon != TrainerPokemonMode.Unchanged || s.TrainerLevelPercent != 100;
+    }
 
     public void Apply(RandomizerContext ctx)
     {
@@ -605,8 +669,18 @@ internal sealed class ImpossibleEvolutionsStep : IRandomizerStep
     private const int LeafStone = 85;
     private const int DawnStone = 109;
 
-    public string Name => "Évolutions impossibles rendues possibles";
-    public bool IsEnabled(RandomizerSettings s) => s.ShouldFixImpossibleEvolutions;
+    public string Name
+    {
+        get
+        {
+            return "Évolutions impossibles rendues possibles";
+        }
+    }
+
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.ShouldFixImpossibleEvolutions;
+    }
 
     public void Apply(RandomizerContext ctx)
     {
@@ -675,8 +749,18 @@ internal sealed class ImpossibleEvolutionsStep : IRandomizerStep
 /// <summary>Starters (Gen 4 and 5): random, random "3-stage", or chosen.</summary>
 internal sealed class StartersStep : IRandomizerStep
 {
-    public string Name => "Starters";
-    public bool IsEnabled(RandomizerSettings s) => s.Starters != StartersMode.Unchanged;
+    public string Name
+    {
+        get
+        {
+            return "Starters";
+        }
+    }
+
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.Starters != StartersMode.Unchanged;
+    }
 
     public void Apply(RandomizerContext ctx)
     {
@@ -707,7 +791,11 @@ internal sealed class StartersStep : IRandomizerStep
             {
                 // With a species restriction, the whole line must be allowed (otherwise the rival, who follows
                 // the starter's line, would use an evolution from another generation or of another type).
-                bool Ok(int x) => !ctx.HasSpeciesRestriction || ctx.IsAllowed(x);
+                bool Ok(int x)
+                {
+                    return !ctx.HasSpeciesRestriction || ctx.IsAllowed(x);
+                }
+
                 var threeStage = pool.Where(x => !parent.ContainsKey(x)
                     && children.TryGetValue(x, out List<int>? c)
                     && c.Where(Ok).Any(m => children.TryGetValue(m, out List<int>? g) && g.Any(Ok))).ToList();
@@ -736,10 +824,19 @@ internal sealed class StartersStep : IRandomizerStep
 public sealed class ShinyRateStep : IRandomizerStep
 {
     /// <inheritdoc />
-    public string Name => "Pokémon chromatiques";
+    public string Name
+    {
+        get
+        {
+            return "Pokémon chromatiques";
+        }
+    }
 
     /// <inheritdoc />
-    public bool IsEnabled(RandomizerSettings s) => s.ShinyOdds > 0;
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.ShinyOdds > 0;
+    }
 
     /// <inheritdoc />
     public void Apply(RandomizerContext ctx)
@@ -766,10 +863,19 @@ public sealed class ShinyRateStep : IRandomizerStep
 public sealed class ExperienceRateStep : IRandomizerStep
 {
     /// <inheritdoc />
-    public string Name => "Vitesse d'expérience";
+    public string Name
+    {
+        get
+        {
+            return "Vitesse d'expérience";
+        }
+    }
 
     /// <inheritdoc />
-    public bool IsEnabled(RandomizerSettings s) => s.ExperiencePercent > 0;
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.ExperiencePercent > 0;
+    }
 
     /// <inheritdoc />
     public void Apply(RandomizerContext ctx)
@@ -797,11 +903,20 @@ public sealed class ExperienceRateStep : IRandomizerStep
 public sealed class CodeTweaksStep : IRandomizerStep
 {
     /// <inheritdoc />
-    public string Name => "Retouches du jeu";
+    public string Name
+    {
+        get
+        {
+            return "Retouches du jeu";
+        }
+    }
 
     /// <inheritdoc />
-    public bool IsEnabled(RandomizerSettings s) => s.HasInstantText || s.HasReusableTms || s.HasNationalDexAtStart || s.HasFrequentPokerus
-        || s.DifficultyMode != Tweaks.DifficultySetting.Original;
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.HasInstantText || s.HasReusableTms || s.HasNationalDexAtStart || s.HasFrequentPokerus
+            || s.DifficultyMode != Tweaks.DifficultySetting.Original;
+    }
 
     /// <inheritdoc />
     public void Apply(RandomizerContext ctx)

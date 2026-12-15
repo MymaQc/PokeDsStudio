@@ -22,7 +22,13 @@ public enum StaticPokemonMode
 public sealed record StaticPokemonOptions(StaticPokemonMode Mode = StaticPokemonMode.Unchanged, int LevelPercent = 100)
 {
     /// <summary>True if static Pokémon are randomized or their level percentage is not 100.</summary>
-    public bool IsEnabled => Mode != StaticPokemonMode.Unchanged || LevelPercent != 100;
+    public bool IsEnabled
+    {
+        get
+        {
+            return Mode != StaticPokemonMode.Unchanged || LevelPercent != 100;
+        }
+    }
 }
 
 /// <summary>
@@ -34,16 +40,31 @@ public sealed class StaticPokemonStep : IRandomizerStep
     private readonly Func<RandomizerSettings, StaticPokemonOptions> _options;
 
     /// <summary>Reads the mode and the level percentage from <see cref="RandomizerSettings"/>.</summary>
-    public StaticPokemonStep() => _options = s => new StaticPokemonOptions(s.StaticPokemon, s.StaticLevelPercent);
+    public StaticPokemonStep()
+    {
+        _options = s => new StaticPokemonOptions(s.StaticPokemon, s.StaticLevelPercent);
+    }
 
     /// <summary>Fixed settings (tests, additional steps).</summary>
-    public StaticPokemonStep(StaticPokemonOptions options) => _options = _ => options;
+    public StaticPokemonStep(StaticPokemonOptions options)
+    {
+        _options = _ => options;
+    }
 
     /// <inheritdoc />
-    public string Name => "Pokémon fixes";
+    public string Name
+    {
+        get
+        {
+            return "Pokémon fixes";
+        }
+    }
 
     /// <inheritdoc />
-    public bool IsEnabled(RandomizerSettings s) => _options(s).IsEnabled;
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return _options(s).IsEnabled;
+    }
 
     /// <inheritdoc />
     public void Apply(RandomizerContext ctx)
@@ -126,13 +147,25 @@ public sealed class RivalStartersStep : IRandomizerStep
     public RivalStartersStep() { }
 
     /// <summary>Fixed setting (tests, additional steps).</summary>
-    public RivalStartersStep(bool isEnabled) => _isEnabled = isEnabled;
+    public RivalStartersStep(bool isEnabled)
+    {
+        _isEnabled = isEnabled;
+    }
 
     /// <inheritdoc />
-    public string Name => "Starters des rivaux";
+    public string Name
+    {
+        get
+        {
+            return "Starters des rivaux";
+        }
+    }
 
     /// <inheritdoc />
-    public bool IsEnabled(RandomizerSettings s) => _isEnabled ?? s.ShouldRivalCarryStarter;
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return _isEnabled ?? s.ShouldRivalCarryStarter;
+    }
 
     /// <inheritdoc />
     public void Apply(RandomizerContext ctx)

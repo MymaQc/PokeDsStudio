@@ -67,7 +67,13 @@ public sealed class GameFont
     private readonly int _fallbackGlyph;
 
     /// <summary>Game generation (4 or 5).</summary>
-    public int Generation => _generation;
+    public int Generation
+    {
+        get
+        {
+            return _generation;
+        }
+    }
 
     /// <summary>File the font comes from, e.g. "graphic/font.narc[1]".</summary>
     public string Source { get; }
@@ -300,6 +306,7 @@ public sealed class GameFont
                     break;
                 }
                 case 1:
+                {
                     for (int code = begin; code <= end && map + (code - begin) * 2 + 2 <= d.Length; code++)
                     {
                         int g = BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(map + (code - begin) * 2));
@@ -310,6 +317,7 @@ public sealed class GameFont
                     }
 
                     break;
+                }
                 case 2:
                 {
                     int n = BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(map));
@@ -374,7 +382,10 @@ public sealed class GameFont
     /// Gen 4: 216 pixels, i.e. the 27 tiles of the message window. Gen 5: 240 pixels (30 tiles).
     /// Some other windows (HGSS radio and Pokégear, Pokédex, descriptions) are wider or narrower.
     /// </summary>
-    public static int DialogueLineWidth(GameInfo game) => game.Generation == 4 ? 216 : 240;
+    public static int DialogueLineWidth(GameInfo game)
+    {
+        return game.Generation == 4 ? 216 : 240;
+    }
 
     // ------------------------------------------------------------------ Glyphs
 
@@ -440,10 +451,16 @@ public sealed class GameFont
         return code >= 1 && code <= _glyphCount ? code - 1 : -1;
     }
 
-    private int AdvanceOf(char c) => GetGlyph(GlyphOf(c) is >= 0 and var g ? g : _fallbackGlyph).Advance;
+    private int AdvanceOf(char c)
+    {
+        return GetGlyph(GlyphOf(c) is >= 0 and var g ? g : _fallbackGlyph).Advance;
+    }
 
     /// <summary>Does the character exist in the font?</summary>
-    public bool HasGlyph(char c) => GlyphOf(c) >= 0;
+    public bool HasGlyph(char c)
+    {
+        return GlyphOf(c) >= 0;
+    }
 
     // ------------------------------------------------------------------ Layout
 
@@ -481,9 +498,11 @@ public sealed class GameFont
     }
 
     /// <summary>Horizontal positioning command (tab): new x position, or null.</summary>
-    private int? CommandX(TextSyntax.CommandToken cmd) =>
-        cmd.Params.Length > 0 && ((_generation == 4 && cmd.Id == 0x0203) || (_generation == 5 && cmd.Id == 0xBD05))
+    private int? CommandX(TextSyntax.CommandToken cmd)
+    {
+        return cmd.Params.Length > 0 && ((_generation == 4 && cmd.Id == 0x0203) || (_generation == 5 && cmd.Id == 0xBD05))
             ? cmd.Params[0] : null;
+    }
 
     /// <summary>Lays out a displayed line (without \n, \r or \f).</summary>
     private LaidLine LayoutLine(string line)
@@ -556,14 +575,19 @@ public sealed class GameFont
     /// (names) or one digit per position (numbers); color, wait… commands do not count.
     /// If the text contains line breaks, returns the width of the widest line.
     /// </summary>
-    public int MeasureWidth(string line) =>
-        SplitLines(line).Select(l => LayoutLine(l).Width).DefaultIfEmpty(0).Max();
+    public int MeasureWidth(string line)
+    {
+        return SplitLines(line).Select(l => LayoutLine(l).Width).DefaultIfEmpty(0).Max();
+    }
 
     /// <summary>
     /// Splits a text into displayed lines on \n, \r (scroll) and \f (new box).
     /// In Gen 5, \r and \f are followed by a \n in the original texts: this pair counts as a single break.
     /// </summary>
-    public static List<string> SplitLines(string text) => SplitPages(text).SelectMany(p => p).ToList();
+    public static List<string> SplitLines(string text)
+    {
+        return SplitPages(text).SelectMany(p => p).ToList();
+    }
 
     /// <summary>
     /// Splits a text into successive boxes: \n moves to the next line, \r (scroll after a button press) and \f
@@ -633,7 +657,10 @@ public sealed class GameFont
     }
 
     /// <summary>Displayed lines wider than the dialogue box, for all the entries of a bank.</summary>
-    public IEnumerable<TextOverflow> FindOverflows(TextBank bank) => FindOverflows(bank, MaxLineWidth);
+    public IEnumerable<TextOverflow> FindOverflows(TextBank bank)
+    {
+        return FindOverflows(bank, MaxLineWidth);
+    }
 
     /// <summary>
     /// Displayed lines wider than <paramref name="maxWidth"/> pixels. Trailing spaces are ignored:

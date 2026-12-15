@@ -29,10 +29,19 @@ public sealed partial record RandomizerSettings
 public sealed class SpecialPlacesStep : IRandomizerStep
 {
     /// <inheritdoc />
-    public string Name => "Lieux spéciaux";
+    public string Name
+    {
+        get
+        {
+            return "Lieux spéciaux";
+        }
+    }
 
     /// <inheritdoc />
-    public bool IsEnabled(RandomizerSettings s) => s.ShouldRandomizeSpecialPlaces || s.ShouldRandomizeSpecialPrizes || s.ShouldRandomizeTrees;
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.ShouldRandomizeSpecialPlaces || s.ShouldRandomizeSpecialPrizes || s.ShouldRandomizeTrees;
+    }
 
     /// <inheritdoc />
     public void Apply(RandomizerContext ctx)

@@ -52,27 +52,39 @@ public static class InstantText
     /// <summary>Sites found in the decompressed ARM9.</summary>
     internal sealed record Gen4Sites(int Delay, bool IsDelayPatched, int Printer, PrinterParams Params, bool IsPrinterPatched)
     {
-        public bool IsEnabled => IsDelayPatched && IsPrinterPatched;
+        public bool IsEnabled
+        {
+            get
+            {
+                return IsDelayPatched && IsPrinterPatched;
+            }
+        }
     }
 
     /// <summary>Size of the print task (without the literal that follows it).</summary>
     internal const int PrinterSize = 0x68;
 
     /// <summary>True if the text printing code was recognized in this ROM.</summary>
-    public static bool IsSupported(RomProject p) => p.Game.Generation switch
+    public static bool IsSupported(RomProject p)
     {
-        4 => FindGen4(p.GetArm9View()) is not null,
-        5 => FindGen5(p.GetArm9View()) is not null,
-        _ => false,
-    };
+        return p.Game.Generation switch
+        {
+            4 => FindGen4(p.GetArm9View()) is not null,
+            5 => FindGen5(p.GetArm9View()) is not null,
+            _ => false,
+        };
+    }
 
     /// <summary>True if the instant text patch is currently applied.</summary>
-    public static bool IsEnabled(RomProject p) => p.Game.Generation switch
+    public static bool IsEnabled(RomProject p)
     {
-        4 => FindGen4(p.GetArm9View()) is { IsEnabled: true },
-        5 => FindGen5(p.GetArm9View()) is { IsPatched: true },
-        _ => false,
-    };
+        return p.Game.Generation switch
+        {
+            4 => FindGen4(p.GetArm9View()) is { IsEnabled: true },
+            5 => FindGen5(p.GetArm9View()) is { IsPatched: true },
+            _ => false,
+        };
+    }
 
     /// <summary>Enables or disables instant text (disabling restores the original bytes exactly).</summary>
     public static void SetEnabled(RomProject p, bool isEnabled)
@@ -223,13 +235,19 @@ public static class InstantText
         return new Gen4Sites(d, arm9[d + 10] == 1, pr.Offset, pr.Params, pr.IsPatched);
     }
 
-    private static PrinterParams? ReadOriginal(byte[] a, int o) => Read(a, o,
-        cbResult: 0x0E, param: 0x18, colors: 0x1A, callback: 0x3E, id: 0x50,
-        gen: 0x20, render: 0x26, copy: 0x3A, destroy: 0x54);
+    private static PrinterParams? ReadOriginal(byte[] a, int o)
+    {
+        return Read(a, o,
+            cbResult: 0x0E, param: 0x18, colors: 0x1A, callback: 0x3E, id: 0x50,
+            gen: 0x20, render: 0x26, copy: 0x3A, destroy: 0x54);
+    }
 
-    private static PrinterParams? ReadPatched(byte[] a, int o) => Read(a, o,
-        cbResult: 0x0E, param: 0x18, colors: 0x1A, callback: 0x4A, id: 0x5C,
-        gen: 0x20, render: 0x28, copy: 0x3C, destroy: 0x60);
+    private static PrinterParams? ReadPatched(byte[] a, int o)
+    {
+        return Read(a, o,
+            cbResult: 0x0E, param: 0x18, colors: 0x1A, callback: 0x4A, id: 0x5C,
+            gen: 0x20, render: 0x28, copy: 0x3C, destroy: 0x60);
+    }
 
     private static PrinterParams? Read(byte[] a, int o, int cbResult, int param, int colors, int callback, int id,
         int gen, int render, int copy, int destroy)
@@ -240,7 +258,11 @@ public static class InstantText
             return null;
         }
 
-        int Imm5(int at) => (Thumb.U16(a, o + at) >> 6) & 0x1F;
+        int Imm5(int at)
+        {
+            return (Thumb.U16(a, o + at) >> 6) & 0x1F;
+        }
+
         return new PrinterParams(
             LiteralImm: a[o + 2],
             CallbackResult: a[o + cbResult],
@@ -368,9 +390,20 @@ public static class InstantText
         e.Bl(p.GenerateColors);
     }
 
-    private static int StrhR0R4(int offset) => 0x8000 | (offset / 2) << 6 | 4 << 3;
-    private static int LdrhR1R4(int offset) => 0x8800 | (offset / 2) << 6 | 4 << 3 | 1;
-    private static int LdrR2R4(int offset) => 0x6800 | (offset / 4) << 6 | 4 << 3 | 2;
+    private static int StrhR0R4(int offset)
+    {
+        return 0x8000 | (offset / 2) << 6 | 4 << 3;
+    }
+
+    private static int LdrhR1R4(int offset)
+    {
+        return 0x8800 | (offset / 2) << 6 | 4 << 3 | 1;
+    }
+
+    private static int LdrR2R4(int offset)
+    {
+        return 0x6800 | (offset / 4) << 6 | 4 << 3 | 2;
+    }
 
     /// <summary>Minimal assembler: 16-bit instructions, branches by offset relative to the start of the
     /// function.</summary>
@@ -398,7 +431,10 @@ public static class InstantText
             Op(high << 8 | delta & 0xFF);
         }
 
-        public void Jump(int target) => Op(0xE000 | ((target - (_pos + 4)) / 2) & 0x7FF);
+        public void Jump(int target)
+        {
+            Op(0xE000 | ((target - (_pos + 4)) / 2) & 0x7FF);
+        }
 
         /// <summary><c>bl</c> to an absolute offset in the ARM9.</summary>
         public void Bl(int target)
@@ -408,6 +444,9 @@ public static class InstantText
             Op(h2);
         }
 
-        public byte[] Done() => _pos == PrinterSize ? _code : throw new InvalidOperationException("Taille de code inattendue.");
+        public byte[] Done()
+        {
+            return _pos == PrinterSize ? _code : throw new InvalidOperationException("Taille de code inattendue.");
+        }
     }
 }

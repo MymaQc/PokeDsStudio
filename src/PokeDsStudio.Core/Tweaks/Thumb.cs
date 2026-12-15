@@ -5,9 +5,15 @@ namespace PokeDsStudio.Core.Tweaks;
 /// <summary>Small helpers to read / write Thumb code (ARM9 or decompressed overlays).</summary>
 internal static class Thumb
 {
-    public static int U16(byte[] a, int o) => BinaryPrimitives.ReadUInt16LittleEndian(a.AsSpan(o));
+    public static int U16(byte[] a, int o)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(a.AsSpan(o));
+    }
 
-    public static void W16(byte[] a, int o, int v) => BinaryPrimitives.WriteUInt16LittleEndian(a.AsSpan(o), (ushort)v);
+    public static void W16(byte[] a, int o, int v)
+    {
+        BinaryPrimitives.WriteUInt16LittleEndian(a.AsSpan(o), (ushort)v);
+    }
 
     /// <summary>Target (offset in the same binary) of a <c>bl</c> at <paramref name="o"/>, or null if it is not
     /// one.</summary>

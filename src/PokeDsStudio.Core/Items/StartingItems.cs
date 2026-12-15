@@ -47,14 +47,19 @@ public static class StartingItems
     private static readonly ConditionalWeakTable<RomProject, StrongBox<int>> s_files = [];
 
     /// <summary>Returns true if a script that can give starting items was found.</summary>
-    public static bool IsSupported(RomProject p) => Locate(p) >= 0;
+    public static bool IsSupported(RomProject p)
+    {
+        return Locate(p) >= 0;
+    }
 
     /// <summary>Moment when the items arrive in the bag.</summary>
     public const string WhenText = "en même temps que le starter";
 
     /// <summary>Returns the starting items currently given by the script, or an empty list if none.</summary>
-    public static IReadOnlyList<StartingItem> Get(RomProject p) =>
-        Locate(p) is var f and >= 0 && Read(p, p.GetNarc(GameFile.Scripts)[f]) is { } site ? site.Items : [];
+    public static IReadOnlyList<StartingItem> Get(RomProject p)
+    {
+        return Locate(p) is var f and >= 0 && Read(p, p.GetNarc(GameFile.Scripts)[f]) is { } site ? site.Items : [];
+    }
 
     /// <summary>Replaces the list of starting items (empty = original script).</summary>
     public static void Set(RomProject p, IReadOnlyList<StartingItem> items)
@@ -122,9 +127,15 @@ public static class StartingItems
         }).Value;
     }
 
-    private static Site? Read(RomProject p, byte[] data) => p.Game.Generation == 4 ? Read4(p, data) : Read5(p, data);
+    private static Site? Read(RomProject p, byte[] data)
+    {
+        return p.Game.Generation == 4 ? Read4(p, data) : Read5(p, data);
+    }
 
-    private static ushort U16(byte[] d, int o) => BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(o));
+    private static ushort U16(byte[] d, int o)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(o));
+    }
 
     private static void Put(Span<byte> d, params ushort[] values)
     {
@@ -136,7 +147,10 @@ public static class StartingItems
 
     // ------------------------------------------------------------------ Gen 4
 
-    private static ushort Gen4GiveItem(RomProject p) => p.Game.Family == GameFamily.HeartGoldSoulSilver ? (ushort)0x7D : (ushort)0x7B;
+    private static ushort Gen4GiveItem(RomProject p)
+    {
+        return p.Game.Family == GameFamily.HeartGoldSoulSilver ? (ushort)0x7D : (ushort)0x7B;
+    }
 
     /// <summary>Does the command at index <paramref name="i"/> give the starter?</summary>
     private static bool IsStarterGift4(RomProject p, ScriptFile s, int i)
@@ -256,9 +270,11 @@ public static class StartingItems
     // ------------------------------------------------------------------ Gen 5
 
     /// <summary>"Give a Pokémon": result variable, species in a script variable, form 0, level 5.</summary>
-    private static bool IsStarterGift(byte[] d, int o) =>
-        o >= 0 && o + GivePokemonSize <= d.Length && U16(d, o) == Gen5GivePokemon && U16(d, o + 2) >= 0x8000
-        && U16(d, o + 4) >= 0x8000 && U16(d, o + 6) == 0 && U16(d, o + 8) == 5;
+    private static bool IsStarterGift(byte[] d, int o)
+    {
+        return o >= 0 && o + GivePokemonSize <= d.Length && U16(d, o) == Gen5GivePokemon && U16(d, o + 2) >= 0x8000
+            && U16(d, o + 4) >= 0x8000 && U16(d, o + 6) == 0 && U16(d, o + 8) == 5;
+    }
 
     private static Site? Read5(RomProject p, byte[] d)
     {
@@ -309,9 +325,11 @@ public static class StartingItems
         return new Site(jump.Offset, block, items);
     }
 
-    private static int Target(byte[] d, int jump) =>
-        jump >= 0 && jump + JumpSize <= d.Length && U16(d, jump) == Gen5Jump
+    private static int Target(byte[] d, int jump)
+    {
+        return jump >= 0 && jump + JumpSize <= d.Length && U16(d, jump) == Gen5Jump
             ? jump + JumpSize + BinaryPrimitives.ReadInt32LittleEndian(d.AsSpan(jump + 2)) : -1;
+    }
 
     private static void PutJump(Span<byte> d, int at, int target)
     {

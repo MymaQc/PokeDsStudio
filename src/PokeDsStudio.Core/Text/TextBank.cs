@@ -12,16 +12,31 @@ public sealed class TextBank
     internal ushort Gen4Seed { get; init; }
 
     /// <summary>Creates a text bank from a list of strings, which is used directly without copying.</summary>
-    public TextBank(List<string> lines) => Lines = lines;
+    public TextBank(List<string> lines)
+    {
+        Lines = lines;
+    }
 
     /// <summary>Number of strings in the bank.</summary>
-    public int Count => Lines.Count;
+    public int Count
+    {
+        get
+        {
+            return Lines.Count;
+        }
+    }
 
     /// <summary>String at the index, or an empty string when reading an out-of-range index.</summary>
     public string this[int index]
     {
-        get => index >= 0 && index < Lines.Count ? Lines[index] : "";
-        set => Lines[index] = value;
+        get
+        {
+            return index >= 0 && index < Lines.Count ? Lines[index] : "";
+        }
+        set
+        {
+            Lines[index] = value;
+        }
     }
 }
 
@@ -41,10 +56,13 @@ public static class TextCodecs
     /// <summary>
     /// Returns the codec for generation 4 or 5, and throws NotSupportedException for any other generation.
     /// </summary>
-    public static ITextCodec ForGeneration(int generation) => generation switch
+    public static ITextCodec ForGeneration(int generation)
     {
-        4 => Gen4TextCodec.Instance,
-        5 => Gen5TextCodec.Instance,
-        _ => throw new NotSupportedException($"Génération {generation} non prise en charge."),
-    };
+        return generation switch
+        {
+            4 => Gen4TextCodec.Instance,
+            5 => Gen5TextCodec.Instance,
+            _ => throw new NotSupportedException($"Génération {generation} non prise en charge."),
+        };
+    }
 }

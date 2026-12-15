@@ -160,5 +160,8 @@ public static class RandomizerPresets
     ];
 
     /// <summary>Applies a preset while keeping the current seed.</summary>
-    public static RandomizerSettings Apply(RandomizerPreset preset, long seed) => preset.Create() with { Seed = seed };
+    public static RandomizerSettings Apply(RandomizerPreset preset, long seed)
+    {
+        return preset.Create() with { Seed = seed };
+    }
 }

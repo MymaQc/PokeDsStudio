@@ -29,7 +29,14 @@ public partial class FacilitiesViewModel : ObservableObject
     }
 
     public IReadOnlyList<FacilityEditorViewModel> Editors { get; }
-    public bool HasSeveral => Editors.Count > 1;
+
+    public bool HasSeveral
+    {
+        get
+        {
+            return Editors.Count > 1;
+        }
+    }
 
     public void ApplyChanges()
     {
@@ -111,15 +118,25 @@ public partial class FacilityEditorViewModel : ObservableObject
         Sets = new ObservableCollection<FacilitySetViewModel>(_allSets);
         Trainers = new ObservableCollection<FacilityTrainerViewModel>(_allTrainers);
         Status = $"{_allSets.Count} jeux de Pokémon · {_allTrainers.Count} dresseurs · "
-                 + $"{data.Source.PokemonPath}, {string.Join(", ", data.Source.TrainerPaths)}";
+            + $"{data.Source.PokemonPath}, {string.Join(", ", data.Source.TrainerPaths)}";
         SelectedSet = Sets.FirstOrDefault();
         SelectedTrainer = Trainers.FirstOrDefault();
     }
 
-    internal string SpeciesName(int species) =>
-        species == 0 ? "(aucun)" : PokemonNames.ElementAtOrDefault(species) ?? $"#{species}";
-    internal string MoveName(int move) => MoveNames.ElementAtOrDefault(move) ?? $"#{move}";
-    internal string ItemName(int item) => item == 0 ? "" : ItemNames.ElementAtOrDefault(item) ?? $"#{item}";
+    internal string SpeciesName(int species)
+    {
+        return species == 0 ? "(aucun)" : PokemonNames.ElementAtOrDefault(species) ?? $"#{species}";
+    }
+
+    internal string MoveName(int move)
+    {
+        return MoveNames.ElementAtOrDefault(move) ?? $"#{move}";
+    }
+
+    internal string ItemName(int item)
+    {
+        return item == 0 ? "" : ItemNames.ElementAtOrDefault(item) ?? $"#{item}";
+    }
 
     internal Bitmap? Icon(int species)
     {
@@ -143,15 +160,19 @@ public partial class FacilityEditorViewModel : ObservableObject
     partial void OnSetFilterChanged(string value)
     {
         Sets.Clear();
-        foreach (var s in _allSets.Where(s => s.Matches(value)))
+        foreach (FacilitySetViewModel s in _allSets.Where(s => s.Matches(value)))
+        {
             Sets.Add(s);
+        }
     }
 
     partial void OnTrainerFilterChanged(string value)
     {
         Trainers.Clear();
-        foreach (var t in _allTrainers.Where(t => t.Matches(value)))
+        foreach (FacilityTrainerViewModel t in _allTrainers.Where(t => t.Matches(value)))
+        {
             Trainers.Add(t);
+        }
     }
 
     /// <summary>Opens a Pokémon set from a trainer's record.</summary>
@@ -172,9 +193,18 @@ public partial class FacilityEditorViewModel : ObservableObject
         SelectedTab = 0;
     }
 
-    public int ModifiedCount => _allSets.Count(s => s.IsModified);
+    public int ModifiedCount
+    {
+        get
+        {
+            return _allSets.Count(s => s.IsModified);
+        }
+    }
 
-    internal void NotifyModified() => OnPropertyChanged(nameof(ModifiedCount));
+    internal void NotifyModified()
+    {
+        OnPropertyChanged(nameof(ModifiedCount));
+    }
 
     /// <summary>Writes the modified Pokémon sets into the project; the ROM is written on save.</summary>
     public void ApplyChanges()
@@ -218,19 +248,81 @@ public partial class FacilitySetViewModel : ObservableObject
         UsedBy = users.Count == 0
             ? "Aucun dresseur n'utilise ce jeu."
             : $"Utilisé par {users.Count} dresseur(s) : "
-              + string.Join(", ", users.Take(12).Select(t => string.IsNullOrEmpty(t.Name) ? $"#{t.Index}" : t.Name))
-              + (users.Count > 12 ? "…" : "");
+            + string.Join(", ", users.Take(12).Select(t => string.IsNullOrEmpty(t.Name) ? $"#{t.Index}" : t.Name))
+            + (users.Count > 12 ? "…" : "");
     }
 
-    public int Index => Data.Index;
-    public string Number => $"#{Data.Index:D3}";
-    public string Display => Owner.SpeciesName(Data.Species);
-    public string Summary => Data.Item > 0 ? Owner.ItemName(Data.Item) : "sans objet";
-    public string MovesSummary => string.Join(" / ", Data.Moves.Where(m => m > 0).Select(Owner.MoveName));
-    public string EvText => BattleFacility.EvText(Data.EvFlags);
-    public string FormText => Data.Form == 0 ? "" : $"Forme {Data.Form}";
-    public bool IsModified => !_original.AsSpan().SequenceEqual(Data.Write());
-    public Bitmap? Icon => Owner.Icon(Data.Species);
+    public int Index
+    {
+        get
+        {
+            return Data.Index;
+        }
+    }
+
+    public string Number
+    {
+        get
+        {
+            return $"#{Data.Index:D3}";
+        }
+    }
+
+    public string Display
+    {
+        get
+        {
+            return Owner.SpeciesName(Data.Species);
+        }
+    }
+
+    public string Summary
+    {
+        get
+        {
+            return Data.Item > 0 ? Owner.ItemName(Data.Item) : "sans objet";
+        }
+    }
+
+    public string MovesSummary
+    {
+        get
+        {
+            return string.Join(" / ", Data.Moves.Where(m => m > 0).Select(Owner.MoveName));
+        }
+    }
+
+    public string EvText
+    {
+        get
+        {
+            return BattleFacility.EvText(Data.EvFlags);
+        }
+    }
+
+    public string FormText
+    {
+        get
+        {
+            return Data.Form == 0 ? "" : $"Forme {Data.Form}";
+        }
+    }
+
+    public bool IsModified
+    {
+        get
+        {
+            return !_original.AsSpan().SequenceEqual(Data.Write());
+        }
+    }
+
+    public Bitmap? Icon
+    {
+        get
+        {
+            return Owner.Icon(Data.Species);
+        }
+    }
 
     public Bitmap? Sprite
     {
@@ -255,11 +347,14 @@ public partial class FacilitySetViewModel : ObservableObject
 
         string f = filter.Trim();
         return Display.Contains(f, StringComparison.CurrentCultureIgnoreCase)
-               || Summary.Contains(f, StringComparison.CurrentCultureIgnoreCase)
-               || Index.ToString() == f.TrimStart('#').TrimStart('0');
+            || Summary.Contains(f, StringComparison.CurrentCultureIgnoreCase)
+            || Index.ToString() == f.TrimStart('#').TrimStart('0');
     }
 
-    internal void MarkSaved() => _original = Data.Write();
+    internal void MarkSaved()
+    {
+        _original = Data.Write();
+    }
 
     internal void Changed(params string[] names)
     {
@@ -274,7 +369,10 @@ public partial class FacilitySetViewModel : ObservableObject
 
     public int Species
     {
-        get => Data.Species;
+        get
+        {
+            return Data.Species;
+        }
         set
         {
             if (value < 1 || value > Owner.SpeciesCount || value == Data.Species)
@@ -290,7 +388,10 @@ public partial class FacilitySetViewModel : ObservableObject
 
     public int Item
     {
-        get => Data.Item;
+        get
+        {
+            return Data.Item;
+        }
         set
         {
             if (value < 0 || value >= Owner.ItemNames.Count || value == Data.Item)
@@ -305,7 +406,10 @@ public partial class FacilitySetViewModel : ObservableObject
 
     public int Nature
     {
-        get => Data.Nature;
+        get
+        {
+            return Data.Nature;
+        }
         set
         {
             if (value < 0 || value >= Owner.Natures.Count || value == Data.Nature)
@@ -331,12 +435,28 @@ public partial class FacilityMoveViewModel : ObservableObject
         _slot = slot;
     }
 
-    public string Label => $"Capacité {_slot + 1}";
-    public IReadOnlyList<string> MoveNames => _set.Owner.MoveNames;
+    public string Label
+    {
+        get
+        {
+            return $"Capacité {_slot + 1}";
+        }
+    }
+
+    public IReadOnlyList<string> MoveNames
+    {
+        get
+        {
+            return _set.Owner.MoveNames;
+        }
+    }
 
     public int Move
     {
-        get => _set.Data.Moves[_slot];
+        get
+        {
+            return _set.Data.Moves[_slot];
+        }
         set
         {
             if (value < 0 || value >= _set.Owner.MoveNames.Count || value == _set.Data.Moves[_slot])
@@ -368,9 +488,29 @@ public partial class FacilityTrainerViewModel : ObservableObject
         Sets = sets;
     }
 
-    public string Number => $"#{Data.Index:D3}";
-    public string Display => $"{ClassName} {Data.Name}".Trim();
-    public string Summary => $"{Sets.Count} jeu(x) de Pokémon";
+    public string Number
+    {
+        get
+        {
+            return $"#{Data.Index:D3}";
+        }
+    }
+
+    public string Display
+    {
+        get
+        {
+            return $"{ClassName} {Data.Name}".Trim();
+        }
+    }
+
+    public string Summary
+    {
+        get
+        {
+            return $"{Sets.Count} jeu(x) de Pokémon";
+        }
+    }
 
     public bool Matches(string filter)
     {
@@ -381,7 +521,7 @@ public partial class FacilityTrainerViewModel : ObservableObject
 
         string f = filter.Trim();
         return Display.Contains(f, StringComparison.CurrentCultureIgnoreCase)
-               || Data.Index.ToString() == f.TrimStart('#').TrimStart('0')
-               || Sets.Any(s => s.Display.Equals(f, StringComparison.CurrentCultureIgnoreCase));
+            || Data.Index.ToString() == f.TrimStart('#').TrimStart('0')
+            || Sets.Any(s => s.Display.Equals(f, StringComparison.CurrentCultureIgnoreCase));
     }
 }

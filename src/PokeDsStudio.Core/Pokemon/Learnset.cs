@@ -112,6 +112,8 @@ public sealed class Learnset
     }
 
     /// <summary>Moves known at the given level (the last 4 learned), as the game does for a wild Pokémon.</summary>
-    public IReadOnlyList<int> MovesAtLevel(int level) =>
-        Entries.Where(e => e.Level <= level).Select(e => e.Move).Distinct().TakeLast(4).ToList();
+    public IReadOnlyList<int> MovesAtLevel(int level)
+    {
+        return Entries.Where(e => e.Level <= level).Select(e => e.Move).Distinct().TakeLast(4).ToList();
+    }
 }

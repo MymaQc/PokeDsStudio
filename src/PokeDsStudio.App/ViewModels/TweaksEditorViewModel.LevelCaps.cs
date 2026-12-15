@@ -15,12 +15,18 @@ public partial class LevelCapEntry : ObservableObject
 
     public int Badges { get; }
 
-    public string Label => Badges switch
+    public string Label
     {
-        0 => "0 badge",
-        1 => "1 badge",
-        _ => $"{Badges} badges",
-    };
+        get
+        {
+            return Badges switch
+            {
+                0 => "0 badge",
+                1 => "1 badge",
+                _ => $"{Badges} badges",
+            };
+        }
+    }
 
     [ObservableProperty] private int _level;
 }
@@ -35,17 +41,29 @@ public partial class TweaksEditorViewModel
     /// <summary>One cap per number of badges (0 to 8, or 0 to 16 for HGSS).</summary>
     public ObservableCollection<LevelCapEntry> LevelCaps { get; } = [];
 
-    public string LevelCapsStatus => !AreLevelCapsSupported
-        ? "Plafonds de niveau non disponibles pour ce jeu (code d'expérience non reconnu). Pris en charge : Diamant, Perle, HeartGold, SoulSilver, Noir, Blanc, Noir 2, Blanc 2 (Platine si le code est reconnu)."
-        : LevelCaps.Count > 9
-            ? "HeartGold / SoulSilver : le plafond suit le nombre TOTAL de badges (8 de Johto, puis ceux de Kanto)."
-            : _project.Game.Generation == 5
-                ? "Le plafond suit le nombre de badges du joueur (relu au début de chaque combat)."
-                : "Le plafond suit le nombre de badges du joueur.";
+    public string LevelCapsStatus
+    {
+        get
+        {
+            return !AreLevelCapsSupported
+                ? "Plafonds de niveau non disponibles pour ce jeu (code d'expérience non reconnu). Pris en charge : Diamant, Perle, HeartGold, SoulSilver, Noir, Blanc, Noir 2, Blanc 2 (Platine si le code est reconnu)."
+                : LevelCaps.Count > 9
+                    ? "HeartGold / SoulSilver : le plafond suit le nombre TOTAL de badges (8 de Johto, puis ceux de Kanto)."
+                    : _project.Game.Generation == 5
+                        ? "Le plafond suit le nombre de badges du joueur (relu au début de chaque combat)."
+                        : "Le plafond suit le nombre de badges du joueur.";
+        }
+    }
 
-    public string LevelCapsDescription => _project.Game.Generation == 5
-        ? "Activer : un Pokémon qui atteint le plafond correspondant aux badges du joueur ne gagne plus d'expérience en combat (le gain est réduit pour s'arrêter pile au plafond). En Gen 5, le Super Bonbon n'est pas limité. Idéal pour un Nuzlocke."
-        : "Activer : un Pokémon qui atteint le plafond correspondant aux badges du joueur ne gagne plus d'expérience en combat (le gain est réduit pour s'arrêter pile au plafond), et le Super Bonbon n'a plus d'effet sur lui. Idéal pour un Nuzlocke.";
+    public string LevelCapsDescription
+    {
+        get
+        {
+            return _project.Game.Generation == 5
+                ? "Activer : un Pokémon qui atteint le plafond correspondant aux badges du joueur ne gagne plus d'expérience en combat (le gain est réduit pour s'arrêter pile au plafond). En Gen 5, le Super Bonbon n'est pas limité. Idéal pour un Nuzlocke."
+                : "Activer : un Pokémon qui atteint le plafond correspondant aux badges du joueur ne gagne plus d'expérience en combat (le gain est réduit pour s'arrêter pile au plafond), et le Super Bonbon n'a plus d'effet sur lui. Idéal pour un Nuzlocke.";
+        }
+    }
 
     private void InitLevelCaps()
     {

@@ -34,13 +34,15 @@ public class ShareCodeTests
         // Old format: full JSON (all options), compressed the same way.
         var s = new RandomizerSettings { Seed = 99, WildPokemon = WildPokemonMode.AreaOneToOne, HasSmartTrainerAi = true };
         byte[] json = Encoding.UTF8.GetBytes(s.ToJson());
-        using var ms = new MemoryStream();
-        using (var z = new DeflateStream(ms, CompressionLevel.SmallestSize, leaveOpen: true))
+        using (var ms = new MemoryStream())
         {
-            z.Write(json);
-        }
+            using (var z = new DeflateStream(ms, CompressionLevel.SmallestSize, leaveOpen: true))
+            {
+                z.Write(json);
+            }
 
-        string code = "PDS1-" + Convert.ToBase64String(ms.ToArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-        Assert.Equal(s, RandomizerSettings.FromShareCode(code));
+            string code = "PDS1-" + Convert.ToBase64String(ms.ToArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+            Assert.Equal(s, RandomizerSettings.FromShareCode(code));
+        }
     }
 }

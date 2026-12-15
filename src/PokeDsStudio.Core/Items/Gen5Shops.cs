@@ -47,7 +47,10 @@ public sealed class Gen5Shops
     /// <summary>Lists of the shops.</summary>
     public List<Gen5ShopList> Shops { get; } = [];
 
-    private Gen5Shops(int overlay) => Overlay = overlay;
+    private Gen5Shops(int overlay)
+    {
+        Overlay = overlay;
+    }
 
     /// <summary>
     /// Searches the overlays of a Black or White ROM for the shop tables, returning null if not found or another game.

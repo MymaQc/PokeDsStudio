@@ -15,13 +15,15 @@ namespace PokeDsStudio.Core.Randomizer;
 public static class TrainerExtraSteps
 {
     /// <summary>Steps in application order (teams are filled out before the evolutions and the doubles).</summary>
-    public static IEnumerable<IRandomizerStep> All() =>
-    [
-        new TrainerExtraPokemonStep(),
-        new TrainerForceEvolvedStep(),
-        new TrainerDoubleBattlesStep(),
-        new TrainerNamesStep(),
-    ];
+    public static IEnumerable<IRandomizerStep> All()
+    {
+        return [
+                new TrainerExtraPokemonStep(),
+                new TrainerForceEvolvedStep(),
+                new TrainerDoubleBattlesStep(),
+                new TrainerNamesStep(),
+            ];
+    }
 
     internal static bool HasTrainerFiles(RandomizerContext ctx)
     {
@@ -34,8 +36,10 @@ public static class TrainerExtraSteps
         return false;
     }
 
-    internal static Dictionary<int, Learnset> Learnsets(RandomizerContext ctx) =>
-        ctx.Project.Has(GameFile.Learnsets) ? ctx.Project.LoadLearnsets().ToDictionary(l => l.Index) : [];
+    internal static Dictionary<int, Learnset> Learnsets(RandomizerContext ctx)
+    {
+        return ctx.Project.Has(GameFile.Learnsets) ? ctx.Project.LoadLearnsets().ToDictionary(l => l.Index) : [];
+    }
 
     /// <summary>The last 4 moves learned at the Pokémon's level (like the "Trainers" step).</summary>
     internal static void ResetMoves(TrainerPokemon mon, Dictionary<int, Learnset> learnsets)
@@ -54,11 +58,15 @@ public static class TrainerExtraSteps
         }
     }
 
-    internal static string Label(RandomizerContext ctx, Trainer t, IReadOnlyList<string> names, IReadOnlyList<string> classes) =>
-        $"#{t.Index,-4} {$"{classes.ElementAtOrDefault(t.Class)} {names.ElementAtOrDefault(t.Index)}".Trim()}";
+    internal static string Label(RandomizerContext ctx, Trainer t, IReadOnlyList<string> names, IReadOnlyList<string> classes)
+    {
+        return $"#{t.Index,-4} {$"{classes.ElementAtOrDefault(t.Class)} {names.ElementAtOrDefault(t.Index)}".Trim()}";
+    }
 
-    internal static string Team(RandomizerContext ctx, Trainer t) =>
-        string.Join(", ", t.Team.Select(p => $"{ctx.SpeciesName(p.Species)} N{p.Level}"));
+    internal static string Team(RandomizerContext ctx, Trainer t)
+    {
+        return string.Join(", ", t.Team.Select(p => $"{ctx.SpeciesName(p.Species)} N{p.Level}"));
+    }
 }
 
 /// <summary>
@@ -69,10 +77,19 @@ public static class TrainerExtraSteps
 public sealed class TrainerHeldItemsAddStep : IRandomizerStep
 {
     /// <inheritdoc />
-    public string Name => "Objets tenus ajoutés (dresseurs)";
+    public string Name
+    {
+        get
+        {
+            return "Objets tenus ajoutés (dresseurs)";
+        }
+    }
 
     /// <inheritdoc />
-    public bool IsEnabled(RandomizerSettings s) => s.TrainerHeldItemsAddPercent > 0;
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.TrainerHeldItemsAddPercent > 0;
+    }
 
     /// <inheritdoc />
     public void Apply(RandomizerContext ctx)
@@ -154,10 +171,19 @@ public sealed class TrainerHeldItemsAddStep : IRandomizerStep
 public sealed class TrainerExtraPokemonStep : IRandomizerStep
 {
     /// <inheritdoc />
-    public string Name => "Pokémon supplémentaires des dresseurs";
+    public string Name
+    {
+        get
+        {
+            return "Pokémon supplémentaires des dresseurs";
+        }
+    }
 
     /// <inheritdoc />
-    public bool IsEnabled(RandomizerSettings s) => s.TrainerExtraPokemon > 0 || s.TrainerExtraPokemonImportant > 0;
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.TrainerExtraPokemon > 0 || s.TrainerExtraPokemonImportant > 0;
+    }
 
     /// <inheritdoc />
     public void Apply(RandomizerContext ctx)
@@ -179,7 +205,10 @@ public sealed class TrainerExtraPokemonStep : IRandomizerStep
             "Pokémon supplémentaires des dresseurs");
         var byType = ctx.ValidTypes.ToDictionary(t => t,
             t => pool.Where(x => ctx.Personal[x].Type1 == t || ctx.Personal[x].Type2 == t).ToList());
-        bool Valid(int species) => species >= 1 && species <= ctx.SpeciesCount;
+        bool Valid(int species)
+        {
+            return species >= 1 && species <= ctx.SpeciesCount;
+        }
 
         var changed = new List<Trainer>();
         int skippedFirst = 0;
@@ -272,10 +301,19 @@ public sealed class TrainerExtraPokemonStep : IRandomizerStep
 public sealed class TrainerForceEvolvedStep : IRandomizerStep
 {
     /// <inheritdoc />
-    public string Name => "Dresseurs : Pokémon complètement évolués";
+    public string Name
+    {
+        get
+        {
+            return "Dresseurs : Pokémon complètement évolués";
+        }
+    }
 
     /// <inheritdoc />
-    public bool IsEnabled(RandomizerSettings s) => s.TrainerForceFullyEvolvedLevel > 0;
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.TrainerForceFullyEvolvedLevel > 0;
+    }
 
     /// <inheritdoc />
     public void Apply(RandomizerContext ctx)
@@ -334,8 +372,12 @@ public sealed class TrainerForceEvolvedStep : IRandomizerStep
                 return known;
             }
 
-            bool Ok(int x) => (!ctx.HasSpeciesRestriction || ctx.IsAllowed(x))
-                && !(s.ShouldExcludeTrainerLegendaries && RandomizerContext.IsLegendary(x) && !RandomizerContext.IsLegendary(species));
+            bool Ok(int x)
+            {
+                return (!ctx.HasSpeciesRestriction || ctx.IsAllowed(x))
+                    && !(s.ShouldExcludeTrainerLegendaries && RandomizerContext.IsLegendary(x) && !RandomizerContext.IsLegendary(species));
+            }
+
             var allowed = Descendants(species).Where(Ok).ToHashSet();
             var result = allowed.Where(x => !Descendants(x).Any(allowed.Contains)).Order().ToList();
             cache[species] = result;
@@ -401,10 +443,19 @@ public sealed class TrainerForceEvolvedStep : IRandomizerStep
 public sealed class TrainerDoubleBattlesStep : IRandomizerStep
 {
     /// <inheritdoc />
-    public string Name => "Combats en duo";
+    public string Name
+    {
+        get
+        {
+            return "Combats en duo";
+        }
+    }
 
     /// <inheritdoc />
-    public bool IsEnabled(RandomizerSettings s) => s.HasTrainerDoubleBattles;
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.HasTrainerDoubleBattles;
+    }
 
     /// <inheritdoc />
     public void Apply(RandomizerContext ctx)
@@ -500,10 +551,19 @@ public sealed class TrainerDoubleBattlesStep : IRandomizerStep
 public sealed class TrainerNamesStep : IRandomizerStep
 {
     /// <inheritdoc />
-    public string Name => "Noms des dresseurs";
+    public string Name
+    {
+        get
+        {
+            return "Noms des dresseurs";
+        }
+    }
 
     /// <inheritdoc />
-    public bool IsEnabled(RandomizerSettings s) => s.ShouldRandomizeTrainerNames || s.ShouldRandomizeTrainerClassNames;
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.ShouldRandomizeTrainerNames || s.ShouldRandomizeTrainerClassNames;
+    }
 
     /// <inheritdoc />
     public void Apply(RandomizerContext ctx)
@@ -516,18 +576,25 @@ public sealed class TrainerNamesStep : IRandomizerStep
         RandomizerSettings s = ctx.Settings;
         var roles = TrainerRoles.Analyse(ctx.Project);
         List<Trainer> trainers = ctx.Project.LoadTrainers();
-        bool Kept(int trainer) => roles.RoleOf(trainer) switch
+        bool Kept(int trainer)
         {
-            TrainerRole.Partner => true,
-            TrainerRole.Important => !s.ShouldIncludeImportantTrainerNames,
-            _ => false,
-        };
+            return roles.RoleOf(trainer) switch
+            {
+                TrainerRole.Partner => true,
+                TrainerRole.Important => !s.ShouldIncludeImportantTrainerNames,
+                _ => false,
+            };
+        }
 
         if (s.ShouldRandomizeTrainerNames)
         {
             TextBank bank = ctx.Project.TrainerNames();
             int n = Math.Min(bank.Count, trainers.Count);
-            string Name(int i) => bank.Lines[i].Trim();
+            string Name(int i)
+            {
+                return bank.Lines[i].Trim();
+            }
+
             var keep = Enumerable.Range(1, Math.Max(0, n - 1)).Where(Kept).Select(Name).ToHashSet(StringComparer.Ordinal);
             var candidates = Enumerable.Range(1, Math.Max(0, n - 1)).Where(i => !Kept(i)).Select(Name)
                 .Where(x => x.Length > 0 && !keep.Contains(x)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
@@ -566,8 +633,12 @@ public sealed class TrainerNamesStep : IRandomizerStep
             // Classes used by trainers; never the player's (0 and 1).
             var used = trainers.Where(t => t.Index > 0 && t.Team.Count > 0).GroupBy(t => (int)t.Class)
                 .Where(g => g.Key > 1 && g.Key < bank.Count).ToDictionary(g => g.Key, g => g.Select(t => t.Index).ToList());
-            bool KeptClass(int cls) => roles.IsPartnerClass(cls) || used[cls].Any(Kept)
-                || (!s.ShouldIncludeImportantTrainerNames && roles.IsImportantClass(cls));
+            bool KeptClass(int cls)
+            {
+                return roles.IsPartnerClass(cls) || used[cls].Any(Kept)
+                    || (!s.ShouldIncludeImportantTrainerNames && roles.IsImportantClass(cls));
+            }
+
             var keptClasses = used.Keys.Where(KeptClass).ToHashSet();
             var keepNames = keptClasses.Select(c => bank.Lines[c]).ToHashSet(StringComparer.Ordinal);
             var changing = used.Keys.Where(c => !keptClasses.Contains(c) && !keepNames.Contains(bank.Lines[c])).Order().ToList();

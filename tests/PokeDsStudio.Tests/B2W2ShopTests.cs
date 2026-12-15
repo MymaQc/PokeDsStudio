@@ -15,10 +15,18 @@ public class B2W2ShopTests
         return TestRoms.Accept(path);
     }
 
-    private static RomProject Reload(RomProject p) =>
-        RomProject.FromRom(p.SourcePath, RomTestTools.Reload(p.Rom));
+    private static RomProject Reload(RomProject p)
+    {
+        return RomProject.FromRom(p.SourcePath, RomTestTools.Reload(p.Rom));
+    }
 
-    public static TheoryData<string> Roms => new() { "black2", "white2" };
+    public static TheoryData<string> Roms
+    {
+        get
+        {
+            return new() { "black2", "white2" };
+        }
+    }
 
     [Theory]
     [MemberData(nameof(Roms))]

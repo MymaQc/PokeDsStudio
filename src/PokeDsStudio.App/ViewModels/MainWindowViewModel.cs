@@ -48,7 +48,10 @@ public partial class MainWindowViewModel : ObservableObject
 
     public bool IsThemeSystem
     {
-        get => Theme == ThemeMode.System;
+        get
+        {
+            return Theme == ThemeMode.System;
+        }
         set
         {
             if (value)
@@ -60,7 +63,10 @@ public partial class MainWindowViewModel : ObservableObject
 
     public bool IsThemeLight
     {
-        get => Theme == ThemeMode.Light;
+        get
+        {
+            return Theme == ThemeMode.Light;
+        }
         set
         {
             if (value)
@@ -72,7 +78,10 @@ public partial class MainWindowViewModel : ObservableObject
 
     public bool IsThemeDark
     {
-        get => Theme == ThemeMode.Dark;
+        get
+        {
+            return Theme == ThemeMode.Dark;
+        }
         set
         {
             if (value)
@@ -99,35 +108,114 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>State at the last project save (to know whether changes remain).</summary>
     private RomState? _savedState;
 
-    public bool IsRomLoaded => Project is not null;
-    public string GameTitle => Project?.Game.DisplayName ?? "Aucune ROM chargée";
-    public string GameDetails => Project is null
-        ? ""
-        : $"{Project.Game.LanguageName} · code {Project.Game.GameCode} · Génération {Project.Game.Generation} · {Project.Rom.FileCount:N0} fichiers"
-          + $" · ROM source : {Path.GetFileName(Project.SourcePath)}";
+    public bool IsRomLoaded
+    {
+        get
+        {
+            return Project is not null;
+        }
+    }
+
+    public string GameTitle
+    {
+        get
+        {
+            return Project?.Game.DisplayName ?? "Aucune ROM chargée";
+        }
+    }
+
+    public string GameDetails
+    {
+        get
+        {
+            return Project is null
+                ? ""
+                : $"{Project.Game.LanguageName} · code {Project.Game.GameCode} · Génération {Project.Game.Generation} · {Project.Rom.FileCount:N0} fichiers"
+                + $" · ROM source : {Path.GetFileName(Project.SourcePath)}";
+        }
+    }
 
     /// <summary>Application version (Directory.Build.props), e.g. "0.1.0".</summary>
     public static string AppVersion { get; } =
         typeof(MainWindowViewModel).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "?";
 
-    public string WindowTitle => Project is null
-        ? $"PokeDsStudio {AppVersion}"
-        : $"PokeDsStudio {AppVersion} — {(ProjectPath is null ? Path.GetFileName(Project.SourcePath) : Path.GetFileName(ProjectPath))}{(HasUnsavedChanges ? " •" : "")}";
+    public string WindowTitle
+    {
+        get
+        {
+            return Project is null
+                ? $"PokeDsStudio {AppVersion}"
+                : $"PokeDsStudio {AppVersion} — {(ProjectPath is null ? Path.GetFileName(Project.SourcePath) : Path.GetFileName(ProjectPath))}{(HasUnsavedChanges ? " •" : "")}";
+        }
+    }
 
     /// <summary>The project differs from its last save (or from the original ROM if it was never saved).</summary>
-    public bool HasUnsavedChanges => _history is not null && _savedState is not null && !_history.Current.ContentEquals(_savedState);
+    public bool HasUnsavedChanges
+    {
+        get
+        {
+            return _history is not null && _savedState is not null && !_history.Current.ContentEquals(_savedState);
+        }
+    }
 
-    public bool CanUndo => _history?.CanUndo == true && !IsBusy;
-    public bool CanRedo => _history?.CanRedo == true && !IsBusy;
-    public string UndoTip => _history?.UndoLabel is { } l ? $"Annuler : {l} (Ctrl+Z)" : "Rien à annuler";
-    public string RedoTip => _history?.RedoLabel is { } l ? $"Rétablir : {l} (Ctrl+Y)" : "Rien à rétablir";
-    public IReadOnlyList<string> HistoryLabels => _history?.Labels ?? [];
-    public int HistoryIndex => _history?.Index ?? -1;
+    public bool CanUndo
+    {
+        get
+        {
+            return _history?.CanUndo == true && !IsBusy;
+        }
+    }
 
-    public IReadOnlyList<string> Warnings => Project is null
-        ? []
-        : Project.MissingFiles().Select(m => $"Fichier attendu introuvable : {m.File} ({m.Path})")
-            .Concat(Project.TextBankIssues).Concat(_moduleErrors).ToList();
+    public bool CanRedo
+    {
+        get
+        {
+            return _history?.CanRedo == true && !IsBusy;
+        }
+    }
+
+    public string UndoTip
+    {
+        get
+        {
+            return _history?.UndoLabel is { } l ? $"Annuler : {l} (Ctrl+Z)" : "Rien à annuler";
+        }
+    }
+
+    public string RedoTip
+    {
+        get
+        {
+            return _history?.RedoLabel is { } l ? $"Rétablir : {l} (Ctrl+Y)" : "Rien à rétablir";
+        }
+    }
+
+    public IReadOnlyList<string> HistoryLabels
+    {
+        get
+        {
+            return _history?.Labels ?? [];
+        }
+    }
+
+    public int HistoryIndex
+    {
+        get
+        {
+            return _history?.Index ?? -1;
+        }
+    }
+
+    public IReadOnlyList<string> Warnings
+    {
+        get
+        {
+            return Project is null
+                ? []
+                : Project.MissingFiles().Select(m => $"Fichier attendu introuvable : {m.File} ({m.Path})")
+                    .Concat(Project.TextBankIssues).Concat(_moduleErrors).ToList();
+        }
+    }
 
     public static IReadOnlyList<string> SupportedGames { get; } =
     [
@@ -153,8 +241,15 @@ public partial class MainWindowViewModel : ObservableObject
         RefreshHistory();
     }
 
-    partial void OnProjectPathChanged(string? value) => OnPropertyChanged(nameof(WindowTitle));
-    partial void OnIsBusyChanged(bool value) => RefreshHistory();
+    partial void OnProjectPathChanged(string? value)
+    {
+        OnPropertyChanged(nameof(WindowTitle));
+    }
+
+    partial void OnIsBusyChanged(bool value)
+    {
+        RefreshHistory();
+    }
 
     private void RefreshHistory()
     {
@@ -434,13 +529,15 @@ public partial class MainWindowViewModel : ObservableObject
         await GoToAsync(() => history.GoTo(index), $"Retour à : {history.Labels[index]}");
     }
 
-    private Task GoToAsync(Func<RomProject> restore, string done) =>
-        RunBusyAsync("Restauration…", async () =>
+    private Task GoToAsync(Func<RomProject> restore, string done)
+    {
+        return RunBusyAsync("Restauration…", async () =>
         {
             RomProject project = await Task.Run(restore);
             await LoadEditorsAsync(project, isNewSource: false);
             Status = done;
         }, "Échec de la restauration");
+    }
 
     // ------------------------------------------------------------------ File explorer
 

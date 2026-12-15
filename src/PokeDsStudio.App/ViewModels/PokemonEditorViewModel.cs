@@ -30,21 +30,68 @@ public partial class PokemonEditorViewModel : ObservableObject
     public PokemonSprites Sprites { get; }
     public PokemonIcons Icons { get; }
     public PokemonSpriteEditor SpriteEditor { get; }
-    public int Generation => _project.Game.Generation;
-    public bool HasHiddenAbility => Generation == 5;
-    public bool HasSprites => Sprites.IsSupported;
-    public bool CanEditSprites => SpriteEditor.IsSupported;
+
+    public int Generation
+    {
+        get
+        {
+            return _project.Game.Generation;
+        }
+    }
+
+    public bool HasHiddenAbility
+    {
+        get
+        {
+            return Generation == 5;
+        }
+    }
+
+    public bool HasSprites
+    {
+        get
+        {
+            return Sprites.IsSupported;
+        }
+    }
+
+    public bool CanEditSprites
+    {
+        get
+        {
+            return SpriteEditor.IsSupported;
+        }
+    }
 
     /// <summary>True if the sprites are animated in battle (Gen 5).</summary>
-    public bool HasAnimations => SpriteEditor.IsSupported && SpriteEditor.HasAnimatedSheet;
+    public bool HasAnimations
+    {
+        get
+        {
+            return SpriteEditor.IsSupported && SpriteEditor.HasAnimatedSheet;
+        }
+    }
+
     [ObservableProperty] private bool _isSpriteAnimated = true;
     [ObservableProperty] private bool _keepAnimation;
 
     /// <summary>Pokédex (height, weight, category, description); null if not found in this ROM.</summary>
     internal Pokedex? Pokedex { get; }
-    public bool HasPokedex => Pokedex is not null;
+
+    public bool HasPokedex
+    {
+        get
+        {
+            return Pokedex is not null;
+        }
+    }
+
     private bool _isPokedexModified;
-    internal void PokedexModified() => _isPokedexModified = true;
+
+    internal void PokedexModified()
+    {
+        _isPokedexModified = true;
+    }
 
     public PokemonEditorViewModel(RomProject project)
     {
@@ -77,14 +124,18 @@ public partial class PokemonEditorViewModel : ObservableObject
     partial void OnFilterChanged(string value)
     {
         Entries.Clear();
-        foreach (var e in _all.Where(e => e.Matches(value)))
+        foreach (PokemonEntryViewModel e in _all.Where(e => e.Matches(value)))
+        {
             Entries.Add(e);
+        }
     }
 
     partial void OnShowShinyChanged(bool value)
     {
-        foreach (var e in _all)
+        foreach (PokemonEntryViewModel e in _all)
+        {
             e.RefreshSprite();
+        }
     }
 
     /// <summary>Exports the displayed sprite (front or back depending on <see cref="IsSpriteBack"/>) as an indexed
@@ -147,19 +198,37 @@ public partial class PokemonEditorViewModel : ObservableObject
         }
     }
 
-    partial void OnIsSpriteBackChanged(bool value) => Selected?.RefreshSprite();
-    partial void OnIsSpriteAnimatedChanged(bool value) => Selected?.RefreshSprite();
+    partial void OnIsSpriteBackChanged(bool value)
+    {
+        Selected?.RefreshSprite();
+    }
+
+    partial void OnIsSpriteAnimatedChanged(bool value)
+    {
+        Selected?.RefreshSprite();
+    }
 
     partial void OnSelectedChanged(PokemonEntryViewModel? value)
     {
         SpriteStatus = "";
         if (ShowCompare && value is not null)
+        {
             PlaceInComparison(value);
+        }
     }
 
-    public int ModifiedCount => _all.Count(e => e.IsModified);
+    public int ModifiedCount
+    {
+        get
+        {
+            return _all.Count(e => e.IsModified);
+        }
+    }
 
-    internal void NotifyModified() => OnPropertyChanged(nameof(ModifiedCount));
+    internal void NotifyModified()
+    {
+        OnPropertyChanged(nameof(ModifiedCount));
+    }
 
     public void ApplyChanges()
     {
@@ -187,8 +256,23 @@ public partial class PokemonEntryViewModel : ObservableObject
 
     public PokemonPersonal Data { get; }
     public string Name { get; }
-    public int Index => Data.Index;
-    public string Number => $"#{Data.Index:D3}";
+
+    public int Index
+    {
+        get
+        {
+            return Data.Index;
+        }
+    }
+
+    public string Number
+    {
+        get
+        {
+            return $"#{Data.Index:D3}";
+        }
+    }
+
     public bool IsModified { get; private set; }
 
     public PokemonEntryViewModel(PokemonEditorViewModel owner, PokemonPersonal data, string name)
@@ -198,15 +282,30 @@ public partial class PokemonEntryViewModel : ObservableObject
         Name = string.IsNullOrWhiteSpace(name) ? $"#{data.Index}" : name;
     }
 
-    public bool Matches(string filter) =>
-        string.IsNullOrWhiteSpace(filter) ||
-        Name.Contains(filter, StringComparison.CurrentCultureIgnoreCase) ||
-        Index.ToString() == filter.Trim().TrimStart('#');
+    public bool Matches(string filter)
+    {
+        return string.IsNullOrWhiteSpace(filter) ||
+            Name.Contains(filter, StringComparison.CurrentCultureIgnoreCase) ||
+            Index.ToString() == filter.Trim().TrimStart('#');
+    }
 
     // ------------------------------------------------------------------ Pokédex
 
-    private PokedexEntry? Dex => _owner.Pokedex is { } d && Index < d.Entries.Count && Index <= d.SpeciesCount ? d.Entries[Index] : null;
-    public bool HasDex => Dex is not null;
+    private PokedexEntry? Dex
+    {
+        get
+        {
+            return _owner.Pokedex is { } d && Index < d.Entries.Count && Index <= d.SpeciesCount ? d.Entries[Index] : null;
+        }
+    }
+
+    public bool HasDex
+    {
+        get
+        {
+            return Dex is not null;
+        }
+    }
 
     private void DexChanged(string property)
     {
@@ -218,7 +317,10 @@ public partial class PokemonEntryViewModel : ObservableObject
     /// <summary>Height in meters (to the nearest decimeter).</summary>
     public decimal DexHeight
     {
-        get => (Dex?.Height ?? 0) / 10m;
+        get
+        {
+            return (Dex?.Height ?? 0) / 10m;
+        }
         set
         {
             if (Dex is not { } d)
@@ -246,7 +348,10 @@ public partial class PokemonEntryViewModel : ObservableObject
     /// <summary>Weight in kilograms (to the nearest 100 g).</summary>
     public decimal DexWeight
     {
-        get => (Dex?.Weight ?? 0) / 10m;
+        get
+        {
+            return (Dex?.Weight ?? 0) / 10m;
+        }
         set
         {
             if (Dex is not { } d)
@@ -273,7 +378,10 @@ public partial class PokemonEntryViewModel : ObservableObject
 
     public string DexCategory
     {
-        get => Dex?.Category ?? "";
+        get
+        {
+            return Dex?.Category ?? "";
+        }
         set
         {
             if (Dex is not { } d || value == d.Category)
@@ -289,7 +397,10 @@ public partial class PokemonEntryViewModel : ObservableObject
     /// <summary>Description, with real line breaks ("\n" in the game texts).</summary>
     public string DexDescription
     {
-        get => Dex is { } d ? s_escapedNewLine.Replace(d.Description, "\n") : "";
+        get
+        {
+            return Dex is { } d ? s_escapedNewLine.Replace(d.Description, "\n") : "";
+        }
         set
         {
             if (Dex is not { } d)
@@ -308,7 +419,13 @@ public partial class PokemonEntryViewModel : ObservableObject
         }
     }
 
-    public string DexSummary => Dex is { } d ? $"{d.HeightText} · {d.WeightText}" : "";
+    public string DexSummary
+    {
+        get
+        {
+            return Dex is { } d ? $"{d.HeightText} · {d.WeightText}" : "";
+        }
+    }
 
     private static readonly System.Text.RegularExpressions.Regex s_escapedNewLine = new(@"(?<!\\)\\n");
 
@@ -327,13 +444,32 @@ public partial class PokemonEntryViewModel : ObservableObject
     }
 
     /// <summary>Sprite shown in the record: front or back depending on the editor's choice.</summary>
-    public Bitmap? DetailSprite => _owner.IsSpriteBack
-        ? Imaging.ToBitmap(_owner.Sprites.GetBack(Index, _owner.ShowShiny))
-        : Sprite;
+    public Bitmap? DetailSprite
+    {
+        get
+        {
+            return _owner.IsSpriteBack
+                ? Imaging.ToBitmap(_owner.Sprites.GetBack(Index, _owner.ShowShiny))
+                : Sprite;
+        }
+    }
 
     /// <summary>Animated battle sprite (Gen 5), or null: the still image is then shown.</summary>
-    public AnimatedSprite? Animation => _owner.IsSpriteAnimated ? _owner.SpriteEditor.GetAnimation(Index, _owner.IsSpriteBack, _owner.ShowShiny) : null;
-    public bool HasAnimation => Animation is not null;
+    public AnimatedSprite? Animation
+    {
+        get
+        {
+            return _owner.IsSpriteAnimated ? _owner.SpriteEditor.GetAnimation(Index, _owner.IsSpriteBack, _owner.ShowShiny) : null;
+        }
+    }
+
+    public bool HasAnimation
+    {
+        get
+        {
+            return Animation is not null;
+        }
+    }
 
     /// <summary>32x32 menu icon (or the reduced sprite if the game has none).</summary>
     public Bitmap? Icon
@@ -373,7 +509,10 @@ public partial class PokemonEntryViewModel : ObservableObject
         _owner.NotifyModified();
     }
 
-    private int GetStat(StatIndex s) => Data.BaseStats[(int)s];
+    private int GetStat(StatIndex s)
+    {
+        return Data.BaseStats[(int)s];
+    }
 
     private void SetStat(StatIndex s, int v, string name)
     {
@@ -389,45 +528,90 @@ public partial class PokemonEntryViewModel : ObservableObject
 
     public int Hp
     {
-        get => GetStat(StatIndex.Hp);
-        set => SetStat(StatIndex.Hp, value, nameof(Hp));
+        get
+        {
+            return GetStat(StatIndex.Hp);
+        }
+        set
+        {
+            SetStat(StatIndex.Hp, value, nameof(Hp));
+        }
     }
 
     public int Attack
     {
-        get => GetStat(StatIndex.Attack);
-        set => SetStat(StatIndex.Attack, value, nameof(Attack));
+        get
+        {
+            return GetStat(StatIndex.Attack);
+        }
+        set
+        {
+            SetStat(StatIndex.Attack, value, nameof(Attack));
+        }
     }
 
     public int Defense
     {
-        get => GetStat(StatIndex.Defense);
-        set => SetStat(StatIndex.Defense, value, nameof(Defense));
+        get
+        {
+            return GetStat(StatIndex.Defense);
+        }
+        set
+        {
+            SetStat(StatIndex.Defense, value, nameof(Defense));
+        }
     }
 
     public int SpAttack
     {
-        get => GetStat(StatIndex.SpAttack);
-        set => SetStat(StatIndex.SpAttack, value, nameof(SpAttack));
+        get
+        {
+            return GetStat(StatIndex.SpAttack);
+        }
+        set
+        {
+            SetStat(StatIndex.SpAttack, value, nameof(SpAttack));
+        }
     }
 
     public int SpDefense
     {
-        get => GetStat(StatIndex.SpDefense);
-        set => SetStat(StatIndex.SpDefense, value, nameof(SpDefense));
+        get
+        {
+            return GetStat(StatIndex.SpDefense);
+        }
+        set
+        {
+            SetStat(StatIndex.SpDefense, value, nameof(SpDefense));
+        }
     }
 
     public int Speed
     {
-        get => GetStat(StatIndex.Speed);
-        set => SetStat(StatIndex.Speed, value, nameof(Speed));
+        get
+        {
+            return GetStat(StatIndex.Speed);
+        }
+        set
+        {
+            SetStat(StatIndex.Speed, value, nameof(Speed));
+        }
     }
 
-    public int Total => Data.BaseStatTotal;
+    public int Total
+    {
+        get
+        {
+            return Data.BaseStatTotal;
+        }
+    }
 
     public int Type1
     {
-        get => Data.Type1;
+        get
+        {
+            return Data.Type1;
+        }
         set
         {
             if (value >= 0 && value != Data.Type1)
@@ -440,7 +624,10 @@ public partial class PokemonEntryViewModel : ObservableObject
 
     public int Type2
     {
-        get => Data.Type2;
+        get
+        {
+            return Data.Type2;
+        }
         set
         {
             if (value >= 0 && value != Data.Type2)
@@ -451,15 +638,52 @@ public partial class PokemonEntryViewModel : ObservableObject
         }
     }
 
-    public string Type1Name => _owner.TypeNames.ElementAtOrDefault(Data.Type1) ?? "?";
-    public string Type2Name => _owner.TypeNames.ElementAtOrDefault(Data.Type2) ?? "?";
-    public bool IsDualType => Data.Type1 != Data.Type2;
-    public IBrush Type1Brush => Imaging.TypeBrush(_owner.Generation, Data.Type1);
-    public IBrush Type2Brush => Imaging.TypeBrush(_owner.Generation, Data.Type2);
+    public string Type1Name
+    {
+        get
+        {
+            return _owner.TypeNames.ElementAtOrDefault(Data.Type1) ?? "?";
+        }
+    }
+
+    public string Type2Name
+    {
+        get
+        {
+            return _owner.TypeNames.ElementAtOrDefault(Data.Type2) ?? "?";
+        }
+    }
+
+    public bool IsDualType
+    {
+        get
+        {
+            return Data.Type1 != Data.Type2;
+        }
+    }
+
+    public IBrush Type1Brush
+    {
+        get
+        {
+            return Imaging.TypeBrush(_owner.Generation, Data.Type1);
+        }
+    }
+
+    public IBrush Type2Brush
+    {
+        get
+        {
+            return Imaging.TypeBrush(_owner.Generation, Data.Type2);
+        }
+    }
 
     public int Ability1
     {
-        get => Data.Abilities[0];
+        get
+        {
+            return Data.Abilities[0];
+        }
         set
         {
             if (value >= 0 && value != Data.Abilities[0])
@@ -472,7 +696,10 @@ public partial class PokemonEntryViewModel : ObservableObject
 
     public int Ability2
     {
-        get => Data.Abilities[1];
+        get
+        {
+            return Data.Abilities[1];
+        }
         set
         {
             if (value >= 0 && value != Data.Abilities[1])
@@ -485,7 +712,10 @@ public partial class PokemonEntryViewModel : ObservableObject
 
     public int HiddenAbility
     {
-        get => Data.Abilities[2];
+        get
+        {
+            return Data.Abilities[2];
+        }
         set
         {
             if (value >= 0 && value != Data.Abilities[2])
@@ -498,7 +728,10 @@ public partial class PokemonEntryViewModel : ObservableObject
 
     public int HeldItem1
     {
-        get => Data.HeldItems[0];
+        get
+        {
+            return Data.HeldItems[0];
+        }
         set
         {
             if (value >= 0 && value != Data.HeldItems[0])
@@ -511,7 +744,10 @@ public partial class PokemonEntryViewModel : ObservableObject
 
     public int HeldItem2
     {
-        get => Data.HeldItems[1];
+        get
+        {
+            return Data.HeldItems[1];
+        }
         set
         {
             if (value >= 0 && value != Data.HeldItems[1])
@@ -524,7 +760,10 @@ public partial class PokemonEntryViewModel : ObservableObject
 
     public int CatchRate
     {
-        get => Data.CatchRate;
+        get
+        {
+            return Data.CatchRate;
+        }
         set
         {
             value = Math.Clamp(value, 0, 255);
@@ -538,7 +777,10 @@ public partial class PokemonEntryViewModel : ObservableObject
 
     public int BaseExp
     {
-        get => Data.BaseExp;
+        get
+        {
+            return Data.BaseExp;
+        }
         set
         {
             value = Math.Clamp(value, 0, _owner.Generation == 4 ? 255 : 65535);
@@ -552,7 +794,10 @@ public partial class PokemonEntryViewModel : ObservableObject
 
     public int GrowthRate
     {
-        get => Data.GrowthRate;
+        get
+        {
+            return Data.GrowthRate;
+        }
         set
         {
             if (value >= 0 && value != Data.GrowthRate)
@@ -565,7 +810,10 @@ public partial class PokemonEntryViewModel : ObservableObject
 
     public int GenderRatio
     {
-        get => Data.GenderRatio;
+        get
+        {
+            return Data.GenderRatio;
+        }
         set
         {
             value = Math.Clamp(value, 0, 255);
@@ -580,7 +828,10 @@ public partial class PokemonEntryViewModel : ObservableObject
 
     public int BaseFriendship
     {
-        get => Data.BaseFriendship;
+        get
+        {
+            return Data.BaseFriendship;
+        }
         set
         {
             value = Math.Clamp(value, 0, 255);
@@ -594,7 +845,10 @@ public partial class PokemonEntryViewModel : ObservableObject
 
     public int EggCycles
     {
-        get => Data.EggCycles;
+        get
+        {
+            return Data.EggCycles;
+        }
         set
         {
             value = Math.Clamp(value, 0, 255);
@@ -606,11 +860,17 @@ public partial class PokemonEntryViewModel : ObservableObject
         }
     }
 
-    public string GenderText => Data.GenderRatio switch
+    public string GenderText
     {
-        255 => "Asexué",
-        254 => "100 % femelle",
-        0 => "100 % mâle",
-        var r => $"{(254 - r) * 100 / 254} % mâle",
-    };
+        get
+        {
+            return Data.GenderRatio switch
+            {
+                255 => "Asexué",
+                254 => "100 % femelle",
+                0 => "100 % mâle",
+                var r => $"{(254 - r) * 100 / 254} % mâle",
+            };
+        }
+    }
 }

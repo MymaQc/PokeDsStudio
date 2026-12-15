@@ -30,7 +30,15 @@ public partial class MusicEditorViewModel : ObservableObject
     public IReadOnlyList<MusicTrack> Tracks { get; }
     public IReadOnlyList<string> TrackLabels { get; }
     public IReadOnlyList<string> SlotNames { get; }
-    public bool IsSupported => _table is not null;
+
+    public bool IsSupported
+    {
+        get
+        {
+            return _table is not null;
+        }
+    }
+
     public string Summary { get; }
     public string PeriodHelp { get; }
 
@@ -83,7 +91,7 @@ public partial class MusicEditorViewModel : ObservableObject
 
             int used = _table.Entries.SelectMany(e => e.Music).Distinct().Count();
             Summary = $"{_table.Entries.Count} zones · {used} musiques utilisées · {Tracks.Count} musiques au choix"
-                      + (sdat is null ? " · archive son introuvable (numéros seulement)" : $" · {sdat.Path}");
+                + (sdat is null ? " · archive son introuvable (numéros seulement)" : $" · {sdat.Path}");
         }
         else
         {
@@ -100,23 +108,44 @@ public partial class MusicEditorViewModel : ObservableObject
 
     partial void OnFilterChanged(string value)
     {
-        var keep = Selected;
+        MusicZoneViewModel? keep = Selected;
         Zones.Clear();
-        foreach (var z in _all.Where(z => z.Matches(value)))
+        foreach (MusicZoneViewModel z in _all.Where(z => z.Matches(value)))
+        {
             Zones.Add(z);
+        }
+
         Selected = keep is not null && Zones.Contains(keep) ? keep : Zones.FirstOrDefault();
     }
 
-    public int ModifiedCount => _table?.Entries.Count(e => e.IsModified) ?? 0;
+    public int ModifiedCount
+    {
+        get
+        {
+            return _table?.Entries.Count(e => e.IsModified) ?? 0;
+        }
+    }
 
-    internal void NotifyModified() => OnPropertyChanged(nameof(ModifiedCount));
+    internal void NotifyModified()
+    {
+        OnPropertyChanged(nameof(ModifiedCount));
+    }
 
-    internal int IndexOf(int id) => _trackIndex.TryGetValue(id, out int i) ? i : -1;
+    internal int IndexOf(int id)
+    {
+        return _trackIndex.TryGetValue(id, out int i) ? i : -1;
+    }
 
-    internal string TrackName(int id) => _trackIndex.TryGetValue(id, out int i) ? Tracks[i].Name : $"Séquence {id}";
+    internal string TrackName(int id)
+    {
+        return _trackIndex.TryGetValue(id, out int i) ? Tracks[i].Name : $"Séquence {id}";
+    }
 
     /// <summary>Number of zones currently using a music track (across all periods).</summary>
-    internal int UsageCount(int id) => _table?.Entries.Count(e => e.Music.Contains(id)) ?? 0;
+    internal int UsageCount(int id)
+    {
+        return _table?.Entries.Count(e => e.Music.Contains(id)) ?? 0;
+    }
 
     /// <summary>Replaces one music track with another in all zones and all periods.</summary>
     [RelayCommand]
@@ -184,14 +213,54 @@ public partial class MusicZoneViewModel : ObservableObject
         Slots = Enumerable.Range(0, data.Music.Length).Select(k => new MusicSlotViewModel(this, k)).ToList();
     }
 
-    public string Number => $"#{Data.Zone:D3}";
-    public string Title => MapMusicTable.ZoneTitle(Data);
-    public string Location => Data.Location.Length > 0 ? Data.Location : "(lieu inconnu)";
+    public string Number
+    {
+        get
+        {
+            return $"#{Data.Zone:D3}";
+        }
+    }
+
+    public string Title
+    {
+        get
+        {
+            return MapMusicTable.ZoneTitle(Data);
+        }
+    }
+
+    public string Location
+    {
+        get
+        {
+            return Data.Location.Length > 0 ? Data.Location : "(lieu inconnu)";
+        }
+    }
 
     /// <summary>Distinct music tracks of the zone ("SEQ_CITY01_D / SEQ_CITY01_N").</summary>
-    public string MusicSummary => string.Join(" / ", Data.Music.Distinct().Select(Owner.TrackName));
-    public bool IsModified => Data.IsModified;
-    public bool HasSeveralSlots => Slots.Count > 1;
+    public string MusicSummary
+    {
+        get
+        {
+            return string.Join(" / ", Data.Music.Distinct().Select(Owner.TrackName));
+        }
+    }
+
+    public bool IsModified
+    {
+        get
+        {
+            return Data.IsModified;
+        }
+    }
+
+    public bool HasSeveralSlots
+    {
+        get
+        {
+            return Slots.Count > 1;
+        }
+    }
 
     public bool Matches(string filter)
     {
@@ -263,7 +332,14 @@ public partial class MusicSlotViewModel : ObservableObject
     private readonly int _slot;
 
     public MusicZoneViewModel Zone { get; }
-    public MusicEditorViewModel Editor => Zone.Owner;
+
+    public MusicEditorViewModel Editor
+    {
+        get
+        {
+            return Zone.Owner;
+        }
+    }
 
     public MusicSlotViewModel(MusicZoneViewModel zone, int slot)
     {
@@ -271,11 +347,20 @@ public partial class MusicSlotViewModel : ObservableObject
         _slot = slot;
     }
 
-    public string Label => Editor.SlotNames.ElementAtOrDefault(_slot) ?? $"Période {_slot + 1}";
+    public string Label
+    {
+        get
+        {
+            return Editor.SlotNames.ElementAtOrDefault(_slot) ?? $"Période {_slot + 1}";
+        }
+    }
 
     public int TrackIndex
     {
-        get => Editor.IndexOf(Zone.Data.Music[_slot]);
+        get
+        {
+            return Editor.IndexOf(Zone.Data.Music[_slot]);
+        }
         set
         {
             if (value < 0 || value >= Editor.Tracks.Count || Editor.Tracks[value].Id == Zone.Data.Music[_slot])

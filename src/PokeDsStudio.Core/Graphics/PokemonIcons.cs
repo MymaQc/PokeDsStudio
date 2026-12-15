@@ -29,10 +29,19 @@ public sealed class PokemonIcons
     private bool _isInitialized;
 
     /// <summary>Creates a reader of the party menu icons of the given ROM project.</summary>
-    public PokemonIcons(RomProject project) => _project = project;
+    public PokemonIcons(RomProject project)
+    {
+        _project = project;
+    }
 
     /// <summary>True if the ROM has the Pokémon icon file.</summary>
-    public bool IsSupported => _project.Has(GameFile.PokemonIcons);
+    public bool IsSupported
+    {
+        get
+        {
+            return _project.Has(GameFile.PokemonIcons);
+        }
+    }
 
     /// <summary>Position of the palette table in the decompressed ARM9 (-1 if not found: palette 0
     /// everywhere).</summary>
@@ -146,5 +155,8 @@ public sealed class PokemonIcons
         return full.Height >= 32 ? full.Crop(0, 0, 32, 32) : full;
     }
 
-    private static byte[] Unpack(byte[] data) => GraphicsFile.Unpack(data);
+    private static byte[] Unpack(byte[] data)
+    {
+        return GraphicsFile.Unpack(data);
+    }
 }

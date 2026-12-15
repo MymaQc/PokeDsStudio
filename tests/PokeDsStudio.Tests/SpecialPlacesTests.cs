@@ -22,7 +22,10 @@ public class SpecialPlacesTests
         return TestRoms.Accept(string.IsNullOrEmpty(dir) ? null : Path.Combine(dir, name + ".nds"));
     }
 
-    private static PlaceTable Table(SpecialPlaces s, string name) => s.Tables.Single(t => t.Name == name);
+    private static PlaceTable Table(SpecialPlaces s, string name)
+    {
+        return s.Tables.Single(t => t.Name == name);
+    }
 
     [Theory]
     [InlineData("heartgold")]
@@ -145,8 +148,10 @@ public class SpecialPlacesTests
     [InlineData(@"REST\n6,000 Coins", "Séisme", null, @"SÉISME\n6,000 Coins")]
     [InlineData(@"Repos\n6.000 Jetons", "Séisme", 10000, @"Séisme\n10.000 Jetons")]
     [InlineData(@"CANCEL", "Mew", 5, @"CANCEL")]
-    public void CasinoMenuLine(string line, string? name, int? price, string expected) =>
+    public void CasinoMenuLine(string line, string? name, int? price, string expected)
+    {
         Assert.Equal(expected, SpecialPlaces.MenuLine(line, name, price));
+    }
 
     [Fact]
     public void Casino_WritesEveryCopyAndMenu()
@@ -163,7 +168,11 @@ public class SpecialPlacesTests
         rows[0].Set(rows[0].Fields[1], 1234);
         s.Save(p);
         byte[] script = p.GetNarc(Core.Games.GameFile.Scripts)[910];
-        int Count(int value) => Enumerable.Range(0, script.Length - 1).Count(i => script[i] == (value & 0xFF) && script[i + 1] == value >> 8);
+        int Count(int value)
+        {
+            return Enumerable.Range(0, script.Length - 1).Count(i => script[i] == (value & 0xFF) && script[i + 1] == value >> 8);
+        }
+
         Assert.Equal(0, Count(200));
         Assert.Equal(2, Count(1234));
         Assert.Equal("MEW{0203:005A}1,234 Coins", p.GetText(603).Lines[0x18]);
@@ -197,7 +206,11 @@ public class SpecialPlacesTests
         // Pokéwalker: possible gender and moves of the new Pokémon; full return to the original.
         PlaceRow walker = Table(s, "Pokéwalker").Groups[0].Sections[1].Rows[0];
         var before = walker.Fields.Select(f => f.Value).ToList();
-        PlaceField Gender() => walker.Fields.Single(f => f.Role == PlaceRole.Gender);
+        PlaceField Gender()
+        {
+            return walker.Fields.Single(f => f.Role == PlaceRole.Gender);
+        }
+
         walker.Set(walker.Species!, 81); // Magnemite, genderless
         Assert.Equal(2, Gender().Value);
         IReadOnlyList<int> moves = p.LoadLearnsets().Single(l => l.Index == 81).MovesAtLevel(8);
@@ -226,8 +239,11 @@ public class SpecialPlacesTests
             return SpecialPlaces.Load(p);
         }
 
-        static List<int> Values(SpecialPlaces s, Func<PlaceField, bool> which) =>
-            [.. s.Tables.SelectMany(t => t.Rows).SelectMany(r => r.Fields).Where(which).Select(f => f.Value)];
+        static List<int> Values(SpecialPlaces s, Func<PlaceField, bool> which)
+        {
+            return [.. s.Tables.SelectMany(t => t.Rows).SelectMany(r => r.Fields).Where(which).Select(f => f.Value)];
+        }
+
         if (Run(1, true, true) is not { } both)
         {
             Assert.Equal("black", name); // no special places: step skipped without error
@@ -235,8 +251,16 @@ public class SpecialPlacesTests
         }
 
         SpecialPlaces original = SpecialPlaces.Load(RomProject.Open(path))!;
-        bool Species(PlaceField f) => f.Kind == PlaceFieldKind.Species;
-        bool Item(PlaceField f) => f.Kind == PlaceFieldKind.Item;
+        bool Species(PlaceField f)
+        {
+            return f.Kind == PlaceFieldKind.Species;
+        }
+
+        bool Item(PlaceField f)
+        {
+            return f.Kind == PlaceFieldKind.Item;
+        }
+
         Assert.Equal(Values(both, _ => true), Values(Run(1, true, true)!, _ => true));
         Assert.NotEqual(Values(original, Species), Values(both, Species));
         Assert.DoesNotContain(Values(both, Species), RandomizerContext.IsLegendary);

@@ -4,5 +4,8 @@ namespace PokeDsStudio.App.Views;
 
 public partial class StaticEncounterEditorView : UserControl
 {
-    public StaticEncounterEditorView() => InitializeComponent();
+    public StaticEncounterEditorView()
+    {
+        InitializeComponent();
+    }
 }

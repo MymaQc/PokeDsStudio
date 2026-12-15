@@ -14,14 +14,25 @@ public sealed class TrainerAiStep : IRandomizerStep
     public const uint Gen5TutorialFlag = 0x10;
 
     /// <inheritdoc />
-    public string Name => "IA des dresseurs";
+    public string Name
+    {
+        get
+        {
+            return "IA des dresseurs";
+        }
+    }
 
     /// <inheritdoc />
-    public bool IsEnabled(RandomizerSettings s) => s.HasSmartTrainerAi;
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.HasSmartTrainerAi;
+    }
 
     /// <summary>Returns true if the trainer has a team and does not yet have the expert AI flags.</summary>
-    public static bool ShouldUpgrade(Trainer t) =>
-        t.Team.Count > 0 && !(t.Generation == 5 && (t.AiFlags & Gen5TutorialFlag) != 0) && (t.AiFlags & SmartFlags) != SmartFlags;
+    public static bool ShouldUpgrade(Trainer t)
+    {
+        return t.Team.Count > 0 && !(t.Generation == 5 && (t.AiFlags & Gen5TutorialFlag) != 0) && (t.AiFlags & SmartFlags) != SmartFlags;
+    }
 
     /// <inheritdoc />
     public void Apply(RandomizerContext ctx)

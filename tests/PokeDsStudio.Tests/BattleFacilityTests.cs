@@ -90,7 +90,11 @@ public class BattleFacilityTests
         Assert.Equal(["Métro de Combat", "Tour Noire", "PWT · Tournoi de Port Yoneuve", "PWT · Champions, équipes 1", "PWT · Champions, équipes 2, et Maîtres"],
             all.Select(f => f.Source.Name));
         Assert.Equal((660, "Allen"), (all[1].Trainers.Count - 1, all[1].Trainers[1].Name));
-        string Team(int facility, int trainer) => string.Join(" ", all[facility].Trainers[trainer].PokemonIndices.Select(i => all[facility].Pokemon[i].Species));
+        string Team(int facility, int trainer)
+        {
+            return string.Join(" ", all[facility].Trainers[trainer].PokemonIndices.Select(i => all[facility].Pokemon[i].Species));
+        }
+
         Assert.Equal(("Cheren", "508 335 573 428 351 626"), (all[3].Trainers[1].Name, Team(3, 1))); // Stoutland, Zangoose…
         Assert.Equal(("Brock", "95 76 141 248 142 464"), (all[4].Trainers[21].Name, Team(4, 21)));
         Assert.Equal("Red", all[4].Trainers[54].Name);

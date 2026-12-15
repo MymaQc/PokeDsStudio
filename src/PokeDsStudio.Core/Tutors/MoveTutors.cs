@@ -74,20 +74,41 @@ public sealed class TutorTable
     }
 
     /// <summary>Number of tutor entries.</summary>
-    public int Count => Moves.Count;
+    public int Count
+    {
+        get
+        {
+            return Moves.Count;
+        }
+    }
 
     /// <summary>True if the game is Black 2 or White 2.</summary>
-    public bool IsB2W2 => Game.Generation == 5;
+    public bool IsB2W2
+    {
+        get
+        {
+            return Game.Generation == 5;
+        }
+    }
 
     /// <summary>Group names (tutor locations; Unova cities in English, French names unverified).</summary>
-    public IReadOnlyList<string> GroupNames => IsB2W2
-        ? ["Humilau", "Driftveil", "Nacrene", "Lentimas"]
-        : Game.Family == GameFamily.HeartGoldSoulSilver
-            ? ["Zone de Combat · tuteur 1", "Zone de Combat · tuteur 2", "Zone de Combat · tuteur 3", "Coup d'Boule (Bois aux Chênes)"]
-            : ["Lieu 0", "Lieu 1", "Lieu 2", "Lieu 3"];
+    public IReadOnlyList<string> GroupNames
+    {
+        get
+        {
+            return IsB2W2
+                ? ["Humilau", "Driftveil", "Nacrene", "Lentimas"]
+                : Game.Family == GameFamily.HeartGoldSoulSilver
+                    ? ["Zone de Combat · tuteur 1", "Zone de Combat · tuteur 2", "Zone de Combat · tuteur 3", "Coup d'Boule (Bois aux Chênes)"]
+                    : ["Lieu 0", "Lieu 1", "Lieu 2", "Lieu 3"];
+        }
+    }
 
     /// <summary>Returns the name of a compatibility group, or a generic label if the group has no name.</summary>
-    public string GroupName(int group) => GroupNames.ElementAtOrDefault(group) ?? $"Groupe {group}";
+    public string GroupName(int group)
+    {
+        return GroupNames.ElementAtOrDefault(group) ?? $"Groupe {group}";
+    }
 }
 
 /// <summary>Extension methods to detect and access move tutor data of a project.</summary>
@@ -254,7 +275,10 @@ public static class MoveTutorData
     }
 
     /// <summary>True if the game has a supported move tutor table.</summary>
-    public static bool HasTutors(this RomProject p) => p.LoadTutors() is not null;
+    public static bool HasTutors(this RomProject p)
+    {
+        return p.LoadTutors() is not null;
+    }
 
     /// <summary>Table of tutors and compatibilities (null if not supported).</summary>
     public static TutorTable? LoadTutors(this RomProject p)
@@ -356,7 +380,10 @@ public static class MoveTutorData
         }
     }
 
-    private static int GroupStart(int group) => s_b2W2GroupSizes.Take(group).Sum();
+    private static int GroupStart(int group)
+    {
+        return s_b2W2GroupSizes.Take(group).Sum();
+    }
 
     /// <summary>Size of a Gen 4 compatibility entry: smallest size ≥ number of moves / 8 that divides the
     /// file.</summary>

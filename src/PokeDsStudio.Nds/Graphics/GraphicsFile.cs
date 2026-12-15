@@ -31,6 +31,8 @@ public static class GraphicsFile
 
     /// <summary>Recompresses in the original's format (LZ10 or LZ11), or returns the data as is if it was not
     /// compressed.</summary>
-    public static byte[] Repack(byte[] original, byte[] data) =>
-        ReferenceEquals(Unpack(original), original) ? data : original[0] == Lz.TypeLz11 ? Lz.CompressLz11(data) : Lz.CompressLz10(data);
+    public static byte[] Repack(byte[] original, byte[] data)
+    {
+        return ReferenceEquals(Unpack(original), original) ? data : original[0] == Lz.TypeLz11 ? Lz.CompressLz11(data) : Lz.CompressLz10(data);
+    }
 }

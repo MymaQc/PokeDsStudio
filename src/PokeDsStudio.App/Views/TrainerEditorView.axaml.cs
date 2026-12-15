@@ -22,11 +22,31 @@ public partial class TrainerEditorView : UserControl
         };
     }
 
-    private TrainerEditorViewModel? ViewModel => DataContext as TrainerEditorViewModel;
-    private IStorageProvider? Storage => TopLevel.GetTopLevel(this)?.StorageProvider;
+    private TrainerEditorViewModel? ViewModel
+    {
+        get
+        {
+            return DataContext as TrainerEditorViewModel;
+        }
+    }
 
-    private void OnExportSprite(object? sender, RoutedEventArgs e) => ExportAsync(isAnimatedSheet: false);
-    private void OnExportSheet(object? sender, RoutedEventArgs e) => ExportAsync(isAnimatedSheet: true);
+    private IStorageProvider? Storage
+    {
+        get
+        {
+            return TopLevel.GetTopLevel(this)?.StorageProvider;
+        }
+    }
+
+    private void OnExportSprite(object? sender, RoutedEventArgs e)
+    {
+        ExportAsync(isAnimatedSheet: false);
+    }
+
+    private void OnExportSheet(object? sender, RoutedEventArgs e)
+    {
+        ExportAsync(isAnimatedSheet: true);
+    }
 
     private async void ExportAsync(bool isAnimatedSheet)
     {

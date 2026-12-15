@@ -52,19 +52,47 @@ public partial class ZoneEditorViewModel : ObservableObject
     /// <summary>Calendar month choices: the weathers, plus "changes during the month".</summary>
     public IReadOnlyList<ZoneChoice> MonthWeathers { get; }
 
-    public string Summary => $"{Table.Zones.Count} zones · {Table.Places.Count} lieux";
-    public string WeatherHelp => _project.Game.Generation == 5
-        ? "La plupart des zones extérieures ont un calendrier, avec une météo par jour de l'année. Il passe avant la météo de la zone. Certains événements de l'histoire imposent leur propre météo. Météos testées une par une en jeu sur Noir."
-        : $"Météos testées une par une en jeu sur {(Family == GameFamily.HeartGoldSoulSilver ? "HeartGold" : "Diamant")}. "
-          + "Elle change en entrant dans la zone : une partie sauvegardée sur place garde l'ancienne jusqu'à la prochaine entrée.";
+    public string Summary
+    {
+        get
+        {
+            return $"{Table.Zones.Count} zones · {Table.Places.Count} lieux";
+        }
+    }
 
-    public int ModifiedCount => Table.Zones.Count(z => z.IsModified);
+    public string WeatherHelp
+    {
+        get
+        {
+            return _project.Game.Generation == 5
+                ? "La plupart des zones extérieures ont un calendrier, avec une météo par jour de l'année. Il passe avant la météo de la zone. Certains événements de l'histoire imposent leur propre météo. Météos testées une par une en jeu sur Noir."
+                : $"Météos testées une par une en jeu sur {(Family == GameFamily.HeartGoldSoulSilver ? "HeartGold" : "Diamant")}. "
+                + "Elle change en entrant dans la zone : une partie sauvegardée sur place garde l'ancienne jusqu'à la prochaine entrée.";
+        }
+    }
 
-    private static List<ZoneChoice> Choices(IReadOnlyDictionary<int, string> known, IEnumerable<int> used, Func<int, string> label) =>
-        [.. known.Keys.Union(used).Order().Select(v => new ZoneChoice(v, $"{v} · {label(v)}"))];
+    public int ModifiedCount
+    {
+        get
+        {
+            return Table.Zones.Count(z => z.IsModified);
+        }
+    }
 
-    partial void OnFilterChanged(string value) => ApplyFilter();
-    partial void OnIsWeatherFilterOnChanged(bool value) => ApplyFilter();
+    private static List<ZoneChoice> Choices(IReadOnlyDictionary<int, string> known, IEnumerable<int> used, Func<int, string> label)
+    {
+        return [.. known.Keys.Union(used).Order().Select(v => new ZoneChoice(v, $"{v} · {label(v)}"))];
+    }
+
+    partial void OnFilterChanged(string value)
+    {
+        ApplyFilter();
+    }
+
+    partial void OnIsWeatherFilterOnChanged(bool value)
+    {
+        ApplyFilter();
+    }
 
     private void ApplyFilter()
     {
@@ -78,9 +106,15 @@ public partial class ZoneEditorViewModel : ObservableObject
         Selected = keep is not null && Zones.Contains(keep) ? keep : Zones.FirstOrDefault();
     }
 
-    internal void RefreshPlaces() => Places = [.. Enumerable.Range(0, Table.Places.Count).Select(i => $"{i} · {Table.PlaceName(i)}")];
+    internal void RefreshPlaces()
+    {
+        Places = [.. Enumerable.Range(0, Table.Places.Count).Select(i => $"{i} · {Table.PlaceName(i)}")];
+    }
 
-    internal void NotifyModified() => OnPropertyChanged(nameof(ModifiedCount));
+    internal void NotifyModified()
+    {
+        OnPropertyChanged(nameof(ModifiedCount));
+    }
 
     /// <summary>A location was renamed: updates all the zones that carry it.</summary>
     internal void PlaceRenamed(int place)
@@ -114,7 +148,10 @@ public partial class ZoneEditorViewModel : ObservableObject
 /// <summary>A choice of the "weather" and "backdrop" lists.</summary>
 public sealed record ZoneChoice(int Value, string Label)
 {
-    public override string ToString() => Label;
+    public override string ToString()
+    {
+        return Label;
+    }
 }
 
 /// <summary>A zone of the list.</summary>
@@ -134,17 +171,58 @@ public partial class ZoneEntryViewModel : ObservableObject
     internal ZoneSettings Data { get; }
     public IReadOnlyList<ZoneMonthViewModel> Months { get; }
 
-    public string Number => $"#{Data.Zone:D3}";
-    public string Title => Owner.Table.PlaceName(Data.Place);
-    public string Subtitle => string.Join(" · ", new[]
+    public string Number
     {
-        Data.InternalName ?? "",
-        WeatherSummary,
-        ZoneLabels.Background(Owner.Family, Data.Background),
-    }.Where(s => s.Length > 0));
-    public bool IsModified => Data.IsModified;
-    public bool HasCalendar => Data.Calendar is not null;
-    public bool HasWeather => Data.Calendar is { } c ? c.Any(d => d != 0) : Data.Weather != 0;
+        get
+        {
+            return $"#{Data.Zone:D3}";
+        }
+    }
+
+    public string Title
+    {
+        get
+        {
+            return Owner.Table.PlaceName(Data.Place);
+        }
+    }
+
+    public string Subtitle
+    {
+        get
+        {
+            return string.Join(" · ", new[]
+            {
+                Data.InternalName ?? "",
+                WeatherSummary,
+                ZoneLabels.Background(Owner.Family, Data.Background),
+            }.Where(s => s.Length > 0));
+        }
+    }
+
+    public bool IsModified
+    {
+        get
+        {
+            return Data.IsModified;
+        }
+    }
+
+    public bool HasCalendar
+    {
+        get
+        {
+            return Data.Calendar is not null;
+        }
+    }
+
+    public bool HasWeather
+    {
+        get
+        {
+            return Data.Calendar is { } c ? c.Any(d => d != 0) : Data.Weather != 0;
+        }
+    }
 
     private string WeatherSummary
     {
@@ -170,7 +248,10 @@ public partial class ZoneEntryViewModel : ObservableObject
 
     public int PlaceIndex
     {
-        get => Data.Place < Owner.Table.Places.Count ? Data.Place : -1;
+        get
+        {
+            return Data.Place < Owner.Table.Places.Count ? Data.Place : -1;
+        }
         set
         {
             if (value < 0 || value == Data.Place)
@@ -186,7 +267,10 @@ public partial class ZoneEntryViewModel : ObservableObject
     /// <summary>Location name, shared by all the zones that carry it.</summary>
     public string PlaceText
     {
-        get => Owner.Table.Places.ElementAtOrDefault(Data.Place) ?? "";
+        get
+        {
+            return Owner.Table.Places.ElementAtOrDefault(Data.Place) ?? "";
+        }
         set
         {
             if (string.IsNullOrWhiteSpace(value) || value == PlaceText || Data.Place >= Owner.Table.Places.Count)
@@ -199,11 +283,20 @@ public partial class ZoneEntryViewModel : ObservableObject
         }
     }
 
-    public string PlaceUsage => $"Nom partagé par {Owner.Table.Zones.Count(z => z.Place == Data.Place)} zone(s).";
+    public string PlaceUsage
+    {
+        get
+        {
+            return $"Nom partagé par {Owner.Table.Zones.Count(z => z.Place == Data.Place)} zone(s).";
+        }
+    }
 
     public ZoneChoice? Weather
     {
-        get => Owner.Weathers.FirstOrDefault(w => w.Value == Data.Weather);
+        get
+        {
+            return Owner.Weathers.FirstOrDefault(w => w.Value == Data.Weather);
+        }
         set
         {
             if (value is null || value.Value == Data.Weather)
@@ -218,7 +311,10 @@ public partial class ZoneEntryViewModel : ObservableObject
 
     public ZoneChoice? Background
     {
-        get => Owner.Backgrounds.FirstOrDefault(b => b.Value == Data.Background);
+        get
+        {
+            return Owner.Backgrounds.FirstOrDefault(b => b.Value == Data.Background);
+        }
         set
         {
             if (value is null || value.Value == Data.Background)
@@ -234,7 +330,10 @@ public partial class ZoneEntryViewModel : ObservableObject
     /// <summary>Level offset of trainers in Easy and Challenge Modes (B2W2).</summary>
     public int? ModeLevels
     {
-        get => Data.ModeLevels;
+        get
+        {
+            return Data.ModeLevels;
+        }
         set
         {
             if (value is not { } v || v == Data.ModeLevels)
@@ -250,7 +349,10 @@ public partial class ZoneEntryViewModel : ObservableObject
     /// <summary>Same weather all year (null if the calendar contains several).</summary>
     public ZoneChoice? YearWeather
     {
-        get => Data.Calendar is { } c && c.Distinct().Count() == 1 ? Owner.Weathers.FirstOrDefault(w => w.Value == c[0]) : null;
+        get
+        {
+            return Data.Calendar is { } c && c.Distinct().Count() == 1 ? Owner.Weathers.FirstOrDefault(w => w.Value == c[0]) : null;
+        }
         set
         {
             if (value is null || Data.Calendar is not { } c || c.All(d => d == value.Value))
@@ -289,12 +391,28 @@ public partial class ZoneEntryViewModel : ObservableObject
 /// <summary>A month of a zone's weather calendar (Gen 5).</summary>
 public sealed class ZoneMonthViewModel(ZoneEntryViewModel zone, int month, string name) : ObservableObject
 {
-    public string Name => name;
-    public IReadOnlyList<ZoneChoice> Choices => zone.Owner.MonthWeathers;
+    public string Name
+    {
+        get
+        {
+            return name;
+        }
+    }
+
+    public IReadOnlyList<ZoneChoice> Choices
+    {
+        get
+        {
+            return zone.Owner.MonthWeathers;
+        }
+    }
 
     public ZoneChoice? Weather
     {
-        get => Choices.FirstOrDefault(w => w.Value == (zone.Data.MonthWeather(month) ?? ZoneEditorViewModel.Mixed));
+        get
+        {
+            return Choices.FirstOrDefault(w => w.Value == (zone.Data.MonthWeather(month) ?? ZoneEditorViewModel.Mixed));
+        }
         set
         {
             if (value is null || value.Value == ZoneEditorViewModel.Mixed || value.Value == zone.Data.MonthWeather(month))
@@ -307,5 +425,8 @@ public sealed class ZoneMonthViewModel(ZoneEntryViewModel zone, int month, strin
         }
     }
 
-    internal void Refresh() => OnPropertyChanged(nameof(Weather));
+    internal void Refresh()
+    {
+        OnPropertyChanged(nameof(Weather));
+    }
 }

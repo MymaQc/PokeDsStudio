@@ -122,7 +122,13 @@ public sealed class MoveData
     }
 
     /// <summary>True if the raw data is long enough for the generation.</summary>
-    public bool IsValid => _raw.Length >= (Generation == 4 ? SizeGen4 : SizeGen5);
+    public bool IsValid
+    {
+        get
+        {
+            return _raw.Length >= (Generation == 4 ? SizeGen4 : SizeGen5);
+        }
+    }
 
     /// <summary>Parses the data of one move for the given generation, returning it unparsed if too short.</summary>
     public static MoveData Read(int generation, int index, ReadOnlySpan<byte> d)
@@ -262,7 +268,10 @@ public static class MoveFlags
     ];
 
     /// <summary>Returns the flag names for a generation.</summary>
-    public static string[] For(int generation) => generation == 4 ? Gen4 : Gen5;
+    public static string[] For(int generation)
+    {
+        return generation == 4 ? Gen4 : Gen5;
+    }
 
     /// <summary>Bit mask of the contact flag in Gen 4.</summary>
     public const uint Gen4Contact = 0x01;

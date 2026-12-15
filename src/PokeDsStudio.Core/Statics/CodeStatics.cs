@@ -54,20 +54,26 @@ internal static class CodeStatics
         return found.Count == 1 ? found[0] : -1;
     }
 
-    private static ushort[] ErrantOriginals(GameFamily family) => family switch
+    private static ushort[] ErrantOriginals(GameFamily family)
     {
-        GameFamily.DiamondPearl => [481, 488],
-        GameFamily.HeartGoldSoulSilver => [243, 244, 380, 381],
-        GameFamily.BlackWhite => [642, 641],
-        _ => [],
-    };
+        return family switch
+        {
+            GameFamily.DiamondPearl => [481, 488],
+            GameFamily.HeartGoldSoulSilver => [243, 244, 380, 381],
+            GameFamily.BlackWhite => [642, 641],
+            _ => [],
+        };
+    }
 
-    private static string Region(GameFamily family, int index) => family switch
+    private static string Region(GameFamily family, int index)
     {
-        GameFamily.DiamondPearl => "Sinnoh",
-        GameFamily.HeartGoldSoulSilver => index < 2 ? "Johto" : "Kanto",
-        _ => "Unys",
-    };
+        return family switch
+        {
+            GameFamily.DiamondPearl => "Sinnoh",
+            GameFamily.HeartGoldSoulSilver => index < 2 ? "Johto" : "Kanto",
+            _ => "Unys",
+        };
+    }
 
     // ------------------------------------------------------------------ Reading
 
@@ -120,7 +126,9 @@ internal static class CodeStatics
                 return new Roamers([Thumb.U16(d, f + 0x104), Thumb.U16(d, f + 0x108)], [d[f + 6], d[f + 6]], true);
             }
             default:
+            {
                 return null;
+            }
         }
     }
 

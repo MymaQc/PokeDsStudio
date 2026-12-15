@@ -17,15 +17,18 @@ public class MoveDataRandomizerTests
         return TestRoms.Accept(path);
     }
 
-    private static RandomizerSettings AllMoveOptions(long seed) => new()
+    private static RandomizerSettings AllMoveOptions(long seed)
     {
-        Seed = seed,
-        ShouldRandomizeMovePower = true,
-        ShouldRandomizeMoveAccuracy = true,
-        ShouldRandomizeMovePP = true,
-        ShouldRandomizeMoveTypes = true,
-        ShouldRandomizeMoveCategories = true,
-    };
+        return new()
+        {
+            Seed = seed,
+            ShouldRandomizeMovePower = true,
+            ShouldRandomizeMoveAccuracy = true,
+            ShouldRandomizeMovePP = true,
+            ShouldRandomizeMoveTypes = true,
+            ShouldRandomizeMoveCategories = true,
+        };
+    }
 
     [Theory]
     [InlineData("diamond")]
@@ -149,7 +152,10 @@ public class MoveDataRandomizerTests
         Assert.Equal(a.LoadTrainers().SelectMany(t => t.Team).Select(m => m.Species), b.LoadTrainers().SelectMany(t => t.Team).Select(m => m.Species));
     }
 
-    private static string Letters(string s) => new string(s.Where(char.IsLetter).Select(char.ToLowerInvariant).ToArray());
+    private static string Letters(string s)
+    {
+        return new string(s.Where(char.IsLetter).Select(char.ToLowerInvariant).ToArray());
+    }
 
     /// <summary>Each number in the update table designates the named move / species (English names from
     /// Black).</summary>

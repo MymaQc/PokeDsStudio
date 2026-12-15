@@ -67,8 +67,10 @@ public static class EncounterCodec
 
     private static readonly string[] s_seasonNames = ["Printemps", "Été", "Automne", "Hiver"];
 
-    private static SectionLayout DpWater(EncounterKind kind, int offset, int[] percents, string? note = null) =>
-        new(kind, offset, 4, offset + 4, 8, 5, SlotFormat.DpWater, percents, note);
+    private static SectionLayout DpWater(EncounterKind kind, int offset, int[] percents, string? note = null)
+    {
+        return new(kind, offset, 4, offset + 4, 8, 5, SlotFormat.DpWater, percents, note);
+    }
 
     internal static readonly SectionLayout[] s_dppt =
     [
@@ -128,20 +130,25 @@ public static class EncounterCodec
         switch (family)
         {
             case GameFamily.DiamondPearl or GameFamily.Platinum:
+            {
                 if (data.Length >= DpptSize)
                 {
                     zone.Tables.Add(ReadTable("", data, 0, s_dppt));
                 }
 
                 break;
+            }
             case GameFamily.HeartGoldSoulSilver:
+            {
                 if (data.Length >= HgssSize)
                 {
                     zone.Tables.Add(ReadTable("", data, 0, s_hgss));
                 }
 
                 break;
+            }
             default:
+            {
                 int seasons = data.Length / Gen5SeasonSize;
                 for (int s = 0; s < seasons; s++)
                 {
@@ -149,6 +156,7 @@ public static class EncounterCodec
                 }
 
                 break;
+            }
         }
 
         return zone;
@@ -209,6 +217,7 @@ public static class EncounterCodec
         switch (l.Format)
         {
             case SlotFormat.DpGrass:
+            {
                 return new EncounterSlot
                 {
                     MinLevel = d[o],
@@ -217,7 +226,9 @@ public static class EncounterCodec
                     HasLevelRange = false,
                     Percent = percent,
                 };
+            }
             case SlotFormat.DpWater:
+            {
                 return new EncounterSlot
                 {
                     MaxLevel = d[o],
@@ -225,10 +236,15 @@ public static class EncounterCodec
                     Species = BinaryPrimitives.ReadInt32LittleEndian(d.AsSpan(o + 4)),
                     Percent = percent,
                 };
+            }
             case SlotFormat.SpeciesU32:
+            {
                 return new EncounterSlot { Species = BinaryPrimitives.ReadInt32LittleEndian(d.AsSpan(o)), HasLevels = false, Percent = percent };
+            }
             case SlotFormat.SpeciesU16:
+            {
                 return new EncounterSlot { Species = BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(o)), HasLevels = false, Percent = percent };
+            }
             case SlotFormat.HgGrass:
             {
                 int level = d[b + l.LevelsOffset + i];
@@ -243,6 +259,7 @@ public static class EncounterCodec
                 };
             }
             case SlotFormat.HgRange:
+            {
                 return new EncounterSlot
                 {
                     MinLevel = d[o],
@@ -250,6 +267,7 @@ public static class EncounterCodec
                     Species = BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(o + 2)),
                     Percent = percent,
                 };
+            }
             default:
             {
                 int v = BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(o));
@@ -290,7 +308,10 @@ public static class EncounterCodec
         }
     }
 
-    private static byte Level(int v) => (byte)Math.Clamp(v, 0, 255);
+    private static byte Level(int v)
+    {
+        return (byte)Math.Clamp(v, 0, 255);
+    }
 
     private static void WriteSlot(byte[] d, int b, SectionLayout l, int i, EncounterSlot slot)
     {
@@ -298,21 +319,30 @@ public static class EncounterCodec
         switch (l.Format)
         {
             case SlotFormat.DpGrass:
+            {
                 d[o] = Level(slot.MinLevel);
                 BinaryPrimitives.WriteInt32LittleEndian(d.AsSpan(o + 4), slot.Species);
                 break;
+            }
             case SlotFormat.DpWater:
+            {
                 d[o] = Level(slot.MaxLevel);
                 d[o + 1] = Level(slot.MinLevel);
                 BinaryPrimitives.WriteInt32LittleEndian(d.AsSpan(o + 4), slot.Species);
                 break;
+            }
             case SlotFormat.SpeciesU32:
+            {
                 BinaryPrimitives.WriteInt32LittleEndian(d.AsSpan(o), slot.Species);
                 break;
+            }
             case SlotFormat.SpeciesU16:
+            {
                 BinaryPrimitives.WriteUInt16LittleEndian(d.AsSpan(o), (ushort)slot.Species);
                 break;
+            }
             case SlotFormat.HgGrass:
+            {
                 BinaryPrimitives.WriteUInt16LittleEndian(d.AsSpan(o), (ushort)slot.Species);
                 if (l.AreLevelsEditable)
                 {
@@ -320,16 +350,21 @@ public static class EncounterCodec
                 }
 
                 break;
+            }
             case SlotFormat.HgRange:
+            {
                 d[o] = Level(slot.MinLevel);
                 d[o + 1] = Level(slot.MaxLevel);
                 BinaryPrimitives.WriteUInt16LittleEndian(d.AsSpan(o + 2), (ushort)slot.Species);
                 break;
+            }
             default:
+            {
                 BinaryPrimitives.WriteUInt16LittleEndian(d.AsSpan(o), (ushort)((slot.Species & 0x7FF) | (slot.Form & 0x1F) << 11));
                 d[o + 2] = Level(slot.MinLevel);
                 d[o + 3] = Level(slot.MaxLevel);
                 break;
+            }
         }
     }
 }

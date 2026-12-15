@@ -7,10 +7,19 @@ namespace PokeDsStudio.Core.Randomizer;
 public sealed class HiddenGrottoesStep : IRandomizerStep
 {
     /// <inheritdoc />
-    public string Name => "Trouées Cachées";
+    public string Name
+    {
+        get
+        {
+            return "Trouées Cachées";
+        }
+    }
 
     /// <inheritdoc />
-    public bool IsEnabled(RandomizerSettings s) => s.ShouldRandomizeHiddenGrottoes;
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.ShouldRandomizeHiddenGrottoes;
+    }
 
     /// <inheritdoc />
     public void Apply(RandomizerContext ctx)
@@ -23,10 +32,17 @@ public sealed class HiddenGrottoesStep : IRandomizerStep
 
         RandomizerSettings s = ctx.Settings;
         IReadOnlyList<string> names = ctx.Project.PokemonNames;
-        string Name(int sp) => sp > 0 && sp < names.Count ? names[sp] : $"#{sp}";
+        string Name(int sp)
+        {
+            return sp > 0 && sp < names.Count ? names[sp] : $"#{sp}";
+        }
+
         List<int> pool = ctx.Restrict(ctx.AllSpecies.Where(x => !s.ShouldExcludeWildLegendaries || !RandomizerContext.IsLegendary(x)).ToList(),
             "Trouées Cachées");
-        int Scale(int level) => Math.Clamp((int)Math.Round(level * s.WildLevelPercent / 100.0), 1, 100);
+        int Scale(int level)
+        {
+            return Math.Clamp((int)Math.Round(level * s.WildLevelPercent / 100.0), 1, 100);
+        }
 
         for (int g = 0; g < data.Grottoes.Count; g++)
         {

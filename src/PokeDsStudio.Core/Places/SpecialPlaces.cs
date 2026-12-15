@@ -17,16 +17,28 @@ namespace PokeDsStudio.Core.Places;
 /// </summary>
 public sealed partial class SpecialPlaces
 {
-    private SpecialPlaces(List<PlaceTable> tables) => Tables = tables;
+    private SpecialPlaces(List<PlaceTable> tables)
+    {
+        Tables = tables;
+    }
 
     /// <summary>Tables of special places available in the open game.</summary>
     public IReadOnlyList<PlaceTable> Tables { get; }
 
     /// <summary>True if at least one table has a modified place.</summary>
-    public bool IsModified => Tables.Any(t => t.ModifiedCount > 0);
+    public bool IsModified
+    {
+        get
+        {
+            return Tables.Any(t => t.ModifiedCount > 0);
+        }
+    }
 
     /// <summary>True if the game is Diamond, Pearl, HeartGold or SoulSilver (Platinum is not supported).</summary>
-    public static bool IsSupported(RomProject p) => p.Game.Family is GameFamily.DiamondPearl or GameFamily.HeartGoldSoulSilver;
+    public static bool IsSupported(RomProject p)
+    {
+        return p.Game.Family is GameFamily.DiamondPearl or GameFamily.HeartGoldSoulSilver;
+    }
 
     /// <summary>Reads the special places of the project, or returns null if the game is not supported.</summary>
     public static SpecialPlaces? Load(RomProject p)
@@ -167,16 +179,21 @@ public sealed partial class SpecialPlaces
         /// <summary>
         /// Returns the text shown for a value: species, item, move or option name, or the number itself.
         /// </summary>
-        public string Text(PlaceField f) => f.Kind switch
+        public string Text(PlaceField f)
         {
-            PlaceFieldKind.Species => Of(_species, f.Value),
-            PlaceFieldKind.Item => Of(_items, f.Value),
-            PlaceFieldKind.Move => Of(_moves, f.Value),
-            PlaceFieldKind.Option => f.Options.ElementAtOrDefault(f.Value) ?? f.Value.ToString(),
-            _ => f.Value.ToString(),
-        };
+            return f.Kind switch
+            {
+                PlaceFieldKind.Species => Of(_species, f.Value),
+                PlaceFieldKind.Item => Of(_items, f.Value),
+                PlaceFieldKind.Move => Of(_moves, f.Value),
+                PlaceFieldKind.Option => f.Options.ElementAtOrDefault(f.Value) ?? f.Value.ToString(),
+                _ => f.Value.ToString(),
+            };
+        }
 
-        private static string Of(IReadOnlyList<string> names, int i) =>
-            i == 0 ? "(aucun)" : names.ElementAtOrDefault(i) is { Length: > 0 } n ? n : $"#{i}";
+        private static string Of(IReadOnlyList<string> names, int i)
+        {
+            return i == 0 ? "(aucun)" : names.ElementAtOrDefault(i) is { Length: > 0 } n ? n : $"#{i}";
+        }
     }
 }

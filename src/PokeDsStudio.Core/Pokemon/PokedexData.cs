@@ -36,12 +36,27 @@ public sealed class PokedexEntry
     public string Description { get; set; }
 
     /// <summary>Height formatted as text.</summary>
-    public string HeightText => Pokedex.FormatHeight(Height);
+    public string HeightText
+    {
+        get
+        {
+            return Pokedex.FormatHeight(Height);
+        }
+    }
 
     /// <summary>Weight formatted as text.</summary>
-    public string WeightText => Pokedex.FormatWeight(Weight);
+    public string WeightText
+    {
+        get
+        {
+            return Pokedex.FormatWeight(Weight);
+        }
+    }
 
-    internal PokedexEntry Clone() => new(Species, Height, Weight, Category, Description);
+    internal PokedexEntry Clone()
+    {
+        return new(Species, Height, Weight, Category, Description);
+    }
 }
 
 /// <summary>
@@ -84,7 +99,13 @@ public sealed class Pokedex
     private readonly List<string> _issues;
 
     /// <summary>Entries of all species, indexed by National Dex number.</summary>
-    public IReadOnlyList<PokedexEntry> Entries => _entries;
+    public IReadOnlyList<PokedexEntry> Entries
+    {
+        get
+        {
+            return _entries;
+        }
+    }
 
     /// <summary>Number of species (493 or 649); <see cref="Entries"/> additionally contains entry 0 (dummy).</summary>
     public int SpeciesCount { get; }
@@ -96,7 +117,13 @@ public sealed class Pokedex
     public PokedexTextBanks Banks { get; }
 
     /// <summary>Problems encountered (banks not found, texts in an unknown format…).</summary>
-    public IReadOnlyList<string> Issues => _issues;
+    public IReadOnlyList<string> Issues
+    {
+        get
+        {
+            return _issues;
+        }
+    }
 
     /// <summary>Platinum/HGSS: there is a second set of heights/weights, which differs only for Giratina.</summary>
     public bool HasVariant { get; }
@@ -125,12 +152,16 @@ public sealed class Pokedex
     // ------------------------------------------------------------------ Formatting
 
     /// <summary>"0,7 m" from a height in decimeters.</summary>
-    public static string FormatHeight(int decimetres) =>
-        $"{decimetres / 10},{decimetres % 10} m";
+    public static string FormatHeight(int decimetres)
+    {
+        return $"{decimetres / 10},{decimetres % 10} m";
+    }
 
     /// <summary>"6,9 kg" from a weight in hectograms.</summary>
-    public static string FormatWeight(int hectograms) =>
-        $"{hectograms / 10},{hectograms % 10} kg";
+    public static string FormatWeight(int hectograms)
+    {
+        return $"{hectograms / 10},{hectograms % 10} kg";
+    }
 
     /// <summary>"2'04\"": conversion used by the English versions (rounded inches).</summary>
     public static string FormatHeightImperial(int decimetres)
@@ -148,13 +179,23 @@ public sealed class Pokedex
 
     // Formulas checked against all the species of the English ROMs: heights are exact; a few weights
     // (Mr. Mime, Groudon…) differ by a tenth, since the game converted them by hand from the pounds.
-    private static int InchesOf(int dm) => (int)Math.Round(dm * 3.937, MidpointRounding.AwayFromZero);
-    private static int TenthsOfPoundOf(int hg) => (int)Math.Round(hg * 2.20462262, MidpointRounding.AwayFromZero);
+    private static int InchesOf(int dm)
+    {
+        return (int)Math.Round(dm * 3.937, MidpointRounding.AwayFromZero);
+    }
+
+    private static int TenthsOfPoundOf(int hg)
+    {
+        return (int)Math.Round(hg * 2.20462262, MidpointRounding.AwayFromZero);
+    }
 
     // ------------------------------------------------------------------ Loading
 
     /// <summary>Reads the ROM's Pokédex, or null if its data cannot be found.</summary>
-    public static Pokedex? Load(RomProject p) => Load(p, DefaultBanks(p.Game));
+    public static Pokedex? Load(RomProject p)
+    {
+        return Load(p, DefaultBanks(p.Game));
+    }
 
     /// <summary>Loading with imposed bank indexes (null: search by structure, as for Platinum).</summary>
     internal static Pokedex? Load(RomProject p, PokedexTextBanks? defaultBanks)
@@ -237,31 +278,39 @@ public sealed class Pokedex
         return new Pokedex(game.Generation, n, banks, entries, hasVariant, variantHeight, variantWeight, issues);
     }
 
-    private static bool IsGen4Measures(Narc narc, int n) =>
-        narc.Count >= 2 && narc[0].Length >= (n + 1) * 4 && narc[1].Length >= (n + 1) * 4;
+    private static bool IsGen4Measures(Narc narc, int n)
+    {
+        return narc.Count >= 2 && narc[0].Length >= (n + 1) * 4 && narc[1].Length >= (n + 1) * 4;
+    }
 
-    private static uint ReadU32(byte[] data, int index) => BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(index * 4));
+    private static uint ReadU32(byte[] data, int index)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(index * 4));
+    }
 
     // ------------------------------------------------------------------ Text banks
 
     /// <summary>Default indexes (Western versions), then validated by their structure.</summary>
-    private static PokedexTextBanks? DefaultBanks(GameInfo game) => game.Version switch
+    private static PokedexTextBanks? DefaultBanks(GameInfo game)
     {
-        // Diamond and Pearl each have their own descriptions (Pikachu: "It lives in forests…" / "If it looses…").
-        GameVersion.Diamond => new(615, 621, 620, 619, null, null),
-        GameVersion.Pearl => new(616, 621, 620, 619, null, null),
-        // HeartGold = the Gold texts, SoulSilver = the Silver texts; 813/815: second set (Giratina).
-        GameVersion.HeartGold => new(803, 816, 814, 812, 815, 813),
-        GameVersion.SoulSilver => new(804, 816, 814, 812, 815, 813),
-        // BW: 235 = White (Snivy: "They photosynthesize…"), 236 = Black ("It is very intelligent…").
-        GameVersion.Black => new(236, 260, 245, 268, null, null),
-        GameVersion.White => new(235, 260, 245, 268, null, null),
-        // Black 2: only 442 is filled (443 contains only spaces). White 2 not verified: if 442 is
-        // empty there, the structural search takes the first non-empty descriptions bank.
-        GameVersion.Black2 or GameVersion.White2 => new(442, 464, 451, 471, null, null),
-        // Platinum: no test ROM, banks searched for by their structure.
-        _ => null,
-    };
+        return game.Version switch
+        {
+            // Diamond and Pearl each have their own descriptions (Pikachu: "It lives in forests…" / "If it looses…").
+            GameVersion.Diamond => new(615, 621, 620, 619, null, null),
+            GameVersion.Pearl => new(616, 621, 620, 619, null, null),
+            // HeartGold = the Gold texts, SoulSilver = the Silver texts; 813/815: second set (Giratina).
+            GameVersion.HeartGold => new(803, 816, 814, 812, 815, 813),
+            GameVersion.SoulSilver => new(804, 816, 814, 812, 815, 813),
+            // BW: 235 = White (Snivy: "They photosynthesize…"), 236 = Black ("It is very intelligent…").
+            GameVersion.Black => new(236, 260, 245, 268, null, null),
+            GameVersion.White => new(235, 260, 245, 268, null, null),
+            // Black 2: only 442 is filled (443 contains only spaces). White 2 not verified: if 442 is
+            // empty there, the structural search takes the first non-empty descriptions bank.
+            GameVersion.Black2 or GameVersion.White2 => new(442, 464, 451, 471, null, null),
+            // Platinum: no test ROM, banks searched for by their structure.
+            _ => null,
+        };
+    }
 
     private static PokedexTextBanks ResolveBanks(RomProject p, int n, int[] heights, int[] weights, bool hasVariant,
         List<string> issues, PokedexTextBanks? defaults)
@@ -296,25 +345,43 @@ public sealed class Pokedex
         bool isGen4 = game.Generation == 4;
         // Gen 4: exactly one line per species (+ 0). Gen 5: the heights/weights/descriptions of B2W2
         // have extra lines for the forms, but the banks of other languages (496 lines) are excluded.
-        bool CountOk(IReadOnlyList<string> l) => isGen4 ? l.Count == n + 1 : l.Count >= n + 1 && l.Count <= n + 150;
+        bool CountOk(IReadOnlyList<string> l)
+        {
+            return isGen4 ? l.Count == n + 1 : l.Count >= n + 1 && l.Count <= n + 150;
+        }
+
         IEnumerable<int> species = Enumerable.Range(1, n);
 
-        bool IsMeasure(IReadOnlyList<string> l, bool isHeight) =>
-            CountOk(l) && species.All(i => (isHeight ? TryParseHeight(l[i], out _) : TryParseWeight(l[i], out _)));
+        bool IsMeasure(IReadOnlyList<string> l, bool isHeight)
+        {
+            return CountOk(l) && species.All(i => (isHeight ? TryParseHeight(l[i], out _) : TryParseWeight(l[i], out _)));
+        }
         // Outside the default bank, the values must also match the numeric data.
-        bool Matches(IReadOnlyList<string> l, bool isHeight) =>
-            IsMeasure(l, isHeight) && species.Count(i => isHeight
+        bool Matches(IReadOnlyList<string> l, bool isHeight)
+        {
+            return IsMeasure(l, isHeight) && species.Count(i => isHeight
                 ? TryParseHeight(l[i], out double dm) && Math.Abs(dm - heights[i]) <= 0.5
                 : TryParseWeight(l[i], out double hg) && Math.Abs(hg - weights[i]) <= 1.0) >= n * 9 / 10;
-        bool IsBlank(IReadOnlyList<string> l) => l.Skip(1).Take(n).All(string.IsNullOrWhiteSpace);
-        bool IsDescription(IReadOnlyList<string> l) =>
-            CountOk(l) && !IsBlank(l) && species.Count(i => l[i].Contains(@"\n")) >= n * 8 / 10
-            // No dialogues (wait "\r", new page "\f").
-            && species.All(i => !l[i].Contains(@"\r") && !l[i].Contains(@"\f"));
+        }
+
+        bool IsBlank(IReadOnlyList<string> l)
+        {
+            return l.Skip(1).Take(n).All(string.IsNullOrWhiteSpace);
+        }
+
+        bool IsDescription(IReadOnlyList<string> l)
+        {
+            return CountOk(l) && !IsBlank(l) && species.Count(i => l[i].Contains(@"\n")) >= n * 8 / 10
+                // No dialogues (wait "\r", new page "\f").
+                && species.All(i => !l[i].Contains(@"\r") && !l[i].Contains(@"\f"));
+        }
+
         IReadOnlyList<string>? names = Lines(p.TextBanks.PokemonNames);
-        bool IsCategory(IReadOnlyList<string> l) =>
-            l.Count == n + 1 && !IsBlank(l) && l.All(x => !x.Contains(@"\n"))
-            && l.Average(x => x.Length) < 30 && (names is null || !l.Take(n + 1).SequenceEqual(names.Take(n + 1)));
+        bool IsCategory(IReadOnlyList<string> l)
+        {
+            return l.Count == n + 1 && !IsBlank(l) && l.All(x => !x.Contains(@"\n"))
+                && l.Average(x => x.Length) < 30 && (names is null || !l.Take(n + 1).SequenceEqual(names.Take(n + 1)));
+        }
 
         IEnumerable<int> all = Enumerable.Range(0, narc.Count);
 
@@ -463,8 +530,10 @@ public sealed class Pokedex
         return result is null ? null : isWide ? Widen(result) : result;
     }
 
-    private static string Metric(Match m, int tenths, (int Width, char Pad) padding) =>
-        $"{tenths / 10}{m.Groups["sep"].Value}{tenths % 10}".PadLeft(padding.Width, padding.Pad) + m.Groups["suf"].Value;
+    private static string Metric(Match m, int tenths, (int Width, char Pad) padding)
+    {
+        return $"{tenths / 10}{m.Groups["sep"].Value}{tenths % 10}".PadLeft(padding.Width, padding.Pad) + m.Groups["suf"].Value;
+    }
 
     /// <summary>
     /// Width of the right-aligned number in a bank (0 if no line has a leading space) and the original
@@ -679,7 +748,11 @@ public sealed class Pokedex
                 w.Add(Giratina);
             }
 
-            int Variant(int i, int mainValue, int variantValue) => i == Giratina ? variantValue : mainValue;
+            int Variant(int i, int mainValue, int variantValue)
+            {
+                return i == Giratina ? variantValue : mainValue;
+            }
+
             Rewrite(Banks.HeightVariant, h, i => Variant(i, _entries[i].Height, VariantGiratinaHeight), true, "tailles");
             Rewrite(Banks.WeightVariant, w, i => Variant(i, _entries[i].Weight, VariantGiratinaWeight), false, "poids");
         }
@@ -707,8 +780,16 @@ public sealed class Pokedex
         }
 
         int count = narc[0].Length / 4;
-        int H(int s) => s < count ? (int)ReadU32(narc[0], s) : 0;
-        int W(int s) => s < count ? (int)ReadU32(narc[1], s) : 0;
+        int H(int s)
+        {
+            return s < count ? (int)ReadU32(narc[0], s) : 0;
+        }
+
+        int W(int s)
+        {
+            return s < count ? (int)ReadU32(narc[1], s) : 0;
+        }
+
         bool hasChanged = false;
         hasChanged |= Resort(narc, Gen4Heaviest, W, true, s => s);
         hasChanged |= Resort(narc, Gen4Lightest, W, false, s => s);
@@ -752,9 +833,21 @@ public sealed class Pokedex
             return d.Length >= offset + 2 ? BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(offset)) : 0;
         }
 
-        int H(int v) => Field(v, Gen5HeightOffset);
-        int W(int v) => Field(v, Gen5WeightOffset);
-        int TieBreak(int v) => (v & 0x3FF) << 6 | v >> 10;
+        int H(int v)
+        {
+            return Field(v, Gen5HeightOffset);
+        }
+
+        int W(int v)
+        {
+            return Field(v, Gen5WeightOffset);
+        }
+
+        int TieBreak(int v)
+        {
+            return (v & 0x3FF) << 6 | v >> 10;
+        }
+
         bool hasChanged = false;
         hasChanged |= Resort(dex, Gen5Tallest, H, true, TieBreak);
         hasChanged |= Resort(dex, Gen5Shortest, H, false, TieBreak);

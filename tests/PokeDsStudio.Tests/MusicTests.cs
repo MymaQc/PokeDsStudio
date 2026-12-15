@@ -15,20 +15,28 @@ public class MusicTests
         return TestRoms.Accept(path);
     }
 
-    private static RomProject Reload(RomProject p) =>
-        RomProject.FromRom(p.SourcePath, RomTestTools.Reload(p.Rom));
-
-    public static TheoryData<string, int, int> Games => new()
+    private static RomProject Reload(RomProject p)
     {
-        // ROM, number of headers, periods per zone
-        { "diamond", 559, 2 },
-        { "pearl", 559, 2 },
-        { "heartgold", 540, 2 },
-        { "soulsilver", 540, 2 },
-        { "black", 427, 4 },
-        { "white", 427, 4 },
-        { "black2", 615, 4 },
-    };
+        return RomProject.FromRom(p.SourcePath, RomTestTools.Reload(p.Rom));
+    }
+
+    public static TheoryData<string, int, int> Games
+    {
+        get
+        {
+            return new()
+            {
+                // ROM, number of headers, periods per zone
+                { "diamond", 559, 2 },
+                { "pearl", 559, 2 },
+                { "heartgold", 540, 2 },
+                { "soulsilver", 540, 2 },
+                { "black", 427, 4 },
+                { "white", 427, 4 },
+                { "black2", 615, 4 },
+            };
+        }
+    }
 
     [Theory]
     [MemberData(nameof(Games))]
@@ -261,8 +269,16 @@ public class MusicTests
         // Minimal SDAT: SYMB with 2 names, INFO with 2 sequences (the 1st one empty).
         byte[] d = new byte[0x100];
         "SDAT"u8.CopyTo(d);
-        void W32(int o, int v) => BitConverter.GetBytes(v).CopyTo(d, o);
-        void W16(int o, int v) => BitConverter.GetBytes((ushort)v).CopyTo(d, o);
+        void W32(int o, int v)
+        {
+            BitConverter.GetBytes(v).CopyTo(d, o);
+        }
+
+        void W16(int o, int v)
+        {
+            BitConverter.GetBytes((ushort)v).CopyTo(d, o);
+        }
+
         W32(0x10, 0x40);
         W32(0x18, 0x90);
         "SYMB"u8.CopyTo(d.AsSpan(0x40));

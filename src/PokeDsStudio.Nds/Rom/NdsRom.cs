@@ -49,11 +49,23 @@ public sealed class NdsRom
     public bool IsFileSystemModified { get; set; }
 
     /// <summary>Number of files in the ROM file system.</summary>
-    public int FileCount => _files.Count;
+    public int FileCount
+    {
+        get
+        {
+            return _files.Count;
+        }
+    }
 
     /// <summary>Files replaced since loading (via <see cref="SetFile(int, byte[])"/> or
     /// <see cref="SetOverlay"/>).</summary>
-    public IReadOnlyCollection<int> TouchedFiles => _touched;
+    public IReadOnlyCollection<int> TouchedFiles
+    {
+        get
+        {
+            return _touched;
+        }
+    }
 
     private NdsRom(NdsHeader header, byte[] arm9, byte[]? arm9Footer, byte[] arm7,
         List<OverlayEntry> arm9Overlays, List<OverlayEntry> arm7Overlays,
@@ -80,30 +92,34 @@ public sealed class NdsRom
     /// </summary>
     public static NdsRom Load(string path)
     {
-        using SafeFileHandle handle = File.OpenHandle(path);
-        long length = RandomAccess.GetLength(handle);
-        return Parse(length, (offset, size) =>
+        using (SafeFileHandle handle = File.OpenHandle(path))
         {
-            byte[] buffer = new byte[size];
-            int done = 0;
-            while (done < size)
+            long length = RandomAccess.GetLength(handle);
+            return Parse(length, (offset, size) =>
             {
-                int n = RandomAccess.Read(handle, buffer.AsSpan(done), offset + done);
-                if (n == 0)
+                byte[] buffer = new byte[size];
+                int done = 0;
+                while (done < size)
                 {
-                    throw new EndOfStreamException("Fin de fichier inattendue dans la ROM.");
+                    int n = RandomAccess.Read(handle, buffer.AsSpan(done), offset + done);
+                    if (n == 0)
+                    {
+                        throw new EndOfStreamException("Fin de fichier inattendue dans la ROM.");
+                    }
+
+                    done += n;
                 }
 
-                done += n;
-            }
-
-            return buffer;
-        });
+                return buffer;
+            });
+        }
     }
 
     /// <summary>Parses a ROM held in a byte array.</summary>
-    public static NdsRom FromBytes(byte[] rom) =>
-        Parse(rom.Length, (offset, size) => rom.AsSpan((int)offset, size).ToArray());
+    public static NdsRom FromBytes(byte[] rom)
+    {
+        return Parse(rom.Length, (offset, size) => rom.AsSpan((int)offset, size).ToArray());
+    }
 
     /// <summary>Reads the ROM from a read function (position, size) → bytes.</summary>
     private static NdsRom Parse(long romLength, Func<long, int, byte[]> read)
@@ -205,16 +221,24 @@ public sealed class NdsRom
     // ------------------------------------------------------------------ Files
 
     /// <summary>Returns the contents of the file with the given identifier.</summary>
-    public byte[] GetFile(int id) => _files[id];
+    public byte[] GetFile(int id)
+    {
+        return _files[id];
+    }
 
     /// <summary>
     /// Returns the contents of the file at the given path, and throws FileNotFoundException if it does not exist.
     /// </summary>
-    public byte[] GetFile(string path) =>
-        _files[FileSystem.FindFile(path) ?? throw new FileNotFoundException($"Fichier introuvable dans la ROM : {path}")];
+    public byte[] GetFile(string path)
+    {
+        return _files[FileSystem.FindFile(path) ?? throw new FileNotFoundException($"Fichier introuvable dans la ROM : {path}")];
+    }
 
     /// <summary>True if a file exists at the given path.</summary>
-    public bool FileExists(string path) => FileSystem.FindFile(path) is not null;
+    public bool FileExists(string path)
+    {
+        return FileSystem.FindFile(path) is not null;
+    }
 
     /// <summary>Replaces the contents of the file with the given identifier, and marks it as modified.</summary>
     public void SetFile(int id, byte[] data)
@@ -226,8 +250,10 @@ public sealed class NdsRom
     /// <summary>
     /// Replaces the contents of the file at the given path, and throws FileNotFoundException if it does not exist.
     /// </summary>
-    public void SetFile(string path, byte[] data) =>
+    public void SetFile(string path, byte[] data)
+    {
         SetFile(FileSystem.FindFile(path) ?? throw new FileNotFoundException($"Fichier introuvable dans la ROM : {path}"), data);
+    }
 
     /// <summary>Adds a file (new ID at the end of the FAT). Remember to insert it into the tree.</summary>
     public int AddFile(byte[] data)
@@ -263,9 +289,11 @@ public sealed class NdsRom
         return -1;
     }
 
-    private bool IsModuleParams(int off) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(Arm9.AsSpan(off + 0x1C)) == NitroCodeMagic2 && // actual order: 0xDEC00621 then 0x2106C0DE
-        BinaryPrimitives.ReadUInt32LittleEndian(Arm9.AsSpan(off + 0x20)) == NitroCodeMagic1;
+    private bool IsModuleParams(int off)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(Arm9.AsSpan(off + 0x1C)) == NitroCodeMagic2 && // actual order: 0xDEC00621 then 0x2106C0DE
+            BinaryPrimitives.ReadUInt32LittleEndian(Arm9.AsSpan(off + 0x20)) == NitroCodeMagic1;
+    }
 
     /// <summary>True if the ARM9 binary is compressed, according to its module parameters.</summary>
     public bool IsArm9Compressed
@@ -315,9 +343,11 @@ public sealed class NdsRom
     /// Returns the ARM9 overlay entry with the given identifier, and throws ArgumentOutOfRangeException if there is
     /// none.
     /// </summary>
-    public OverlayEntry GetOverlayEntry(int overlayId) =>
-        Arm9Overlays.FirstOrDefault(o => o.Id == overlayId)
-        ?? throw new ArgumentOutOfRangeException(nameof(overlayId), $"Overlay ARM9 {overlayId} inexistant.");
+    public OverlayEntry GetOverlayEntry(int overlayId)
+    {
+        return Arm9Overlays.FirstOrDefault(o => o.Id == overlayId)
+            ?? throw new ArgumentOutOfRangeException(nameof(overlayId), $"Overlay ARM9 {overlayId} inexistant.");
+    }
 
     /// <summary>Decompressed content of an ARM9 overlay.</summary>
     public byte[] GetOverlay(int overlayId)
@@ -357,10 +387,12 @@ public sealed class NdsRom
     /// <summary>Rebuilds the complete ROM as bytes, with files allowed to change size.</summary>
     public byte[] ToBytes()
     {
-        using var ms = new MemoryStream(checked((int)Math.Min(int.MaxValue, _files.Sum(f => (long)f.Length + FileAlign) + 0x200000)));
-        WriteTo(ms);
-        // The buffer has the exact size in most cases: this avoids a second copy.
-        return ms.TryGetBuffer(out ArraySegment<byte> seg) && seg.Offset == 0 && seg.Count == seg.Array!.Length ? seg.Array : ms.ToArray();
+        using (var ms = new MemoryStream(checked((int)Math.Min(int.MaxValue, _files.Sum(f => (long)f.Length + FileAlign) + 0x200000))))
+        {
+            WriteTo(ms);
+            // The buffer has the exact size in most cases: this avoids a second copy.
+            return ms.TryGetBuffer(out ArraySegment<byte> seg) && seg.Offset == 0 && seg.Count == seg.Array!.Length ? seg.Array : ms.ToArray();
+        }
     }
 
     /// <summary>
@@ -370,30 +402,32 @@ public sealed class NdsRom
     /// </summary>
     public byte[] ContentHash()
     {
-        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
-        byte[] len = new byte[4];
-        void Add(ReadOnlySpan<byte> data)
+        using (var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256))
         {
-            BinaryPrimitives.WriteInt32LittleEndian(len, data.Length);
-            hash.AppendData(len);
-            hash.AppendData(data);
-        }
+            byte[] len = new byte[4];
+            void Add(ReadOnlySpan<byte> data)
+            {
+                BinaryPrimitives.WriteInt32LittleEndian(len, data.Length);
+                hash.AppendData(len);
+                hash.AppendData(data);
+            }
 
-        Add(Header.Data);
-        Add(Arm9);
-        Add(Arm9Footer ?? []);
-        Add(Arm7);
-        Add(OverlayEntry.WriteTable(Arm9Overlays));
-        Add(OverlayEntry.WriteTable(Arm7Overlays));
-        Add(IsFileSystemModified ? FileSystem.Build() : _originalFnt);
-        Add(Banner);
-        Add(_dsiRegion ?? []);
-        foreach (byte[] f in _files)
-        {
-            Add(f);
-        }
+            Add(Header.Data);
+            Add(Arm9);
+            Add(Arm9Footer ?? []);
+            Add(Arm7);
+            Add(OverlayEntry.WriteTable(Arm9Overlays));
+            Add(OverlayEntry.WriteTable(Arm7Overlays));
+            Add(IsFileSystemModified ? FileSystem.Build() : _originalFnt);
+            Add(Banner);
+            Add(_dsiRegion ?? []);
+            foreach (byte[] f in _files)
+            {
+                Add(f);
+            }
 
-        return hash.GetHashAndReset();
+            return hash.GetHashAndReset();
+        }
     }
 
     private static readonly byte[] s_fillBytes = Enumerable.Repeat((byte)0xFF, 0x10000).ToArray();

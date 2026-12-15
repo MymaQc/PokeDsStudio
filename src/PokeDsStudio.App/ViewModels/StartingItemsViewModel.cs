@@ -25,12 +25,31 @@ public partial class StartingItemsViewModel : ObservableObject
     public bool IsSupported { get; }
     public IReadOnlyList<string> ItemNames { get; }
     public ObservableCollection<StartingItemEntry> Entries { get; } = [];
-    public bool IsEmpty => Entries.Count == 0;
-    public static decimal MaxQuantity => StartingItems.MaxQuantity;
+
+    public bool IsEmpty
+    {
+        get
+        {
+            return Entries.Count == 0;
+        }
+    }
+
+    public static decimal MaxQuantity
+    {
+        get
+        {
+            return StartingItems.MaxQuantity;
+        }
+    }
 
     /// <summary>Items actually given: rows with no item chosen are ignored.</summary>
-    public List<StartingItem> Items =>
-        [.. Entries.Where(e => e.Item > 0).Select(e => new StartingItem(e.Item, Math.Clamp(e.Quantity, 1, StartingItems.MaxQuantity)))];
+    public List<StartingItem> Items
+    {
+        get
+        {
+            return [.. Entries.Where(e => e.Item > 0).Select(e => new StartingItem(e.Item, Math.Clamp(e.Quantity, 1, StartingItems.MaxQuantity)))];
+        }
+    }
 
     public void Load(IEnumerable<StartingItem> items)
     {
@@ -41,20 +60,35 @@ public partial class StartingItemsViewModel : ObservableObject
         }
     }
 
-    private bool CanAdd() => Entries.Count < StartingItems.MaxEntries;
+    private bool CanAdd()
+    {
+        return Entries.Count < StartingItems.MaxEntries;
+    }
 
     [RelayCommand(CanExecute = nameof(CanAdd))]
-    private void Add() => Entries.Add(Entries.Count == 0 ? new StartingItemEntry(this, RareCandy, 99) : new StartingItemEntry(this, 4, 10));
+    private void Add()
+    {
+        Entries.Add(Entries.Count == 0 ? new StartingItemEntry(this, RareCandy, 99) : new StartingItemEntry(this, 4, 10));
+    }
 }
 
 /// <summary>A starting item: item number and quantity.</summary>
 public partial class StartingItemEntry(StartingItemsViewModel owner, int item, int quantity) : ObservableObject
 {
-    public IReadOnlyList<string> ItemNames => owner.ItemNames;
+    public IReadOnlyList<string> ItemNames
+    {
+        get
+        {
+            return owner.ItemNames;
+        }
+    }
 
     [ObservableProperty] private int _item = item;
     [ObservableProperty] private int _quantity = quantity;
 
     [RelayCommand]
-    private void Remove() => owner.Entries.Remove(this);
+    private void Remove()
+    {
+        owner.Entries.Remove(this);
+    }
 }

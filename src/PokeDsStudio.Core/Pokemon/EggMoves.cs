@@ -38,10 +38,19 @@ public sealed class EggMoveTable
     }
 
     /// <summary>Species that have at least one entry (even an empty one).</summary>
-    public IEnumerable<int> Species => _moves.Keys.OrderBy(s => s);
+    public IEnumerable<int> Species
+    {
+        get
+        {
+            return _moves.Keys.OrderBy(s => s);
+        }
+    }
 
     /// <summary>Returns the egg moves of the species, or an empty list if it has none.</summary>
-    public IReadOnlyList<int> Get(int species) => _moves.TryGetValue(species, out List<int>? l) ? l : [];
+    public IReadOnlyList<int> Get(int species)
+    {
+        return _moves.TryGetValue(species, out List<int>? l) ? l : [];
+    }
 
     /// <summary>Replaces the egg moves of the species.</summary>
     public void Set(int species, IEnumerable<int> moves)

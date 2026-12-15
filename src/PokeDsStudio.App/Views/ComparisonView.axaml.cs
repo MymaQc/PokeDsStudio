@@ -7,9 +7,18 @@ namespace PokeDsStudio.App.Views;
 
 public partial class ComparisonView : UserControl
 {
-    public ComparisonView() => InitializeComponent();
+    public ComparisonView()
+    {
+        InitializeComponent();
+    }
 
-    private ComparisonViewModel? ViewModel => DataContext as ComparisonViewModel;
+    private ComparisonViewModel? ViewModel
+    {
+        get
+        {
+            return DataContext as ComparisonViewModel;
+        }
+    }
 
     private async void OnRefreshAsync(object? sender, RoutedEventArgs e)
     {

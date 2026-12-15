@@ -15,10 +15,16 @@ public class GameFontTests
         return TestRoms.Accept(path);
     }
 
-    public static TheoryData<string> Roms => new()
+    public static TheoryData<string> Roms
     {
-        "diamond", "pearl", "platinum", "heartgold", "soulsilver", "black", "white", "black2", "white2",
-    };
+        get
+        {
+            return new()
+            {
+                "diamond", "pearl", "platinum", "heartgold", "soulsilver", "black", "white", "black2", "white2",
+            };
+        }
+    }
 
     // ------------------------------------------------------------------ Without ROM
 
@@ -178,9 +184,13 @@ public class GameFontTests
         Assert.Equal(2 * (2 * font.Height + 16) + 4, img.Height);
         Assert.Equal(img.Width * img.Height * 4, img.Pixels.Length);
         // A reasonable amount of text pixels (dark gray) in each of the two boxes.
-        int Dark(int y0, int y1) => Enumerable.Range(y0, y1 - y0)
-            .SelectMany(y => Enumerable.Range(0, img.Width).Select(x => (y * img.Width + x) * 4))
-            .Count(i => img.Pixels[i] == 0x50 && img.Pixels[i + 1] == 0x50 && img.Pixels[i + 2] == 0x58);
+        int Dark(int y0, int y1)
+        {
+            return Enumerable.Range(y0, y1 - y0)
+                .SelectMany(y => Enumerable.Range(0, img.Width).Select(x => (y * img.Width + x) * 4))
+                .Count(i => img.Pixels[i] == 0x50 && img.Pixels[i + 1] == 0x50 && img.Pixels[i + 2] == 0x58);
+        }
+
         int half = img.Height / 2;
         Assert.InRange(Dark(0, half), 150, 3000);
         Assert.InRange(Dark(half, img.Height), 50, 1500);

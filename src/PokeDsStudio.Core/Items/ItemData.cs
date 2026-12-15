@@ -75,7 +75,13 @@ public sealed class ItemData
     }
 
     /// <summary>True if the raw data is long enough to be read.</summary>
-    public bool IsValid => _raw.Length >= 12;
+    public bool IsValid
+    {
+        get
+        {
+            return _raw.Length >= 12;
+        }
+    }
 
     /// <summary>Parses the data of one item for the given generation, returning it unparsed if too short.</summary>
     public static ItemData Read(int generation, int dataIndex, ReadOnlySpan<byte> d)
@@ -124,10 +130,10 @@ public sealed class ItemData
         s[6] = FlingPower;
         s[7] = NaturalGiftPower;
         int bits = (NaturalGiftType & 0x1F)
-                   | (IsTossPrevented ? 0x20 : 0)
-                   | (CanRegister ? 0x40 : 0)
-                   | (Pocket & 0xF) << 7
-                   | (BattlePocket & 0x1F) << 11;
+            | (IsTossPrevented ? 0x20 : 0)
+            | (CanRegister ? 0x40 : 0)
+            | (Pocket & 0xF) << 7
+            | (BattlePocket & 0x1F) << 11;
         BinaryPrimitives.WriteUInt16LittleEndian(s[8..], (ushort)bits);
         s[10] = FieldUseFunction;
         s[11] = BattleUseCategory;
@@ -135,9 +141,12 @@ public sealed class ItemData
     }
 
     /// <summary>Bag pocket names according to the generation.</summary>
-    public static string[] PocketNames(int generation) => generation == 4
-        ? ["Objets", "Soins", "Poké Balls", "CT & CS", "Baies", "Lettres", "Objets de combat", "Objets rares"]
-        : ["Objets", "Soins", "CT & CS", "Baies", "Objets rares"];
+    public static string[] PocketNames(int generation)
+    {
+        return generation == 4
+            ? ["Objets", "Soins", "Poké Balls", "CT & CS", "Baies", "Lettres", "Objets de combat", "Objets rares"]
+            : ["Objets", "Soins", "CT & CS", "Baies", "Objets rares"];
+    }
 }
 
 /// <summary>

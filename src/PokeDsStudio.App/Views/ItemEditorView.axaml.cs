@@ -4,5 +4,8 @@ namespace PokeDsStudio.App.Views;
 
 public partial class ItemEditorView : UserControl
 {
-    public ItemEditorView() => InitializeComponent();
+    public ItemEditorView()
+    {
+        InitializeComponent();
+    }
 }

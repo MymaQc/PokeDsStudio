@@ -37,24 +37,50 @@ public partial class BattleMusicViewModel : ObservableObject
         ApplyFilter();
     }
 
-    public bool IsSupported => _table is not null;
+    public bool IsSupported
+    {
+        get
+        {
+            return _table is not null;
+        }
+    }
+
     public IReadOnlyList<MusicTrack> Tracks { get; } = [];
     public ObservableCollection<BattleMusicEntryViewModel> Trainers { get; } = [];
     public ObservableCollection<BattleMusicEntryViewModel> Wild { get; } = [];
-    public int ModifiedCount => _table?.Entries.Count(e => e.IsModified) ?? 0;
 
-    public string Help => _project.Game.Family switch
+    public int ModifiedCount
     {
-        GameFamily.DiamondPearl => "La musique dépend de la classe du dresseur ou de l'espèce sauvage.",
-        GameFamily.HeartGoldSoulSilver => "La musique dépend de la classe du dresseur ou de l'espèce sauvage. À Kanto, le jeu remplace lui-même les musiques SEQ_GS_VS_NORAPOKE et SEQ_GS_VS_TRAINER par leur version « KANTO » ; une autre musique est jouée telle quelle dans les deux régions.",
-        GameFamily.BlackWhite => "La musique dépend de la classe du dresseur ou de l'espèce sauvage. Celle de Kyurem n'est pas modifiable : le jeu la calcule au lieu de la lire.",
-        GameFamily.Black2White2 => "La musique dépend de la classe du dresseur ou de l'espèce sauvage. Au PWT et au Métro de Combat, le jeu choisit d'autres musiques, qui ne changent pas ici.",
-        _ => "Les musiques de combat de Platine ne sont pas prises en charge.",
-    };
+        get
+        {
+            return _table?.Entries.Count(e => e.IsModified) ?? 0;
+        }
+    }
 
-    private static string Shorten(string s) => s.Length > 40 ? s[..38] + "…" : s;
+    public string Help
+    {
+        get
+        {
+            return _project.Game.Family switch
+            {
+                GameFamily.DiamondPearl => "La musique dépend de la classe du dresseur ou de l'espèce sauvage.",
+                GameFamily.HeartGoldSoulSilver => "La musique dépend de la classe du dresseur ou de l'espèce sauvage. À Kanto, le jeu remplace lui-même les musiques SEQ_GS_VS_NORAPOKE et SEQ_GS_VS_TRAINER par leur version « KANTO » ; une autre musique est jouée telle quelle dans les deux régions.",
+                GameFamily.BlackWhite => "La musique dépend de la classe du dresseur ou de l'espèce sauvage. Celle de Kyurem n'est pas modifiable : le jeu la calcule au lieu de la lire.",
+                GameFamily.Black2White2 => "La musique dépend de la classe du dresseur ou de l'espèce sauvage. Au PWT et au Métro de Combat, le jeu choisit d'autres musiques, qui ne changent pas ici.",
+                _ => "Les musiques de combat de Platine ne sont pas prises en charge.",
+            };
+        }
+    }
 
-    partial void OnFilterChanged(string value) => ApplyFilter();
+    private static string Shorten(string s)
+    {
+        return s.Length > 40 ? s[..38] + "…" : s;
+    }
+
+    partial void OnFilterChanged(string value)
+    {
+        ApplyFilter();
+    }
 
     private void ApplyFilter()
     {
@@ -68,7 +94,10 @@ public partial class BattleMusicViewModel : ObservableObject
         }
     }
 
-    internal void NotifyModified() => OnPropertyChanged(nameof(ModifiedCount));
+    internal void NotifyModified()
+    {
+        OnPropertyChanged(nameof(ModifiedCount));
+    }
 
     public void ApplyChanges()
     {
@@ -92,12 +121,29 @@ public partial class BattleMusicEntryViewModel(BattleMusicViewModel owner, Battl
 {
     public BattleMusicViewModel Owner { get; } = owner;
     internal BattleMusicEntry Data { get; } = data;
-    public string Label => Data.Label;
-    public bool IsModified => Data.IsModified;
+
+    public string Label
+    {
+        get
+        {
+            return Data.Label;
+        }
+    }
+
+    public bool IsModified
+    {
+        get
+        {
+            return Data.IsModified;
+        }
+    }
 
     public MusicTrack? Track
     {
-        get => Owner.Tracks.FirstOrDefault(t => t.Id == Data.Music);
+        get
+        {
+            return Owner.Tracks.FirstOrDefault(t => t.Id == Data.Music);
+        }
         set
         {
             if (value is null || value.Id == Data.Music)
@@ -111,9 +157,11 @@ public partial class BattleMusicEntryViewModel(BattleMusicViewModel owner, Battl
         }
     }
 
-    public bool Matches(string filter) =>
-        string.IsNullOrWhiteSpace(filter) || Label.Contains(filter.Trim(), StringComparison.CurrentCultureIgnoreCase)
-        || Track?.Name.Contains(filter.Trim(), StringComparison.CurrentCultureIgnoreCase) == true;
+    public bool Matches(string filter)
+    {
+        return string.IsNullOrWhiteSpace(filter) || Label.Contains(filter.Trim(), StringComparison.CurrentCultureIgnoreCase)
+            || Track?.Name.Contains(filter.Trim(), StringComparison.CurrentCultureIgnoreCase) == true;
+    }
 
     [RelayCommand]
     private void Reset()

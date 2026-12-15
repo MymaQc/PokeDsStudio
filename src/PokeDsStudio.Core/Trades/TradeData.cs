@@ -8,26 +8,32 @@ namespace PokeDsStudio.Core.Trades;
 public static class TradeData
 {
     /// <summary>Trade archive by game (Western versions).</summary>
-    public static string TradePath(GameInfo game) => game.Family switch
+    public static string TradePath(GameInfo game)
     {
-        GameFamily.DiamondPearl or GameFamily.Platinum => "fielddata/pokemon_trade/fld_trade.narc",
-        GameFamily.HeartGoldSoulSilver => "a/1/1/2",
-        GameFamily.BlackWhite => "a/1/6/5",
-        _ => "a/1/6/3",
-    };
+        return game.Family switch
+        {
+            GameFamily.DiamondPearl or GameFamily.Platinum => "fielddata/pokemon_trade/fld_trade.narc",
+            GameFamily.HeartGoldSoulSilver => "a/1/1/2",
+            GameFamily.BlackWhite => "a/1/6/5",
+            _ => "a/1/6/3",
+        };
+    }
 
     /// <summary>
     /// Text bank of nicknames and trainer names (DP 326, HGSS 200, BW 35, B2W2 37 verified;
     /// Platinum 370 per the documentation, unverified). Checked by the shape of its content.
     /// </summary>
-    public static int DefaultTextBank(GameInfo game) => game.Family switch
+    public static int DefaultTextBank(GameInfo game)
     {
-        GameFamily.DiamondPearl => 326,
-        GameFamily.Platinum => 370,
-        GameFamily.HeartGoldSoulSilver => 200,
-        GameFamily.BlackWhite => 35,
-        _ => 37,
-    };
+        return game.Family switch
+        {
+            GameFamily.DiamondPearl => 326,
+            GameFamily.Platinum => 370,
+            GameFamily.HeartGoldSoulSilver => 200,
+            GameFamily.BlackWhite => 35,
+            _ => 37,
+        };
+    }
 
     /// <summary>True if the trade archive exists and has the expected format.</summary>
     public static bool HasTrades(this RomProject p)

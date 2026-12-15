@@ -63,10 +63,16 @@ public sealed class HiddenGrottoes
 
     /// <summary>Name of the version of a block. ⚠️ Assumed order (Black 2 then White 2), not verified in
     /// game.</summary>
-    public static string VersionName(GameInfo game, int version) => version == 0 ? "Noir 2" : "Blanc 2";
+    public static string VersionName(GameInfo game, int version)
+    {
+        return version == 0 ? "Noir 2" : "Blanc 2";
+    }
 
     /// <summary>Returns true if the ROM has the Hidden Grotto data, which only B2W2 has.</summary>
-    public static bool IsSupported(RomProject p) => p.Has(GameFile.HiddenGrottoes);
+    public static bool IsSupported(RomProject p)
+    {
+        return p.Has(GameFile.HiddenGrottoes);
+    }
 
     /// <summary>Reads the grottoes, or null if the game has none (or if the format is unexpected).</summary>
     public static HiddenGrottoes? Load(RomProject p)

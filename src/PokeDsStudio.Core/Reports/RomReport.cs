@@ -340,9 +340,18 @@ public static class RomReport
             _types = project.TypeNames;
         }
 
-        public string ImageCss => _css.ToString();
+        public string ImageCss
+        {
+            get
+            {
+                return _css.ToString();
+            }
+        }
 
-        public string Name(int species) => _names.ElementAtOrDefault(species) is { Length: > 0 } n ? n : $"#{species}";
+        public string Name(int species)
+        {
+            return _names.ElementAtOrDefault(species) is { Length: > 0 } n ? n : $"#{species}";
+        }
 
         public string Types(int species)
         {
@@ -375,14 +384,20 @@ public static class RomReport
         }
 
         /// <summary>32x32 icon (shared CSS class).</summary>
-        public string Icon(int species) =>
-            Image($"i{species}", () => _icons.GetIcon(species), "icon", Name(species));
+        public string Icon(int species)
+        {
+            return Image($"i{species}", () => _icons.GetIcon(species), "icon", Name(species));
+        }
 
-        public string Sprite(int species) =>
-            Image($"s{species}", () => _sprites.GetFront(species), "sprite", Name(species));
+        public string Sprite(int species)
+        {
+            return Image($"s{species}", () => _sprites.GetFront(species), "sprite", Name(species));
+        }
 
-        public string TrainerSprite(int classId) =>
-            Image($"t{classId}", () => _trainerSprites?.IsSupported == true ? _trainerSprites.GetFront(classId) : null, "tsprite", "");
+        public string TrainerSprite(int classId)
+        {
+            return Image($"t{classId}", () => _trainerSprites?.IsSupported == true ? _trainerSprites.GetFront(classId) : null, "tsprite", "");
+        }
 
         private string Image(string key, Func<RgbaImage?> load, string kind, string alt)
         {
@@ -411,7 +426,10 @@ public static class RomReport
         }
     }
 
-    private static string H(string text) => WebUtility.HtmlEncode(text);
+    private static string H(string text)
+    {
+        return WebUtility.HtmlEncode(text);
+    }
 
     private const string Css = """
         body{font-family:"Segoe UI",system-ui,sans-serif;margin:24px;background:#fafafb;color:#1d1d22}

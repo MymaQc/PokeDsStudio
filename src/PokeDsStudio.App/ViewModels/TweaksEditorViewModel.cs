@@ -8,13 +8,19 @@ namespace PokeDsStudio.App.ViewModels;
 /// <summary>A shiny rate offered in the list.</summary>
 public sealed record ShinyOddsOption(int Odds, string Label)
 {
-    public override string ToString() => Label;
+    public override string ToString()
+    {
+        return Label;
+    }
 }
 
 /// <summary>An experience multiplier offered in the list.</summary>
 public sealed record ExperienceOption(int Percent, string Label)
 {
-    public override string ToString() => Label;
+    public override string ToString()
+    {
+        return Label;
+    }
 }
 
 /// <summary>
@@ -33,20 +39,38 @@ public partial class TweaksEditorViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShinyExample))]
     private ShinyOddsOption? _selectedShiny;
 
-    public bool IsShinySupported => _originalOdds is not null;
-
-    public string ShinyStatus => _originalOdds switch
+    public bool IsShinySupported
     {
-        null => "Le test des Pokémon chromatiques est introuvable dans cette ROM : réglage indisponible.",
-        int odds when ShinyRate.SupportedOdds.Contains(odds) => $"Taux actuel de la ROM : {ShinyRate.Describe(odds)}.",
-        int odds => $"Taux actuel de la ROM : 1 sur {odds} (valeur modifiée par un autre outil).",
-    };
+        get
+        {
+            return _originalOdds is not null;
+        }
+    }
+
+    public string ShinyStatus
+    {
+        get
+        {
+            return _originalOdds switch
+            {
+                null => "Le test des Pokémon chromatiques est introuvable dans cette ROM : réglage indisponible.",
+                int odds when ShinyRate.SupportedOdds.Contains(odds) => $"Taux actuel de la ROM : {ShinyRate.Describe(odds)}.",
+                int odds => $"Taux actuel de la ROM : 1 sur {odds} (valeur modifiée par un autre outil).",
+            };
+        }
+    }
 
     /// <summary>Meaningful order of magnitude: how many encounters on average for a shiny.</summary>
-    public string ShinyExample => SelectedShiny is { } s
-        ? $"En moyenne, un Pokémon chromatique toutes les {s.Odds} rencontres. Le taux vaut pour les Pokémon sauvages, " +
-          "les œufs et les Pokémon offerts."
-        : "";
+    public string ShinyExample
+    {
+        get
+        {
+            return SelectedShiny is { } s
+                ? $"En moyenne, un Pokémon chromatique toutes les {s.Odds} rencontres. Le taux vaut pour les Pokémon sauvages, " +
+                "les œufs et les Pokémon offerts."
+                : "";
+        }
+    }
 
     // --- Experience speed ---
     private readonly bool _isExperienceSupported;
@@ -58,24 +82,50 @@ public partial class TweaksEditorViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ExperienceExample))]
     private ExperienceOption? _selectedExperience;
 
-    public bool IsExperienceSupported => _isExperienceSupported;
+    public bool IsExperienceSupported
+    {
+        get
+        {
+            return _isExperienceSupported;
+        }
+    }
 
-    public string ExperienceStatus => !_isExperienceSupported
-        ? "Courbes d'expérience introuvables dans cette ROM : réglage indisponible."
-        : SelectedExperience is null
-            ? "Les courbes d'expérience de cette ROM ont été modifiées par un autre outil : choisir une valeur les remplace."
-            : "Les six courbes de croissance du jeu sont recalculées : même effet qu'un multiplicateur sur l'expérience gagnée.";
+    public string ExperienceStatus
+    {
+        get
+        {
+            return !_isExperienceSupported
+                ? "Courbes d'expérience introuvables dans cette ROM : réglage indisponible."
+                : SelectedExperience is null
+                    ? "Les courbes d'expérience de cette ROM ont été modifiées par un autre outil : choisir une valeur les remplace."
+                    : "Les six courbes de croissance du jeu sont recalculées : même effet qu'un multiplicateur sur l'expérience gagnée.";
+        }
+    }
 
-    public string ExperienceExample => SelectedExperience is { } x
-        ? $"Exemple (courbe « moyenne ») : niveau 50 à {ExperienceRate.Table(ExperienceRate.GrowthRate.MediumFast, x.Percent)[50]:N0} points " +
-          $"d'expérience, niveau 100 à {ExperienceRate.Table(ExperienceRate.GrowthRate.MediumFast, x.Percent)[100]:N0}."
-        : "";
+    public string ExperienceExample
+    {
+        get
+        {
+            return SelectedExperience is { } x
+                ? $"Exemple (courbe « moyenne ») : niveau 50 à {ExperienceRate.Table(ExperienceRate.GrowthRate.MediumFast, x.Percent)[50]:N0} points " +
+                $"d'expérience, niveau 100 à {ExperienceRate.Table(ExperienceRate.GrowthRate.MediumFast, x.Percent)[100]:N0}."
+                : "";
+        }
+    }
 
     // --- Code tweaks (Gen 4) ---
     public bool IsInstantTextSupported { get; }
     public bool AreReusableTmsSupported { get; }
     public bool IsNationalDexSupported { get; }
-    public bool HasSupportedCodeTweak => IsInstantTextSupported || AreReusableTmsSupported || IsNationalDexSupported;
+
+    public bool HasSupportedCodeTweak
+    {
+        get
+        {
+            return IsInstantTextSupported || AreReusableTmsSupported || IsNationalDexSupported;
+        }
+    }
+
     [ObservableProperty] private bool _isInstantTextEnabled;
     [ObservableProperty] private bool _areReusableTmsEnabled;
     [ObservableProperty] private bool _isNationalDexEnabled;

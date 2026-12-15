@@ -17,23 +17,54 @@ public sealed class FileNodeViewModel
     /// <summary>File identifier, or -1 for a folder.</summary>
     public int Id { get; init; } = -1;
     public long Size { get; init; }
-    public bool IsDirectory => Id < 0;
-    public ObservableCollection<FileNodeViewModel> Children { get; } = [];
-    public string Label => IsDirectory ? $"📁 {Name}" : $"{Name}   ({FormatSize(Size)})";
-    public string PathLabel => $"{Path}   ({FormatSize(Size)})";
 
-    public static string FormatSize(long size) => size switch
+    public bool IsDirectory
     {
-        < 1024 => $"{size} o",
-        < 1024 * 1024 => $"{size / 1024.0:0.#} Ko",
-        _ => $"{size / (1024.0 * 1024):0.##} Mo",
-    };
+        get
+        {
+            return Id < 0;
+        }
+    }
+
+    public ObservableCollection<FileNodeViewModel> Children { get; } = [];
+
+    public string Label
+    {
+        get
+        {
+            return IsDirectory ? $"📁 {Name}" : $"{Name}   ({FormatSize(Size)})";
+        }
+    }
+
+    public string PathLabel
+    {
+        get
+        {
+            return $"{Path}   ({FormatSize(Size)})";
+        }
+    }
+
+    public static string FormatSize(long size)
+    {
+        return size switch
+        {
+            < 1024 => $"{size} o",
+            < 1024 * 1024 => $"{size / 1024.0:0.#} Ko",
+            _ => $"{size / (1024.0 * 1024):0.##} Mo",
+        };
+    }
 }
 
 /// <summary>A file of a NARC archive.</summary>
 public sealed record NarcMemberViewModel(int Index, int Size, string Kind)
 {
-    public string Label => $"{Index,4}   {FileNodeViewModel.FormatSize(Size),9}   {Kind}";
+    public string Label
+    {
+        get
+        {
+            return $"{Index,4}   {FileNodeViewModel.FormatSize(Size),9}   {Kind}";
+        }
+    }
 }
 
 /// <summary>
@@ -57,9 +88,30 @@ public partial class FileExplorerViewModel : ObservableObject
     [ObservableProperty] private Bitmap? _preview;
     [ObservableProperty] private string _filter = "";
 
-    public bool HasFile => SelectedNode is { IsDirectory: false };
-    public bool IsNarc => _narc is not null;
-    public bool HasMember => SelectedMember is not null;
+    public bool HasFile
+    {
+        get
+        {
+            return SelectedNode is { IsDirectory: false };
+        }
+    }
+
+    public bool IsNarc
+    {
+        get
+        {
+            return _narc is not null;
+        }
+    }
+
+    public bool HasMember
+    {
+        get
+        {
+            return SelectedMember is not null;
+        }
+    }
+
     public string Summary { get; }
 
     /// <summary>Replaces a ROM file (identifier, contents, history label), provided by the main window.</summary>
@@ -94,19 +146,35 @@ public partial class FileExplorerViewModel : ObservableObject
     /// <summary>Files whose path contains the searched text (flat list), for the search.</summary>
     public IEnumerable<FileNodeViewModel> Search(string text)
     {
-        IEnumerable<FileNodeViewModel> All(FileNodeViewModel n) => n.Children.SelectMany(c => c.IsDirectory ? All(c) : [c]);
+        IEnumerable<FileNodeViewModel> All(FileNodeViewModel n)
+        {
+            return n.Children.SelectMany(c => c.IsDirectory ? All(c) : [c]);
+        }
+
         return Roots.SelectMany(All).Where(n => n.Path.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase));
     }
 
     public ObservableCollection<FileNodeViewModel> SearchResults { get; } = [];
-    public bool IsSearching => !string.IsNullOrWhiteSpace(Filter);
+
+    public bool IsSearching
+    {
+        get
+        {
+            return !string.IsNullOrWhiteSpace(Filter);
+        }
+    }
 
     partial void OnFilterChanged(string value)
     {
         SearchResults.Clear();
         if (!string.IsNullOrWhiteSpace(value))
-            foreach (var n in Search(value).Take(500))
+        {
+            foreach (FileNodeViewModel n in Search(value).Take(500))
+            {
                 SearchResults.Add(n);
+            }
+        }
+
         OnPropertyChanged(nameof(IsSearching));
     }
 
@@ -125,7 +193,7 @@ public partial class FileExplorerViewModel : ObservableObject
         }
         else
         {
-            var data = _project.Rom.GetFile(value.Id);
+            byte[] data = _project.Rom.GetFile(value.Id);
             Title = $"{value.Path}   (fichier n°{value.Id})";
             Description = $"{FileInspector.Describe(data)} — {data.Length:N0} octets";
             Hex = FileInspector.HexDump(data);
@@ -136,7 +204,9 @@ public partial class FileExplorerViewModel : ObservableObject
                     _narc = Narc.Parse(data);
                     _narcPalette = FileInspector.FirstPalette(_narc.Files);
                     for (int i = 0; i < _narc.Count; i++)
+                    {
                         Members.Add(new NarcMemberViewModel(i, _narc[i].Length, FileInspector.Describe(_narc[i])));
+                    }
                 }
                 catch (Exception)
                 {
@@ -157,8 +227,11 @@ public partial class FileExplorerViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(HasMember));
         if (value is null || _narc is null)
+        {
             return;
-        var data = _narc[value.Index];
+        }
+
+        byte[] data = _narc[value.Index];
         Description = $"Fichier {value.Index} de l'archive : {value.Kind} — {data.Length:N0} octets";
         Hex = FileInspector.HexDump(data);
         Preview = Imaging.ToBitmap(FileInspector.RenderImage(data, _narcPalette));

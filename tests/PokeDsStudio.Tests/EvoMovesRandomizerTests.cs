@@ -19,8 +19,21 @@ public class EvoMovesRandomizerTests
         return TestRoms.Accept(path);
     }
 
-    public static TheoryData<string> Main => new() { "diamond", "heartgold", "black", "black2" };
-    public static TheoryData<string> All => new() { "diamond", "pearl", "heartgold", "soulsilver", "black", "white", "black2" };
+    public static TheoryData<string> Main
+    {
+        get
+        {
+            return new() { "diamond", "heartgold", "black", "black2" };
+        }
+    }
+
+    public static TheoryData<string> All
+    {
+        get
+        {
+            return new() { "diamond", "pearl", "heartgold", "soulsilver", "black", "white", "black2" };
+        }
+    }
 
     private static (RomProject Project, RandomizerResult Result) Run(string path, RandomizerSettings settings)
     {
@@ -30,7 +43,10 @@ public class EvoMovesRandomizerTests
         return (project, result);
     }
 
-    private static string Hash(RomProject p, GameFile file) => Convert.ToHexString(SHA256.HashData(p.GetNarc(file).ToBytes()));
+    private static string Hash(RomProject p, GameFile file)
+    {
+        return Convert.ToHexString(SHA256.HashData(p.GetNarc(file).ToBytes()));
+    }
 
     // ------------------------------------------------------------------ Options disabled = same result as before
 
@@ -314,8 +330,16 @@ public class EvoMovesRandomizerTests
         Assert.Empty(result.Log.Warnings);
         int species = GameFiles.SpeciesCount(project.Game);
         List<MoveData> moves = project.LoadMoves();
-        int Power(int m) => moves[m].Category == Core.Moves.MoveCategory.Status ? 0 : moves[m].Power;
-        bool Good(int m) => Power(m) >= 100 || (Power(m) >= 50 && (moves[m].Accuracy >= 90 || moves[m].Accuracy == 0));
+        int Power(int m)
+        {
+            return moves[m].Category == Core.Moves.MoveCategory.Status ? 0 : moves[m].Power;
+        }
+
+        bool Good(int m)
+        {
+            return Power(m) >= 100 || (Power(m) >= 50 && (moves[m].Accuracy >= 90 || moves[m].Accuracy == 0));
+        }
+
         int total = 0;
         int good = 0;
         foreach (Learnset ls in project.LoadLearnsets().Where(l => l.Index >= 1 && l.Index <= species && l.Entries.Count > 0))
@@ -354,7 +378,11 @@ public class EvoMovesRandomizerTests
         (RomProject project, RandomizerResult result) = Run(path, new RandomizerSettings { Seed = 1, ShouldReorderDamagingMoves = true });
         Assert.Empty(result.Log.Warnings);
         List<MoveData> moves = project.LoadMoves();
-        int Power(int m) => moves[m].Category == Core.Moves.MoveCategory.Status ? 0 : moves[m].Power;
+        int Power(int m)
+        {
+            return moves[m].Category == Core.Moves.MoveCategory.Status ? 0 : moves[m].Power;
+        }
+
         List<Learnset> learnsets = project.LoadLearnsets();
         int changed = 0;
         for (int i = 0; i < learnsets.Count; i++)

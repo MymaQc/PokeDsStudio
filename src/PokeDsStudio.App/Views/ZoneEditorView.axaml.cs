@@ -4,5 +4,8 @@ namespace PokeDsStudio.App.Views;
 
 public partial class ZoneEditorView : UserControl
 {
-    public ZoneEditorView() => InitializeComponent();
+    public ZoneEditorView()
+    {
+        InitializeComponent();
+    }
 }

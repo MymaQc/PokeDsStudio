@@ -7,9 +7,18 @@ namespace PokeDsStudio.App.Views;
 
 public partial class FileExplorerView : UserControl
 {
-    public FileExplorerView() => InitializeComponent();
+    public FileExplorerView()
+    {
+        InitializeComponent();
+    }
 
-    private FileExplorerViewModel? ViewModel => DataContext as FileExplorerViewModel;
+    private FileExplorerViewModel? ViewModel
+    {
+        get
+        {
+            return DataContext as FileExplorerViewModel;
+        }
+    }
 
     private async void OnExtractAsync(object? sender, RoutedEventArgs e)
     {

@@ -70,7 +70,10 @@ public class CoreTests
     }
 
     [Fact]
-    public void GameDetection_RejectsOtherGames() => Assert.Null(GameDetector.Detect("AMCE"));
+    public void GameDetection_RejectsOtherGames()
+    {
+        Assert.Null(GameDetector.Detect("AMCE"));
+    }
 
     [Theory]
     [InlineData(4, PokemonPersonal.SizeGen4)]

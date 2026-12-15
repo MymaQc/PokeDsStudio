@@ -69,40 +69,43 @@ public enum EncounterKind
 public static class EncounterKindExtensions
 {
     /// <summary>Returns the French display name of the encounter kind, for the user interface.</summary>
-    public static string DisplayName(this EncounterKind kind) => kind switch
+    public static string DisplayName(this EncounterKind kind)
     {
-        EncounterKind.Grass => "Herbe",
-        EncounterKind.GrassMorning => "Herbe (matin)",
-        EncounterKind.GrassDay => "Herbe (jour)",
-        EncounterKind.GrassNight => "Herbe (nuit)",
-        EncounterKind.Swarm => "Essaim",
-        EncounterKind.DayReplacement => "Remplacement (jour)",
-        EncounterKind.NightReplacement => "Remplacement (nuit)",
-        EncounterKind.PokeRadar => "Poké Radar",
-        EncounterKind.DualSlotRuby => "Insertion GBA : Rubis",
-        EncounterKind.DualSlotSapphire => "Insertion GBA : Saphir",
-        EncounterKind.DualSlotEmerald => "Insertion GBA : Émeraude",
-        EncounterKind.DualSlotFireRed => "Insertion GBA : Rouge Feu",
-        EncounterKind.DualSlotLeafGreen => "Insertion GBA : Vert Feuille",
-        EncounterKind.HoennSound => "Radio : sons de Hoenn",
-        EncounterKind.SinnohSound => "Radio : sons de Sinnoh",
-        EncounterKind.Surf => "Surf",
-        EncounterKind.RockSmash => "Éclate-Roc",
-        EncounterKind.OldRod => "Canne",
-        EncounterKind.GoodRod => "Super Canne",
-        EncounterKind.SuperRod => "Méga Canne",
-        EncounterKind.UnusedWater => "Inutilisé (eau)",
-        EncounterKind.GrassSwarm => "Essaim (herbe)",
-        EncounterKind.SurfSwarm => "Essaim (surf)",
-        EncounterKind.FishSwarm => "Essaim (pêche)",
-        EncounterKind.NightFishing => "Pêche de nuit",
-        EncounterKind.DarkGrass => "Herbe sombre (combats doubles)",
-        EncounterKind.ShakingGrass => "Herbe qui bouge",
-        EncounterKind.SurfRipple => "Eau qui ondule (surf)",
-        EncounterKind.Fishing => "Pêche",
-        EncounterKind.FishingRipple => "Eau qui ondule (pêche)",
-        _ => kind.ToString(),
-    };
+        return kind switch
+        {
+            EncounterKind.Grass => "Herbe",
+            EncounterKind.GrassMorning => "Herbe (matin)",
+            EncounterKind.GrassDay => "Herbe (jour)",
+            EncounterKind.GrassNight => "Herbe (nuit)",
+            EncounterKind.Swarm => "Essaim",
+            EncounterKind.DayReplacement => "Remplacement (jour)",
+            EncounterKind.NightReplacement => "Remplacement (nuit)",
+            EncounterKind.PokeRadar => "Poké Radar",
+            EncounterKind.DualSlotRuby => "Insertion GBA : Rubis",
+            EncounterKind.DualSlotSapphire => "Insertion GBA : Saphir",
+            EncounterKind.DualSlotEmerald => "Insertion GBA : Émeraude",
+            EncounterKind.DualSlotFireRed => "Insertion GBA : Rouge Feu",
+            EncounterKind.DualSlotLeafGreen => "Insertion GBA : Vert Feuille",
+            EncounterKind.HoennSound => "Radio : sons de Hoenn",
+            EncounterKind.SinnohSound => "Radio : sons de Sinnoh",
+            EncounterKind.Surf => "Surf",
+            EncounterKind.RockSmash => "Éclate-Roc",
+            EncounterKind.OldRod => "Canne",
+            EncounterKind.GoodRod => "Super Canne",
+            EncounterKind.SuperRod => "Méga Canne",
+            EncounterKind.UnusedWater => "Inutilisé (eau)",
+            EncounterKind.GrassSwarm => "Essaim (herbe)",
+            EncounterKind.SurfSwarm => "Essaim (surf)",
+            EncounterKind.FishSwarm => "Essaim (pêche)",
+            EncounterKind.NightFishing => "Pêche de nuit",
+            EncounterKind.DarkGrass => "Herbe sombre (combats doubles)",
+            EncounterKind.ShakingGrass => "Herbe qui bouge",
+            EncounterKind.SurfRipple => "Eau qui ondule (surf)",
+            EncounterKind.Fishing => "Pêche",
+            EncounterKind.FishingRipple => "Eau qui ondule (pêche)",
+            _ => kind.ToString(),
+        };
+    }
 }
 
 /// <summary>One encounter slot: species (+ form) and levels.</summary>
@@ -140,7 +143,13 @@ public sealed class EncounterSection
     public string? Title { get; init; }
 
     /// <summary>Section title if it has one, otherwise the display name of its kind.</summary>
-    public string Name => Title ?? Kind.DisplayName();
+    public string Name
+    {
+        get
+        {
+            return Title ?? Kind.DisplayName();
+        }
+    }
 
     /// <summary>Encounter rate of the method (null if the section has none).</summary>
     public int? Rate { get; set; }
@@ -152,7 +161,13 @@ public sealed class EncounterSection
     public List<EncounterSlot> Slots { get; } = [];
 
     /// <summary>True if the encounter rate is 0 or missing and every slot has species 0.</summary>
-    public bool IsEmpty => (Rate ?? 0) == 0 && Slots.All(s => s.Species == 0);
+    public bool IsEmpty
+    {
+        get
+        {
+            return (Rate ?? 0) == 0 && Slots.All(s => s.Species == 0);
+        }
+    }
 }
 
 /// <summary>A complete table (Gen 5: one per season).</summary>
@@ -187,13 +202,31 @@ public sealed class EncounterZone
     }
 
     /// <summary>Display name built from the location names, or from the zone index if there are none.</summary>
-    public string DisplayName => LocationNames.Count == 0
-        ? $"Zone n°{Index}"
-        : $"{string.Join(", ", LocationNames)} (n°{Index})";
+    public string DisplayName
+    {
+        get
+        {
+            return LocationNames.Count == 0
+                ? $"Zone n°{Index}"
+                : $"{string.Join(", ", LocationNames)} (n°{Index})";
+        }
+    }
 
     /// <summary>True if at least one section of any table is not empty.</summary>
-    public bool HasEncounters => Tables.Any(t => t.Sections.Any(s => !s.IsEmpty));
+    public bool HasEncounters
+    {
+        get
+        {
+            return Tables.Any(t => t.Sections.Any(s => !s.IsEmpty));
+        }
+    }
 
     /// <summary>All slots of every section of every table of the zone.</summary>
-    public IEnumerable<EncounterSlot> AllSlots => Tables.SelectMany(t => t.Sections).SelectMany(s => s.Slots);
+    public IEnumerable<EncounterSlot> AllSlots
+    {
+        get
+        {
+            return Tables.SelectMany(t => t.Sections).SelectMany(s => s.Slots);
+        }
+    }
 }

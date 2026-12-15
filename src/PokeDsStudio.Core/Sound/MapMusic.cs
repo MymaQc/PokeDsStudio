@@ -35,12 +35,27 @@ public sealed class MapMusicEntry
     public int[] Music { get; }
 
     /// <summary>Sequences read from the ROM (or at the last save).</summary>
-    public IReadOnlyList<int> Original => _original;
+    public IReadOnlyList<int> Original
+    {
+        get
+        {
+            return _original;
+        }
+    }
 
     /// <summary>True if the music of any period differs from the value read from the ROM.</summary>
-    public bool IsModified => !Music.AsSpan().SequenceEqual(_original);
+    public bool IsModified
+    {
+        get
+        {
+            return !Music.AsSpan().SequenceEqual(_original);
+        }
+    }
 
-    internal void MarkSaved() => _original = (int[])Music.Clone();
+    internal void MarkSaved()
+    {
+        _original = (int[])Music.Clone();
+    }
 }
 
 /// <summary>
@@ -84,7 +99,13 @@ public sealed class MapMusicTable
     public int Generation { get; }
 
     /// <summary>Periods (columns of <see cref="MapMusicEntry.Music"/>).</summary>
-    public IReadOnlyList<string> SlotNames => Generation == 5 ? Gen5Slots : Gen4Slots;
+    public IReadOnlyList<string> SlotNames
+    {
+        get
+        {
+            return Generation == 5 ? Gen5Slots : Gen4Slots;
+        }
+    }
 
     /// <summary>Location of the headers, for information ("ARM9 @0xEEDBC" or "a/0/1/2").</summary>
     public string Source { get; }
@@ -93,7 +114,13 @@ public sealed class MapMusicTable
     public List<MapMusicEntry> Entries { get; }
 
     /// <summary>True if at least one zone has modified music.</summary>
-    public bool IsModified => Entries.Any(e => e.IsModified);
+    public bool IsModified
+    {
+        get
+        {
+            return Entries.Any(e => e.IsModified);
+        }
+    }
 
     // ------------------------------------------------------------------ Reading
 
@@ -101,7 +128,11 @@ public sealed class MapMusicTable
     public static MapMusicTable? Load(RomProject p)
     {
         IReadOnlyList<string> names = EncounterLocations.LoadLocationNames(p);
-        string Name(int loc) => loc >= 0 && loc < names.Count ? names[loc].Trim() : "";
+        string Name(int loc)
+        {
+            return loc >= 0 && loc < names.Count ? names[loc].Trim() : "";
+        }
+
         return p.Game.Generation == 5 ? LoadGen5(p, Name) : LoadGen4(p, Name);
     }
 
@@ -235,8 +266,11 @@ public sealed class MapMusicTable
         p.Rom.SetFile(Gen5ZoneHeaders, narc.ToBytes());
     }
 
-    private bool Differs(byte[] data, int start, int size) => Entries.Any(e =>
-        e.Music.Where((m, k) => U16(data, start + e.Zone * size + _musicOffset + k * 2) != m).Any());
+    private bool Differs(byte[] data, int start, int size)
+    {
+        return Entries.Any(e =>
+            e.Music.Where((m, k) => U16(data, start + e.Zone * size + _musicOffset + k * 2) != m).Any());
+    }
 
     private void WriteAll(byte[] data, int start, int size)
     {
@@ -262,7 +296,11 @@ public sealed class MapMusicTable
         }
 
         var sdat = SdatInfo.Load(current);
-        string Track(int id) => sdat?.Name(id) ?? $"Séquence {id}";
+        string Track(int id)
+        {
+            return sdat?.Name(id) ?? $"Séquence {id}";
+        }
+
         foreach ((MapMusicEntry a, MapMusicEntry b) in before.Entries.Zip(after.Entries))
         {
             var changes = new List<string>();
@@ -282,18 +320,29 @@ public sealed class MapMusicTable
     }
 
     /// <summary>"Zone 3 · Twinleaf Town" (or "Zone 3" if the location is unknown).</summary>
-    public static string ZoneTitle(MapMusicEntry e) =>
-        e.Location.Length > 0 ? $"Zone {e.Zone} · {e.Location}" : $"Zone {e.Zone}";
+    public static string ZoneTitle(MapMusicEntry e)
+    {
+        return e.Location.Length > 0 ? $"Zone {e.Zone} · {e.Location}" : $"Zone {e.Zone}";
+    }
 
-    private static int U16(byte[] a, int o) => BinaryPrimitives.ReadUInt16LittleEndian(a.AsSpan(o));
+    private static int U16(byte[] a, int o)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(a.AsSpan(o));
+    }
 }
 
 /// <summary>Extension methods to load and save map music on a project.</summary>
 public static class MapMusicExtensions
 {
     /// <summary>Reads the map music table of the project, or returns null if unavailable.</summary>
-    public static MapMusicTable? LoadMapMusic(this RomProject p) => MapMusicTable.Load(p);
+    public static MapMusicTable? LoadMapMusic(this RomProject p)
+    {
+        return MapMusicTable.Load(p);
+    }
 
     /// <summary>Writes the map music table back into the project.</summary>
-    public static void SaveMapMusic(this RomProject p, MapMusicTable table) => table.Save(p);
+    public static void SaveMapMusic(this RomProject p, MapMusicTable table)
+    {
+        table.Save(p);
+    }
 }

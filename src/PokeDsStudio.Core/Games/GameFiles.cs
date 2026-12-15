@@ -212,15 +212,21 @@ public static class GameFiles
     }
 
     /// <summary>Indices of the text banks (Western versions; to be confirmed for JP/KR).</summary>
-    public static TextBankIndices TextBanks(GameInfo game) => game.Family switch
+    public static TextBankIndices TextBanks(GameInfo game)
     {
-        GameFamily.DiamondPearl => new(PokemonNames: 362, MoveNames: 588, ItemNames: 344, AbilityNames: 552, TypeNames: 565, TrainerNames: 559, TrainerClasses: 560),
-        GameFamily.Platinum => new(PokemonNames: 412, MoveNames: 647, ItemNames: 392, AbilityNames: 610, TypeNames: 624, TrainerNames: 618, TrainerClasses: 619),
-        GameFamily.HeartGoldSoulSilver => new(PokemonNames: 237, MoveNames: 750, ItemNames: 222, AbilityNames: 720, TypeNames: 735, TrainerNames: 729, TrainerClasses: 730),
-        GameFamily.BlackWhite => new(PokemonNames: 70, MoveNames: 203, ItemNames: 54, AbilityNames: 182, TypeNames: 199, TrainerNames: 190, TrainerClasses: 191),
-        _ => new(PokemonNames: 90, MoveNames: 403, ItemNames: 64, AbilityNames: 374, TypeNames: 489, TrainerNames: 382, TrainerClasses: 383),
-    };
+        return game.Family switch
+        {
+            GameFamily.DiamondPearl => new(PokemonNames: 362, MoveNames: 588, ItemNames: 344, AbilityNames: 552, TypeNames: 565, TrainerNames: 559, TrainerClasses: 560),
+            GameFamily.Platinum => new(PokemonNames: 412, MoveNames: 647, ItemNames: 392, AbilityNames: 610, TypeNames: 624, TrainerNames: 618, TrainerClasses: 619),
+            GameFamily.HeartGoldSoulSilver => new(PokemonNames: 237, MoveNames: 750, ItemNames: 222, AbilityNames: 720, TypeNames: 735, TrainerNames: 729, TrainerClasses: 730),
+            GameFamily.BlackWhite => new(PokemonNames: 70, MoveNames: 203, ItemNames: 54, AbilityNames: 182, TypeNames: 199, TrainerNames: 190, TrainerClasses: 191),
+            _ => new(PokemonNames: 90, MoveNames: 403, ItemNames: 64, AbilityNames: 374, TypeNames: 489, TrainerNames: 382, TrainerClasses: 383),
+        };
+    }
 
     /// <summary>Number of species of the generation (excluding alternate forms).</summary>
-    public static int SpeciesCount(GameInfo game) => game.Generation == 4 ? 493 : 649;
+    public static int SpeciesCount(GameInfo game)
+    {
+        return game.Generation == 4 ? 493 : 649;
+    }
 }

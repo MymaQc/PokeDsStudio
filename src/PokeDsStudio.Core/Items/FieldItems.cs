@@ -47,13 +47,31 @@ public sealed class FieldItem
     public List<string> Locations { get; } = [];
 
     /// <summary>Names of the places where the item is found, or a placeholder text if unknown.</summary>
-    public string Location => Locations.Count == 0 ? "Lieu inconnu" : string.Join(", ", Locations);
+    public string Location
+    {
+        get
+        {
+            return Locations.Count == 0 ? "Lieu inconnu" : string.Join(", ", Locations);
+        }
+    }
 
     /// <summary>True if the item or its quantity differs from the original.</summary>
-    public bool IsModified => Item != OriginalItem || Quantity != OriginalQuantity;
+    public bool IsModified
+    {
+        get
+        {
+            return Item != OriginalItem || Quantity != OriginalQuantity;
+        }
+    }
 
     /// <summary>Highest allowed quantity: 99 for the Gen 4 hidden item table, otherwise 999.</summary>
-    public int MaxQuantity => Storage == FieldItemStorage.Gen4HiddenTable ? 99 : 999;
+    public int MaxQuantity
+    {
+        get
+        {
+            return Storage == FieldItemStorage.Gen4HiddenTable ? 99 : 999;
+        }
+    }
 }
 
 /// <summary>
@@ -91,7 +109,10 @@ public static class FieldItemData
     private const int HiddenScriptBase = 8000;
 
     /// <summary>Returns true if the ROM has scripts and a script file of visible items was identified.</summary>
-    public static bool IsSupported(RomProject p) => p.Has(GameFile.Scripts) && GetLayout(p).VisibleFile >= 0;
+    public static bool IsSupported(RomProject p)
+    {
+        return p.Has(GameFile.Scripts) && GetLayout(p).VisibleFile >= 0;
+    }
 
     /// <summary>All found items (visible first, then hidden).</summary>
     public static List<FieldItem> LoadFieldItems(this RomProject p, bool shouldIncludeLocations = true)
@@ -169,19 +190,22 @@ public static class FieldItemData
         return result;
     }
 
-    private static FieldItem Create(FieldItemStorage storage, int file, int index, bool isHidden, int itemOff, int qtyOff, byte[] d) => new()
+    private static FieldItem Create(FieldItemStorage storage, int file, int index, bool isHidden, int itemOff, int qtyOff, byte[] d)
     {
-        Storage = storage,
-        File = file,
-        Index = index,
-        IsHidden = isHidden,
-        ItemOffset = itemOff,
-        QuantityOffset = qtyOff,
-        Item = U16(d, itemOff),
-        Quantity = U16(d, qtyOff),
-        OriginalItem = U16(d, itemOff),
-        OriginalQuantity = U16(d, qtyOff),
-    };
+        return new()
+        {
+            Storage = storage,
+            File = file,
+            Index = index,
+            IsHidden = isHidden,
+            ItemOffset = itemOff,
+            QuantityOffset = qtyOff,
+            Item = U16(d, itemOff),
+            Quantity = U16(d, qtyOff),
+            OriginalItem = U16(d, itemOff),
+            OriginalQuantity = U16(d, qtyOff),
+        };
+    }
 
     /// <summary>Rewrites the modified items; returns their count.</summary>
     public static int SaveFieldItems(this RomProject p, IEnumerable<FieldItem> items)
@@ -236,7 +260,10 @@ public static class FieldItemData
 
     // ------------------------------------------------------------------ Detection
 
-    private static ushort SetVarFor(RomProject p) => p.Game.Family == GameFamily.HeartGoldSoulSilver ? (ushort)0x29 : (ushort)0x28;
+    private static ushort SetVarFor(RomProject p)
+    {
+        return p.Game.Family == GameFamily.HeartGoldSoulSilver ? (ushort)0x29 : (ushort)0x28;
+    }
 
     private static Layout GetLayout(RomProject p)
     {
@@ -307,9 +334,11 @@ public static class FieldItemData
     /// </summary>
     private static void FindGen4HiddenTable(byte[] a, int itemCount, Layout layout)
     {
-        bool Valid(int o) =>
-            o + 8 <= a.Length && U16(a, o) is var it && it > 0 && it < itemCount
-            && a[o + 2] is >= 1 and <= 99 && U16(a, o + 4) == 0 && U16(a, o + 6) < 2000;
+        bool Valid(int o)
+        {
+            return o + 8 <= a.Length && U16(a, o) is var it && it > 0 && it < itemCount
+                && a[o + 2] is >= 1 and <= 99 && U16(a, o + 4) == 0 && U16(a, o + 6) < 2000;
+        }
 
         int best = 0;
         int bestStart = -1;
@@ -367,29 +396,38 @@ public static class FieldItemData
         return starts;
     }
 
-    private static bool IsGen4Visible(byte[] d, int s, ushort setVar) =>
-        s + 14 <= d.Length && U16(d, s) == setVar && U16(d, s + 2) == Gen4ItemVar
-        && U16(d, s + 6) == setVar && U16(d, s + 8) == Gen4QuantityVar && U16(d, s + 12) == Gen4Jump;
+    private static bool IsGen4Visible(byte[] d, int s, ushort setVar)
+    {
+        return s + 14 <= d.Length && U16(d, s) == setVar && U16(d, s + 2) == Gen4ItemVar
+            && U16(d, s + 6) == setVar && U16(d, s + 8) == Gen4QuantityVar && U16(d, s + 12) == Gen4Jump;
+    }
 
-    private static bool IsGen5Visible(byte[] d, int s) =>
-        s + 14 <= d.Length && U16(d, s) == Gen5Prefix && U16(d, s + 2) == Gen5SetVar && U16(d, s + 4) == Gen5ItemVar
-        && U16(d, s + 8) == Gen5SetVar && U16(d, s + 10) == Gen5QuantityVar;
+    private static bool IsGen5Visible(byte[] d, int s)
+    {
+        return s + 14 <= d.Length && U16(d, s) == Gen5Prefix && U16(d, s + 2) == Gen5SetVar && U16(d, s + 4) == Gen5ItemVar
+            && U16(d, s + 8) == Gen5SetVar && U16(d, s + 10) == Gen5QuantityVar;
+    }
 
-    private static bool IsGen5Hidden(byte[] d, int s) =>
-        s + 14 <= d.Length && U16(d, s) == Gen5Prefix && U16(d, s + 2) == Gen5HiddenSetVar && U16(d, s + 4) == 0x8000
-        && U16(d, s + 8) == Gen5HiddenSetVar && U16(d, s + 10) == 0x8001;
+    private static bool IsGen5Hidden(byte[] d, int s)
+    {
+        return s + 14 <= d.Length && U16(d, s) == Gen5Prefix && U16(d, s + 2) == Gen5HiddenSetVar && U16(d, s + 4) == 0x8000
+            && U16(d, s + 8) == Gen5HiddenSetVar && U16(d, s + 10) == 0x8001;
+    }
 
     // ------------------------------------------------------------------ Locations
 
-    private static string? EventsPath(GameFamily family) => family switch
+    private static string? EventsPath(GameFamily family)
     {
-        GameFamily.DiamondPearl => "fielddata/eventdata/zone_event_release.narc",
-        GameFamily.Platinum => "fielddata/eventdata/zone_event.narc",
-        GameFamily.HeartGoldSoulSilver => "a/0/3/2",
-        GameFamily.BlackWhite => "a/1/2/5",
-        GameFamily.Black2White2 => "a/1/2/6",
-        _ => null,
-    };
+        return family switch
+        {
+            GameFamily.DiamondPearl => "fielddata/eventdata/zone_event_release.narc",
+            GameFamily.Platinum => "fielddata/eventdata/zone_event.narc",
+            GameFamily.HeartGoldSoulSilver => "a/0/3/2",
+            GameFamily.BlackWhite => "a/1/2/5",
+            GameFamily.Black2White2 => "a/1/2/6",
+            _ => null,
+        };
+    }
 
     private static void ResolveLocations(RomProject p, List<FieldItem> items)
     {
@@ -562,5 +600,8 @@ public static class FieldItemData
         return (objects, bgs);
     }
 
-    private static int U16(byte[] d, int o) => BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(o));
+    private static int U16(byte[] d, int o)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(o));
+    }
 }

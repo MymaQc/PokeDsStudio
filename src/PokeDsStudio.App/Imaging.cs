@@ -17,14 +17,16 @@ internal static class Imaging
 
         var bitmap = new WriteableBitmap(new PixelSize(image.Width, image.Height), new Vector(96, 96),
             PixelFormat.Rgba8888, AlphaFormat.Unpremul);
-        using ILockedFramebuffer fb = bitmap.Lock();
-        for (int y = 0; y < image.Height; y++)
+        using (ILockedFramebuffer fb = bitmap.Lock())
         {
-            System.Runtime.InteropServices.Marshal.Copy(image.Pixels, y * image.Width * 4,
-                fb.Address + y * fb.RowBytes, image.Width * 4);
-        }
+            for (int y = 0; y < image.Height; y++)
+            {
+                System.Runtime.InteropServices.Marshal.Copy(image.Pixels, y * image.Width * 4,
+                    fb.Address + y * fb.RowBytes, image.Width * 4);
+            }
 
-        return bitmap;
+            return bitmap;
+        }
     }
 
     // Colors of the 17 types in internal order (Normal … Dark), excluding the "???" type.

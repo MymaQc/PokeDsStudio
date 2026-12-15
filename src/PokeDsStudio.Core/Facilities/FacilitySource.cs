@@ -13,7 +13,13 @@ public sealed record FacilitySource(string Name, string PokemonPath, IReadOnlyLi
     internal bool IsMain { get; init; }
 
     /// <summary>Battle Tower or Subway: all sets are shown, even empty ones.</summary>
-    public bool IsMainFacility => IsMain;
+    public bool IsMainFacility
+    {
+        get
+        {
+            return IsMain;
+        }
+    }
 
     /// <summary>Help text shown to the user about this facility source.</summary>
     public string Help { get; init; } = "";
@@ -41,8 +47,11 @@ public sealed record FacilitySource(string Name, string PokemonPath, IReadOnlyLi
         if (p.Game.Family == GameFamily.Black2White2)
         {
             list.Add(new(p.Game.Version == GameVersion.Black2 ? "Tour Noire" : "Arbre Blanc", "a/2/6/1", ["a/2/6/2"], 53, true));
-            FacilitySource Pwt(string name, int first, string help) =>
-                new("PWT · " + name, Path(first + 2), [Path(first), Path(first + 1)], 409, false) { Help = help };
+            FacilitySource Pwt(string name, int first, string help)
+            {
+                return new("PWT · " + name, Path(first + 2), [Path(first), Path(first + 1)], 409, false) { Help = help };
+            }
+
             list.Add(Pwt("Tournoi de Port Yoneuve", 248, "Premier tournoi, pendant l'histoire."));
             list.Add(Pwt("Champions, équipes 1", 251, "Champions d'Arène de toutes les régions, première série d'équipes. Le tournoi qui utilise chaque série n'a pas été vérifié en jeu."));
             list.Add(Pwt("Champions, équipes 2, et Maîtres", 254, "Seconde série d'équipes des Champions, Maîtres, Red, Blue et experts d'un type. Le tournoi qui utilise chaque série n'a pas été vérifié en jeu."));
@@ -50,6 +59,9 @@ public sealed record FacilitySource(string Name, string PokemonPath, IReadOnlyLi
 
         return [.. list.Where(s => s.TrainerPaths.Append(s.PokemonPath).All(p.Rom.FileExists))];
 
-        static string Path(int archive) => $"a/{archive / 100}/{archive / 10 % 10}/{archive % 10}";
+        static string Path(int archive)
+        {
+            return $"a/{archive / 100}/{archive / 10 % 10}/{archive % 10}";
+        }
     }
 }

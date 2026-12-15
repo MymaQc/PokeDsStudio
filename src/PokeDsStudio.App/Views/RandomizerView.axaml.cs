@@ -10,13 +10,36 @@ public partial class RandomizerView : UserControl
     private static readonly FilePickerFileType s_ndsFiles = new("ROM Nintendo DS") { Patterns = ["*.nds"] };
     private static readonly FilePickerFileType s_jsonFiles = new("Réglages PokeDsStudio") { Patterns = ["*.json"] };
 
-    public RandomizerView() => InitializeComponent();
+    public RandomizerView()
+    {
+        InitializeComponent();
+    }
 
-    private RandomizerViewModel? ViewModel => DataContext as RandomizerViewModel;
-    private IStorageProvider? Storage => TopLevel.GetTopLevel(this)?.StorageProvider;
+    private RandomizerViewModel? ViewModel
+    {
+        get
+        {
+            return DataContext as RandomizerViewModel;
+        }
+    }
 
-    private void OnNewSeed(object? sender, RoutedEventArgs e) => ViewModel?.NewSeed();
-    private void OnApplyShareCode(object? sender, RoutedEventArgs e) => ViewModel?.ApplyShareCode();
+    private IStorageProvider? Storage
+    {
+        get
+        {
+            return TopLevel.GetTopLevel(this)?.StorageProvider;
+        }
+    }
+
+    private void OnNewSeed(object? sender, RoutedEventArgs e)
+    {
+        ViewModel?.NewSeed();
+    }
+
+    private void OnApplyShareCode(object? sender, RoutedEventArgs e)
+    {
+        ViewModel?.ApplyShareCode();
+    }
 
     private async void OnLoadSettingsAsync(object? sender, RoutedEventArgs e)
     {

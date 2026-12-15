@@ -23,10 +23,16 @@ public static class ReusableTms
     internal sealed record Site(int Offset, bool IsPatched);
 
     /// <summary>True if the game is Gen 4 and the TM consumption code was recognized.</summary>
-    public static bool IsSupported(RomProject p) => p.Game.Generation == 4 && Find(p.GetArm9View()) is not null;
+    public static bool IsSupported(RomProject p)
+    {
+        return p.Game.Generation == 4 && Find(p.GetArm9View()) is not null;
+    }
 
     /// <summary>True if the game is Gen 4 and the reusable TM patch is applied.</summary>
-    public static bool IsEnabled(RomProject p) => p.Game.Generation == 4 && Find(p.GetArm9View()) is { IsPatched: true };
+    public static bool IsEnabled(RomProject p)
+    {
+        return p.Game.Generation == 4 && Find(p.GetArm9View()) is { IsPatched: true };
+    }
 
     /// <summary>Makes TMs reusable or restores the original behavior (original byte restored).</summary>
     public static void SetEnabled(RomProject p, bool isEnabled)

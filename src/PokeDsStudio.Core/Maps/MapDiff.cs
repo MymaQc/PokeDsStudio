@@ -83,13 +83,16 @@ public static class MapDiff
         }
     }
 
-    private static string Label(MapEvent e) => e.Kind switch
+    private static string Label(MapEvent e)
     {
-        MapEventKind.Npc when e.Script is >= 7000 and < 8000 => $"Poké Ball n°{e.Script - 7000} (personnage n°{e.NpcId})",
-        MapEventKind.Npc => $"Personnage n°{e.NpcId}",
-        MapEventKind.Sign when e.Script is >= 8000 and < 9000 => $"Objet caché n°{e.Script - 8000}",
-        MapEventKind.Sign => $"Panneau n°{e.Index}",
-        MapEventKind.Warp => $"Téléporteur n°{e.Index}",
-        _ => $"Déclencheur n°{e.Index}",
-    };
+        return e.Kind switch
+        {
+            MapEventKind.Npc when e.Script is >= 7000 and < 8000 => $"Poké Ball n°{e.Script - 7000} (personnage n°{e.NpcId})",
+            MapEventKind.Npc => $"Personnage n°{e.NpcId}",
+            MapEventKind.Sign when e.Script is >= 8000 and < 9000 => $"Objet caché n°{e.Script - 8000}",
+            MapEventKind.Sign => $"Panneau n°{e.Index}",
+            MapEventKind.Warp => $"Téléporteur n°{e.Index}",
+            _ => $"Déclencheur n°{e.Index}",
+        };
+    }
 }

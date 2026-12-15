@@ -15,7 +15,10 @@ internal static class ScriptHook
     /// <summary>Size of a jump: u16 opcode + s32 relative address.</summary>
     public const int JumpSize = 6;
 
-    public static ushort JumpOpcode(int generation) => generation == 4 ? (ushort)0x16 : (ushort)0x1E;
+    public static ushort JumpOpcode(int generation)
+    {
+        return generation == 4 ? (ushort)0x16 : (ushort)0x1E;
+    }
 
     /// <summary>A hook in place: jump at <see cref="Site"/> to the block <see cref="Block"/>.</summary>
     public sealed record Hook(int Site, int Block, int Length);

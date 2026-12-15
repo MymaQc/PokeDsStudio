@@ -11,11 +11,14 @@ public partial class RandomizerViewModel
     /// <summary>Custom caps carried over from a loaded setting (not editable here: kept as they are).</summary>
     private int[] _levelCapsCustom = [];
 
-    private RandomizerSettings WithLevelCaps(RandomizerSettings s) => s with
+    private RandomizerSettings WithLevelCaps(RandomizerSettings s)
     {
-        HasLevelCaps = HasLevelCaps,
-        LevelCapsCustom = _levelCapsCustom,
-    };
+        return s with
+        {
+            HasLevelCaps = HasLevelCaps,
+            LevelCapsCustom = _levelCapsCustom,
+        };
+    }
 
     private void LoadLevelCaps(RandomizerSettings s)
     {

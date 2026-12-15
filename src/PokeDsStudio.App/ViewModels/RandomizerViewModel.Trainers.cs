@@ -19,23 +19,39 @@ public partial class RandomizerViewModel
     [ObservableProperty] private int _trainerHeldItemsAddPercent;
     [ObservableProperty] private bool _shouldLimitHeldItemsToImportantTrainers;
 
-    public bool ShowTrainerNamesOptions => ShouldRandomizeTrainerNames || ShouldRandomizeTrainerClassNames;
-
-    partial void OnShouldRandomizeTrainerNamesChanged(bool value) => OnPropertyChanged(nameof(ShowTrainerNamesOptions));
-    partial void OnShouldRandomizeTrainerClassNamesChanged(bool value) => OnPropertyChanged(nameof(ShowTrainerNamesOptions));
-
-    private RandomizerSettings WithTrainerExtras(RandomizerSettings s) => s with
+    public bool ShowTrainerNamesOptions
     {
-        TrainerExtraPokemon = TrainerExtraPokemon,
-        TrainerExtraPokemonImportant = TrainerExtraPokemonImportant,
-        TrainerForceFullyEvolvedLevel = TrainerForceFullyEvolvedLevel,
-        HasTrainerDoubleBattles = HasTrainerDoubleBattles,
-        ShouldRandomizeTrainerNames = ShouldRandomizeTrainerNames,
-        ShouldRandomizeTrainerClassNames = ShouldRandomizeTrainerClassNames,
-        ShouldIncludeImportantTrainerNames = ShouldIncludeImportantTrainerNames,
-        TrainerHeldItemsAddPercent = TrainerHeldItemsAddPercent,
-        ShouldLimitHeldItemsToImportantTrainers = ShouldLimitHeldItemsToImportantTrainers,
-    };
+        get
+        {
+            return ShouldRandomizeTrainerNames || ShouldRandomizeTrainerClassNames;
+        }
+    }
+
+    partial void OnShouldRandomizeTrainerNamesChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowTrainerNamesOptions));
+    }
+
+    partial void OnShouldRandomizeTrainerClassNamesChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowTrainerNamesOptions));
+    }
+
+    private RandomizerSettings WithTrainerExtras(RandomizerSettings s)
+    {
+        return s with
+        {
+            TrainerExtraPokemon = TrainerExtraPokemon,
+            TrainerExtraPokemonImportant = TrainerExtraPokemonImportant,
+            TrainerForceFullyEvolvedLevel = TrainerForceFullyEvolvedLevel,
+            HasTrainerDoubleBattles = HasTrainerDoubleBattles,
+            ShouldRandomizeTrainerNames = ShouldRandomizeTrainerNames,
+            ShouldRandomizeTrainerClassNames = ShouldRandomizeTrainerClassNames,
+            ShouldIncludeImportantTrainerNames = ShouldIncludeImportantTrainerNames,
+            TrainerHeldItemsAddPercent = TrainerHeldItemsAddPercent,
+            ShouldLimitHeldItemsToImportantTrainers = ShouldLimitHeldItemsToImportantTrainers,
+        };
+    }
 
     private void LoadTrainerExtras(RandomizerSettings s)
     {

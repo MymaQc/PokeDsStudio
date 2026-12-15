@@ -32,26 +32,58 @@ public sealed class MapLayout
     public required bool[] Own { get; init; }
 
     /// <summary>Width of the area in tiles.</summary>
-    public int TilesWide => BlocksWide * BlockSize;
+    public int TilesWide
+    {
+        get
+        {
+            return BlocksWide * BlockSize;
+        }
+    }
 
     /// <summary>Height of the area in tiles.</summary>
-    public int TilesHigh => BlocksHigh * BlockSize;
+    public int TilesHigh
+    {
+        get
+        {
+            return BlocksHigh * BlockSize;
+        }
+    }
 
     /// <summary>Origin of the area in event coordinates (tiles from the matrix origin).</summary>
-    public int OriginX => BlockX * BlockSize;
+    public int OriginX
+    {
+        get
+        {
+            return BlockX * BlockSize;
+        }
+    }
 
     /// <summary>Y coordinate in tiles of the top edge of the area, in matrix coordinates.</summary>
-    public int OriginY => BlockY * BlockSize;
+    public int OriginY
+    {
+        get
+        {
+            return BlockY * BlockSize;
+        }
+    }
 
     /// <summary>Returns the terrain block number at a position of the area, in blocks, or -1 if empty.</summary>
-    public int MapAt(int bx, int by) => Matrix.MapAt(BlockX + bx, BlockY + by);
+    public int MapAt(int bx, int by)
+    {
+        return Matrix.MapAt(BlockX + bx, BlockY + by);
+    }
 
     /// <summary>True if the block at a position of the area belongs to the map itself.</summary>
-    public bool IsOwn(int bx, int by) => Own[by * BlocksWide + bx];
+    public bool IsOwn(int bx, int by)
+    {
+        return Own[by * BlocksWide + bx];
+    }
 
     /// <summary>True if the tile position, in matrix coordinates, is inside the area.</summary>
-    public bool Contains(int x, int y) =>
-        x >= OriginX && y >= OriginY && x < OriginX + TilesWide && y < OriginY + TilesHigh;
+    public bool Contains(int x, int y)
+    {
+        return x >= OriginX && y >= OriginY && x < OriginX + TilesWide && y < OriginY + TilesHigh;
+    }
 }
 
 /// <summary>
@@ -75,7 +107,13 @@ public sealed partial class MapWorld
     public IReadOnlyList<string> LocationNames { get; }
 
     /// <summary>Game generation of the ROM, 4 or 5.</summary>
-    public int Generation => _project.Game.Generation;
+    public int Generation
+    {
+        get
+        {
+            return _project.Game.Generation;
+        }
+    }
 
     /// <summary>Number of map event files.</summary>
     public int EventFileCount { get; }
@@ -93,8 +131,10 @@ public sealed partial class MapWorld
     }
 
     /// <summary>Returns true if the ROM has map events, matrices and terrain.</summary>
-    public static bool IsSupported(RomProject p) =>
-        p.Has(GameFile.MapEvents) && p.Has(GameFile.MapMatrices) && p.Has(GameFile.MapLand);
+    public static bool IsSupported(RomProject p)
+    {
+        return p.Has(GameFile.MapEvents) && p.Has(GameFile.MapMatrices) && p.Has(GameFile.MapLand);
+    }
 
     /// <summary>Maps of the ROM, or null if the game is not supported.</summary>
     public static MapWorld? Load(RomProject p)
@@ -109,12 +149,17 @@ public sealed partial class MapWorld
     }
 
     /// <summary>Returns the location name of a map header, or a placeholder if it is missing.</summary>
-    public string LocationName(MapHeader h) =>
-        h.LocationName >= 0 && h.LocationName < LocationNames.Count && LocationNames[h.LocationName].Trim() is { Length: > 0 } n
+    public string LocationName(MapHeader h)
+    {
+        return h.LocationName >= 0 && h.LocationName < LocationNames.Count && LocationNames[h.LocationName].Trim() is { Length: > 0 } n
             ? n : $"Lieu n°{h.LocationName}";
+    }
 
     /// <summary>Returns the header at an index, or null if out of range.</summary>
-    public MapHeader? Header(int index) => index >= 0 && index < Headers.Count ? Headers[index] : null;
+    public MapHeader? Header(int index)
+    {
+        return index >= 0 && index < Headers.Count ? Headers[index] : null;
+    }
 
     /// <summary>Returns the matrix at an index, cached, or null if out of range or unreadable.</summary>
     public MapMatrix? GetMatrix(int index)
@@ -173,11 +218,19 @@ public sealed partial class MapWorld
     }
 
     /// <summary>True if the event file differs from the original bytes.</summary>
-    public bool IsModified(int file) =>
-        _events.TryGetValue(file, out (MapEventFile File, byte[] Original) e) && !e.File.ToBytes().AsSpan().SequenceEqual(e.Original);
+    public bool IsModified(int file)
+    {
+        return _events.TryGetValue(file, out (MapEventFile File, byte[] Original) e) && !e.File.ToBytes().AsSpan().SequenceEqual(e.Original);
+    }
 
     /// <summary>Number of event files that were modified.</summary>
-    public int ModifiedCount => _events.Keys.Count(IsModified);
+    public int ModifiedCount
+    {
+        get
+        {
+            return _events.Keys.Count(IsModified);
+        }
+    }
 
     /// <summary>Rewrites the modified event files into the archive; returns their number.</summary>
     public int SaveEvents()
@@ -237,11 +290,16 @@ public sealed partial class MapWorld
     }
 
     /// <summary>Can another event of this type still be added to this file?</summary>
-    public bool CanAdd(int file, MapEventKind kind) =>
-        GetEvents(file) is { IsParsed: true } ev && ev.OfKind(kind).Count() < Math.Min(MaxPerMap(kind), ev.FormatLimit);
+    public bool CanAdd(int file, MapEventKind kind)
+    {
+        return GetEvents(file) is { IsParsed: true } ev && ev.OfKind(kind).Count() < Math.Min(MaxPerMap(kind), ev.FormatLimit);
+    }
 
     /// <summary>Map headers that use this event file.</summary>
-    private HashSet<int> HeadersUsing(int file) => Headers.Where(h => h.EventFile == file).Select(h => h.Index).ToHashSet();
+    private HashSet<int> HeadersUsing(int file)
+    {
+        return Headers.Where(h => h.EventFile == file).Select(h => h.Index).ToHashSet();
+    }
 
     /// <summary>Warps (of all maps) whose arrival is warp <paramref name="warpIndex"/> of this file.</summary>
     public List<(int File, MapEvent Warp)> IncomingWarps(int file, int warpIndex)

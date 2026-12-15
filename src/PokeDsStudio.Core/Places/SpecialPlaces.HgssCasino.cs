@@ -80,7 +80,10 @@ public sealed partial class SpecialPlaces
     {
         IReadOnlyList<ScriptCommand> c = s.Commands;
         var at = Enumerable.Range(0, c.Count).ToDictionary(i => c[i].Offset);
-        int Target(int i) => c[i].ParamOffsets[^1] + 4 + s.ReadParam(c[i], c[i].ParamSizes.Length - 1);
+        int Target(int i)
+        {
+            return c[i].ParamOffsets[^1] + 4 + s.ReadParam(c[i], c[i].ParamSizes.Length - 1);
+        }
 
         // Menus: choice no. k → text, then "if the choice is k, go to…".
         var lines = new Dictionary<int, (int Line, int Menu)>();
@@ -98,7 +101,7 @@ public sealed partial class SpecialPlaces
                 menu[s.ReadParam(c[i], 2)] = s.ReadParam(c[i], 0);
             }
             else if (c[i].Opcode == CCompare && s.ReadParam(c[i], 0) == ChoiceVar && c[i + 1].Opcode == CJumpIf
-                     && menu.TryGetValue(s.ReadParam(c[i], 1), out int line))
+                && menu.TryGetValue(s.ReadParam(c[i], 1), out int line))
             {
                 lines.TryAdd(Target(i + 1), (line, menuNumber));
             }
@@ -298,13 +301,18 @@ public sealed partial class SpecialPlaces
     }
 
     /// <summary>Name shown in the menu: the Pokémon, the item or, for a TM, its move.</summary>
-    private static string? PrizeName(RomProject p, PlaceField what) => (what.Kind == PlaceFieldKind.Species
-        ? p.PokemonNames.ElementAtOrDefault(what.Value)
-        : MachineMove(p, what.Value) is { } move ? p.MoveNames.ElementAtOrDefault(move) : p.ItemNames.ElementAtOrDefault(what.Value)) is { Length: > 0 } n
-        ? Clean(n) : null;
+    private static string? PrizeName(RomProject p, PlaceField what)
+    {
+        return (what.Kind == PlaceFieldKind.Species
+            ? p.PokemonNames.ElementAtOrDefault(what.Value)
+            : MachineMove(p, what.Value) is { } move ? p.MoveNames.ElementAtOrDefault(move) : p.ItemNames.ElementAtOrDefault(what.Value)) is { Length: > 0 } n
+            ? Clean(n) : null;
+    }
 
-    private static int? MachineMove(RomProject p, int item) =>
-        item is >= 328 and <= 427 && p.LoadMachines() is { } m && item - 328 < m.Count ? m.Moves[item - 328] : null;
+    private static int? MachineMove(RomProject p, int item)
+    {
+        return item is >= 328 and <= 427 && p.LoadMachines() is { } m && item - 328 < m.Count ? m.Moves[item - 328] : null;
+    }
 
     /// <summary>HGSS: after a change to the TMs, the Game Corner menus mention the new move of the TMs to
     /// win.</summary>

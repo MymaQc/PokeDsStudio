@@ -44,7 +44,13 @@ public sealed class TrainerPokemon
     public ushort Extra { get; set; }
 
     /// <summary>IVs value from 0 to 31, derived from the difficulty byte.</summary>
-    public int Ivs => Difficulty * 31 / 255;
+    public int Ivs
+    {
+        get
+        {
+            return Difficulty * 31 / 255;
+        }
+    }
 
     /// <summary>Returns an independent copy of the Pokémon.</summary>
     public TrainerPokemon Clone()
@@ -89,7 +95,13 @@ public sealed class Trainer
     public GameInfo Game { get; }
 
     /// <summary>Game generation, 4 or 5.</summary>
-    public int Generation => Game.Generation;
+    public int Generation
+    {
+        get
+        {
+            return Game.Generation;
+        }
+    }
 
     /// <summary>True if the team has custom moves.</summary>
     public bool HasMoves { get; set; }
@@ -132,10 +144,18 @@ public sealed class Trainer
     }
 
     /// <summary>Platinum and HGSS add a u16 (Ball Capsule seal) to each Pokémon.</summary>
-    private bool HasSealField => Generation == 4 && Game.Family != GameFamily.DiamondPearl;
+    private bool HasSealField
+    {
+        get
+        {
+            return Generation == 4 && Game.Family != GameFamily.DiamondPearl;
+        }
+    }
 
-    private int EntrySize(bool hasMoves, bool hasItems) =>
-        (Generation == 4 ? 6 + (HasSealField ? 2 : 0) : 8) + (hasItems ? 2 : 0) + (hasMoves ? 8 : 0);
+    private int EntrySize(bool hasMoves, bool hasItems)
+    {
+        return (Generation == 4 ? 6 + (HasSealField ? 2 : 0) : 8) + (hasItems ? 2 : 0) + (hasMoves ? 8 : 0);
+    }
 
     /// <summary>Parses a trainer from its data record and team record, and keeps a short dummy entry as is.</summary>
     public static Trainer Read(GameInfo game, int index, ReadOnlySpan<byte> data, ReadOnlySpan<byte> team)

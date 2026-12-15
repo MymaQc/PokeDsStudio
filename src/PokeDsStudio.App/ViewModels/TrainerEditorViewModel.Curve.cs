@@ -23,26 +23,50 @@ public partial class TrainerEditorViewModel
     [ObservableProperty] private IReadOnlyList<CurveRow> _curveRows = [];
     [ObservableProperty] private string _curveMessage = "";
 
-    private bool HasAdjustment => CurveStartPercent != 100 || CurveEndPercent != 100;
+    private bool HasAdjustment
+    {
+        get
+        {
+            return CurveStartPercent != 100 || CurveEndPercent != 100;
+        }
+    }
 
     /// <summary>Choosing a trainer goes back to their record.</summary>
     partial void OnSelectedChanged(TrainerEntryViewModel? value)
     {
         if (value is not null)
+        {
             ShowCurve = false;
+        }
+
         RefreshSprites();
     }
 
     partial void OnShowCurveChanged(bool value)
     {
         if (value)
+        {
             RefreshCurve();
+        }
     }
 
-    partial void OnCurveStartPercentChanged(int value) => RefreshCurve();
-    partial void OnCurveEndPercentChanged(int value) => RefreshCurve();
+    partial void OnCurveStartPercentChanged(int value)
+    {
+        RefreshCurve();
+    }
 
-    private List<Trainer> AllTrainers => _all.Select(e => e.Data).ToList();
+    partial void OnCurveEndPercentChanged(int value)
+    {
+        RefreshCurve();
+    }
+
+    private List<Trainer> AllTrainers
+    {
+        get
+        {
+            return _all.Select(e => e.Data).ToList();
+        }
+    }
 
     private void RefreshCurve()
     {
@@ -61,11 +85,19 @@ public partial class TrainerEditorViewModel
             Level(s.AverageLevel, after?[i].AverageLevel, "0.#"), Level(s.BossLevel, after?[i].BossLevel, "0"))).ToList();
         ApplyCurveCommand.NotifyCanExecuteChanged();
 
-        static string Level(double now, double? after, string format) =>
-            now <= 0 ? "—" : after is { } a && Math.Abs(a - now) > 0.04 ? $"{now.ToString(format)} → {a.ToString(format)}" : now.ToString(format);
+        static string Level(double now, double? after, string format)
+        {
+            return now <= 0 ? "—" : after is { } a && Math.Abs(a - now) > 0.04 ? $"{now.ToString(format)} → {a.ToString(format)}" : now.ToString(format);
+        }
     }
 
-    private bool CanApplyCurve => HasAdjustment;
+    private bool CanApplyCurve
+    {
+        get
+        {
+            return HasAdjustment;
+        }
+    }
 
     [RelayCommand(CanExecute = nameof(CanApplyCurve))]
     private void ApplyCurve()
@@ -80,7 +112,13 @@ public partial class TrainerEditorViewModel
         UndoCurveCommand.NotifyCanExecuteChanged();
     }
 
-    private bool CanUndoCurve => _levelsBefore is not null;
+    private bool CanUndoCurve
+    {
+        get
+        {
+            return _levelsBefore is not null;
+        }
+    }
 
     [RelayCommand(CanExecute = nameof(CanUndoCurve))]
     private void UndoCurve()
@@ -134,5 +172,8 @@ public partial class TrainerEntryViewModel
 
 public partial class TrainerPokemonViewModel
 {
-    internal void RefreshLevel() => OnPropertyChanged(nameof(Level));
+    internal void RefreshLevel()
+    {
+        OnPropertyChanged(nameof(Level));
+    }
 }

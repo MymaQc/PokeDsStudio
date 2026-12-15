@@ -67,33 +67,36 @@ public sealed class TrainerRoles
     }
 
     /// <summary>Classes of important trainers and of partners (0 and 1 = the player, always partners).</summary>
-    public static (HashSet<int> Important, HashSet<int> Partners) ClassTables(GameFamily family) => family switch
+    public static (HashSet<int> Important, HashSet<int> Partners) ClassTables(GameFamily family)
     {
-        // Gym Leaders 62, 64, 74-79; Elite Four 65-68; Champion 69; rival 63; commanders 72, 87, 88; Cyrus 86;
-        // Tower Tycoon 97. Partners of two-player battles (90-94) and the Professor's assistant (95, 96).
-        GameFamily.DiamondPearl or GameFamily.Platinum => (
-            [62, 63, 64, 65, 66, 67, 68, 69, 72, 74, 75, 76, 77, 78, 79, 86, 87, 88, 97],
-            [0, 1, 90, 91, 92, 93, 94, 95, 96]),
-        // Johto/Kanto Gym Leaders 66-76, 98, 103-108, 110; Elite Four 87-89, 112; Lance 86; rival 23; Red 109;
-        // Team Rocket Executives 114, 116-118; Giovanni 124; Battle Frontier Brains 97, 99-102.
-        // Partners: 90-94, Lance as partner (123).
-        GameFamily.HeartGoldSoulSilver => (
-            [23, 66, 67, 70, 72, 73, 74, 75, 76, 86, 87, 88, 89, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107,
-             108, 109, 110, 112, 114, 116, 117, 118, 124],
-            [0, 1, 90, 91, 92, 93, 94, 123]),
-        // Gym Leaders 10-12, 19-23, 54-56; Elite Four 78-81; Champion 89; Cheren 37, Bianca 38; N 40, 47, 101;
-        // Ghetis 82; Subway Bosses 88, 102; Cynthia 100.
-        GameFamily.BlackWhite => (
-            [10, 11, 12, 19, 20, 21, 22, 23, 37, 38, 40, 47, 54, 55, 56, 78, 79, 80, 81, 82, 88, 89, 100, 101, 102],
-            [0, 1]),
-        // Gym Leaders 112-119; Elite Four 78-81; Champion 193; rival 145; Bianca 38, Cheren 197; N 40; Ghetis 189;
-        // Colress 186, 195, 235; Carmine 191; Shadow Triad 192; Rood 190; Cilan/Chili/Cress 10-12; Alder 89;
-        // Cynthia 100; Subway Bosses 155, 165; Benga 227.
-        _ => (
-            [10, 11, 12, 38, 40, 78, 79, 80, 81, 89, 100, 112, 113, 114, 115, 116, 117, 118, 119, 145, 155, 165, 186,
-             189, 190, 191, 192, 193, 195, 197, 227, 235],
-            [0, 1]),
-    };
+        return family switch
+        {
+            // Gym Leaders 62, 64, 74-79; Elite Four 65-68; Champion 69; rival 63; commanders 72, 87, 88; Cyrus 86;
+            // Tower Tycoon 97. Partners of two-player battles (90-94) and the Professor's assistant (95, 96).
+            GameFamily.DiamondPearl or GameFamily.Platinum => (
+                [62, 63, 64, 65, 66, 67, 68, 69, 72, 74, 75, 76, 77, 78, 79, 86, 87, 88, 97],
+                [0, 1, 90, 91, 92, 93, 94, 95, 96]),
+            // Johto/Kanto Gym Leaders 66-76, 98, 103-108, 110; Elite Four 87-89, 112; Lance 86; rival 23; Red 109;
+            // Team Rocket Executives 114, 116-118; Giovanni 124; Battle Frontier Brains 97, 99-102.
+            // Partners: 90-94, Lance as partner (123).
+            GameFamily.HeartGoldSoulSilver => (
+                [23, 66, 67, 70, 72, 73, 74, 75, 76, 86, 87, 88, 89, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107,
+                    108, 109, 110, 112, 114, 116, 117, 118, 124],
+                [0, 1, 90, 91, 92, 93, 94, 123]),
+            // Gym Leaders 10-12, 19-23, 54-56; Elite Four 78-81; Champion 89; Cheren 37, Bianca 38; N 40, 47, 101;
+            // Ghetis 82; Subway Bosses 88, 102; Cynthia 100.
+            GameFamily.BlackWhite => (
+                [10, 11, 12, 19, 20, 21, 22, 23, 37, 38, 40, 47, 54, 55, 56, 78, 79, 80, 81, 82, 88, 89, 100, 101, 102],
+                [0, 1]),
+            // Gym Leaders 112-119; Elite Four 78-81; Champion 193; rival 145; Bianca 38, Cheren 197; N 40; Ghetis 189;
+            // Colress 186, 195, 235; Carmine 191; Shadow Triad 192; Rood 190; Cilan/Chili/Cress 10-12; Alder 89;
+            // Cynthia 100; Subway Bosses 155, 165; Benga 227.
+            _ => (
+                [10, 11, 12, 38, 40, 78, 79, 80, 81, 89, 100, 112, 113, 114, 115, 116, 117, 118, 119, 145, 155, 165, 186,
+                    189, 190, 191, 192, 193, 195, 197, 227, 235],
+                [0, 1]),
+        };
+    }
 
     /// <summary>
     /// Trainers of multi battles (trainer no., identical in all languages): "always" (the
@@ -113,15 +116,24 @@ public sealed class TrainerRoles
         switch (game.Family)
         {
             case GameFamily.DiamondPearl:
+            {
                 return (dpAlways, dpPotential);
+            }
             case GameFamily.Platinum:
+            {
                 dpAlways.UnionWith([921, 922]);
                 return (dpAlways, dpPotential);
+            }
             case GameFamily.HeartGoldSoulSilver:
+            {
                 return ([120, 354, 355, 417, 479, 499, 679, 680, 733, 734], [147, 151, 423, 564, 567, 575, 576, 577, 579]);
+            }
             case GameFamily.BlackWhite:
+            {
                 return ([62, 63, 401, 402], []);
+            }
             default:
+            {
                 bool isBlack2 = game.Version == GameVersion.Black2;
                 HashSet<int> always =
                 [
@@ -140,11 +152,15 @@ public sealed class TrainerRoles
                 }
 
                 return (always, potential);
+            }
         }
     }
 
     /// <summary>Returns the trainer class number of a trainer, or -1 if unknown.</summary>
-    public int ClassOf(int trainer) => _classOf.TryGetValue(trainer, out int c) ? c : -1;
+    public int ClassOf(int trainer)
+    {
+        return _classOf.TryGetValue(trainer, out int c) ? c : -1;
+    }
 
     /// <summary>Returns the role of a trainer, such as partner or important trainer.</summary>
     public TrainerRole RoleOf(int trainer)
@@ -164,15 +180,27 @@ public sealed class TrainerRoles
     }
 
     /// <summary>True if the trainer class is considered important, such as a Gym Leader or Elite Four member.</summary>
-    public bool IsImportantClass(int cls) => _importantClasses.Contains(cls);
+    public bool IsImportantClass(int cls)
+    {
+        return _importantClasses.Contains(cls);
+    }
 
     /// <summary>True if the trainer class is one of an ally who fights beside the player.</summary>
-    public bool IsPartnerClass(int cls) => _partnerClasses.Contains(cls);
+    public bool IsPartnerClass(int cls)
+    {
+        return _partnerClasses.Contains(cls);
+    }
 
     /// <summary>The trainer fights alongside another opposing trainer (always or sometimes): at most 3
     /// Pokémon.</summary>
-    public bool IsMultiBattle(int trainer) => _alwaysMulti.Contains(trainer) || _potentialMulti.Contains(trainer);
+    public bool IsMultiBattle(int trainer)
+    {
+        return _alwaysMulti.Contains(trainer) || _potentialMulti.Contains(trainer);
+    }
 
     /// <summary>The trainer always fights alongside another trainer (scripted battle).</summary>
-    public bool IsAlwaysMultiBattle(int trainer) => _alwaysMulti.Contains(trainer);
+    public bool IsAlwaysMultiBattle(int trainer)
+    {
+        return _alwaysMulti.Contains(trainer);
+    }
 }

@@ -22,7 +22,11 @@ public class TradeTutorTests
             raw[i] = (byte)(0xA0 + i);
         }
 
-        void W(int o, uint v) => BinaryPrimitives.WriteUInt32LittleEndian(raw.AsSpan(o), v);
+        void W(int o, uint v)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(raw.AsSpan(o), v);
+        }
+
         W(0x00, 95);
         W(0x04, 31);
         W(0x20, 48926);
@@ -52,7 +56,11 @@ public class TradeTutorTests
     public void Gen5TradeFieldsAndRoundTrip()
     {
         byte[] raw = new byte[InGameTrade.SizeGen5];
-        void W(int o, uint v) => BinaryPrimitives.WriteUInt32LittleEndian(raw.AsSpan(o), v);
+        void W(int o, uint v)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(raw.AsSpan(o), v);
+        }
+
         W(0x00, 7);
         W(0x04, 548);
         W(0x0C, 15);
@@ -82,8 +90,10 @@ public class TradeTutorTests
     [Theory]
     [InlineData(4040, 52, 8)]   // HGSS: 505 records × 8 bytes
     [InlineData(1000, 52, 0)]   // no plausible size
-    public void Gen4CompatibilityEntrySize(int length, int moves, int expected) =>
+    public void Gen4CompatibilityEntrySize(int length, int moves, int expected)
+    {
         Assert.Equal(expected, MoveTutorData.Gen4EntrySize(length, moves));
+    }
 
     // ------------------------------------------------------------------ Real ROMs
 
@@ -99,7 +109,13 @@ public class TradeTutorTests
         return TestRoms.Accept(path);
     }
 
-    public static TheoryData<string> Roms => new() { "diamond", "pearl", "heartgold", "soulsilver", "black", "white", "black2" };
+    public static TheoryData<string> Roms
+    {
+        get
+        {
+            return new() { "diamond", "pearl", "heartgold", "soulsilver", "black", "white", "black2" };
+        }
+    }
 
     [Theory]
     [MemberData(nameof(Roms))]

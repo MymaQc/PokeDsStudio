@@ -31,17 +31,31 @@ public sealed class MapMatrix
     public int[]? Headers { get; private init; }
 
     /// <summary>True if the matrix has a header number for each block.</summary>
-    public bool HasHeaders => Headers is not null;
+    public bool HasHeaders
+    {
+        get
+        {
+            return Headers is not null;
+        }
+    }
 
     /// <summary>Returns the terrain block number at a grid position, or -1 if empty or out of range.</summary>
-    public int MapAt(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height ? Maps[y * Width + x] : -1;
+    public int MapAt(int x, int y)
+    {
+        return x >= 0 && y >= 0 && x < Width && y < Height ? Maps[y * Width + x] : -1;
+    }
 
     /// <summary>Returns the map header number at a grid position, or -1 if there is none or out of range.</summary>
-    public int HeaderAt(int x, int y) =>
-        Headers is not null && x >= 0 && y >= 0 && x < Width && y < Height ? Headers[y * Width + x] : -1;
+    public int HeaderAt(int x, int y)
+    {
+        return Headers is not null && x >= 0 && y >= 0 && x < Width && y < Height ? Headers[y * Width + x] : -1;
+    }
 
     /// <summary>Parses a map matrix file of the given generation.</summary>
-    public static MapMatrix Parse(byte[] d, int generation) => generation == 5 ? ParseGen5(d) : ParseGen4(d);
+    public static MapMatrix Parse(byte[] d, int generation)
+    {
+        return generation == 5 ? ParseGen5(d) : ParseGen4(d);
+    }
 
     private static MapMatrix ParseGen4(byte[] d)
     {
@@ -126,5 +140,8 @@ public sealed class MapMatrix
         return new MapMatrix { Width = w, Height = h, Maps = maps, Headers = headers };
     }
 
-    private static int U16(byte[] d, int o) => BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(o));
+    private static int U16(byte[] d, int o)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(o));
+    }
 }

@@ -10,7 +10,10 @@ namespace PokeDsStudio.Tests;
 /// <summary>Trainer format: tests on synthetic data (always active).</summary>
 public class TrainerTests
 {
-    private static GameInfo Game(string code) => GameDetector.Detect(code)!;
+    private static GameInfo Game(string code)
+    {
+        return GameDetector.Detect(code)!;
+    }
 
     private static readonly GameInfo s_diamond = Game("ADAE");
     private static readonly GameInfo s_heartGold = Game("IPKE");
@@ -177,24 +180,36 @@ public class RealRomTrainerTests
         }
     }
 
-    public static TheoryData<string, int, string, int[], int[]> Leaders => new()
+    public static TheoryData<string, int, string, int[], int[]> Leaders
     {
-        // ROM, no. of the first Gym Leader, name, species, levels
-        { "diamond", 246, "Roark", [74, 95, 408], [12, 12, 14] },
-        { "pearl", 246, "Roark", [74, 95, 408], [12, 12, 14] },
-        { "platinum", 246, "Roark", [74, 95, 408], [12, 12, 14] },
-        { "heartgold", 20, "Falkner", [16, 17], [9, 13] },
-        { "soulsilver", 20, "Falkner", [16, 17], [9, 13] },
-        { "black", 12, "Cilan", [506, 511], [12, 14] },
-        { "white", 12, "Cilan", [506, 511], [12, 14] },
-        { "black2", 156, "Cheren", [504, 506], [11, 13] },
-        { "white2", 156, "Cheren", [504, 506], [11, 13] },
-    };
+        get
+        {
+            return new()
+            {
+                // ROM, no. of the first Gym Leader, name, species, levels
+                { "diamond", 246, "Roark", [74, 95, 408], [12, 12, 14] },
+                { "pearl", 246, "Roark", [74, 95, 408], [12, 12, 14] },
+                { "platinum", 246, "Roark", [74, 95, 408], [12, 12, 14] },
+                { "heartgold", 20, "Falkner", [16, 17], [9, 13] },
+                { "soulsilver", 20, "Falkner", [16, 17], [9, 13] },
+                { "black", 12, "Cilan", [506, 511], [12, 14] },
+                { "white", 12, "Cilan", [506, 511], [12, 14] },
+                { "black2", 156, "Cheren", [504, 506], [11, 13] },
+                { "white2", 156, "Cheren", [504, 506], [11, 13] },
+            };
+        }
+    }
 
-    public static TheoryData<string> Roms => new()
+    public static TheoryData<string> Roms
     {
-        "diamond", "pearl", "platinum", "heartgold", "soulsilver", "black", "white", "black2", "white2",
-    };
+        get
+        {
+            return new()
+            {
+                "diamond", "pearl", "platinum", "heartgold", "soulsilver", "black", "white", "black2", "white2",
+            };
+        }
+    }
 
     [Theory]
     [MemberData(nameof(Roms))]

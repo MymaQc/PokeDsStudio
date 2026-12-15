@@ -160,8 +160,15 @@ public static class StillAnimation
         return d;
     }
 
-    private static void U16(byte[] d, int body, int v) => BinaryPrimitives.WriteUInt16LittleEndian(d.AsSpan(0x18 + body), (ushort)v);
-    private static void U32(byte[] d, int body, int v) => BinaryPrimitives.WriteInt32LittleEndian(d.AsSpan(0x18 + body), v);
+    private static void U16(byte[] d, int body, int v)
+    {
+        BinaryPrimitives.WriteUInt16LittleEndian(d.AsSpan(0x18 + body), (ushort)v);
+    }
+
+    private static void U32(byte[] d, int body, int v)
+    {
+        BinaryPrimitives.WriteInt32LittleEndian(d.AsSpan(0x18 + body), v);
+    }
 
     private static byte[] Cells(List<(int X, int Y, int W, int H)> pieces, int x0, int y0, int tilesWide, int width)
     {

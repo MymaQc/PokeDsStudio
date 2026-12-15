@@ -20,7 +20,13 @@ namespace PokeDsStudio.Core.Pokemon;
 public sealed record StarterLocation(int? Overlay, int Offset, int Size = 4, int? Script = null, int Slot = -1)
 {
     /// <summary>True if the location holds all three starters, false if it holds a single one.</summary>
-    public bool IsTrio => Slot < 0;
+    public bool IsTrio
+    {
+        get
+        {
+            return Slot < 0;
+        }
+    }
 }
 
 /// <summary>
@@ -40,15 +46,21 @@ public static class Starters
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<RomProject, List<StarterLocation>> s_cache = new();
 
     /// <summary>Returns the National Dex numbers of the original three starters of the game family.</summary>
-    public static int[] Originals(GameFamily family) => family switch
+    public static int[] Originals(GameFamily family)
     {
-        GameFamily.DiamondPearl or GameFamily.Platinum => [387, 390, 393],
-        GameFamily.HeartGoldSoulSilver => [152, 155, 158],
-        _ => [495, 498, 501],
-    };
+        return family switch
+        {
+            GameFamily.DiamondPearl or GameFamily.Platinum => [387, 390, 393],
+            GameFamily.HeartGoldSoulSilver => [152, 155, 158],
+            _ => [495, 498, 501],
+        };
+    }
 
     /// <summary>Returns true if at least one location holding all three starters is found.</summary>
-    public static bool IsSupported(RomProject p) => FindLocations(p).Any(l => l.IsTrio);
+    public static bool IsSupported(RomProject p)
+    {
+        return FindLocations(p).Any(l => l.IsTrio);
+    }
 
     /// <summary>Locations found (cached: after modification, the original pattern no longer exists).</summary>
     public static IReadOnlyList<StarterLocation> FindLocations(RomProject p)
@@ -88,7 +100,11 @@ public static class Starters
 
     private static IEnumerable<int> FindTrio(byte[] data, int[] trio, int size)
     {
-        uint Read(int o) => size == 4 ? BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(o)) : BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(o));
+        uint Read(int o)
+        {
+            return size == 4 ? BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(o)) : BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(o));
+        }
+
         for (int o = 0; o + 3 * size <= data.Length; o += size)
         {
             if (Read(o) == trio[0] && Read(o + size) == trio[1] && Read(o + 2 * size) == trio[2])
@@ -173,14 +189,19 @@ public static class Starters
         }
     }
 
-    private static byte[] DataOf(RomProject p, StarterLocation loc) =>
-        loc.Script is { } f ? p.GetNarc(GameFile.Scripts)[f]
-        : loc.Overlay is { } ov ? p.Rom.GetOverlay(ov)
-        : p.GetArm9View();
+    private static byte[] DataOf(RomProject p, StarterLocation loc)
+    {
+        return loc.Script is { } f ? p.GetNarc(GameFile.Scripts)[f]
+            : loc.Overlay is { } ov ? p.Rom.GetOverlay(ov)
+            : p.GetArm9View();
+    }
 
-    private static int Read(byte[] data, int offset, int size) => size == 4
-        ? (int)BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset))
-        : BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset));
+    private static int Read(byte[] data, int offset, int size)
+    {
+        return size == 4
+            ? (int)BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset))
+            : BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset));
+    }
 
     private static void Write(byte[] data, int offset, int size, int value)
     {
@@ -271,12 +292,15 @@ public static class Starters
 
     /// <summary>NARC of the choice screen graphics (96x96 images and palettes of the 3 starters): same structure in BW
     /// and B2W2.</summary>
-    private static string? SelectionGraphicsPath(GameFamily family) => family switch
+    private static string? SelectionGraphicsPath(GameFamily family)
     {
-        GameFamily.BlackWhite => "a/2/0/5",
-        GameFamily.Black2White2 => "a/2/0/2",
-        _ => null,
-    };
+        return family switch
+        {
+            GameFamily.BlackWhite => "a/2/0/5",
+            GameFamily.Black2White2 => "a/2/0/2",
+            _ => null,
+        };
+    }
 
     /// <summary>
     /// Gen 5: the choice screen shows the hovered starter from copies of its sprites (NARC a/2/0/5 in BW, a/2/0/2 in
@@ -297,9 +321,15 @@ public static class Starters
             return;
         }
 
-        static byte[] Unpack(byte[] f) =>
-            f.Length > 4 && f[0] is 0x10 or 0x11 ? PokeDsStudio.Nds.Compression.Lz.Decompress(f) : f;
-        static bool Is(byte[] f, string magic) => f.Length > 0x30 && System.Text.Encoding.ASCII.GetString(f, 0, 4) == magic;
+        static byte[] Unpack(byte[] f)
+        {
+            return f.Length > 4 && f[0] is 0x10 or 0x11 ? PokeDsStudio.Nds.Compression.Lz.Decompress(f) : f;
+        }
+
+        static bool Is(byte[] f, string magic)
+        {
+            return f.Length > 0x30 && System.Text.Encoding.ASCII.GetString(f, 0, 4) == magic;
+        }
 
         for (int i = 0; i < 3; i++)
         {
@@ -339,7 +369,10 @@ public static class Starters
 
         p.Rom.SetFile(path, narc.ToBytes());
 
-        static int Dim(int channel) => (int)Math.Round(channel * 0.13);
+        static int Dim(int channel)
+        {
+            return (int)Math.Round(channel * 0.13);
+        }
     }
 
     /// <summary>
@@ -562,8 +595,10 @@ public static class Starters
         }
     }
 
-    private static bool Contains(string text, string value) =>
-        value.Length > 0 && text.Contains(value, StringComparison.OrdinalIgnoreCase);
+    private static bool Contains(string text, string value)
+    {
+        return value.Length > 0 && text.Contains(value, StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>Replaces ignoring case, following the style of the occurrence (UPPERCASE or lowercase).</summary>
     /// <summary>"MR. MIME" → "Mr. Mime", "HO-OH" → "Ho-Oh".</summary>
@@ -599,7 +634,7 @@ public static class Starters
                 : match.Where(char.IsLetter).All(char.IsLower) ? newValue.ToLowerInvariant()
                 // "Fire" replaced by a game value in UPPERCASE ("DRAGON"): "Dragon".
                 : char.IsUpper(match.FirstOrDefault(char.IsLetter)) && newValue.Any(char.IsLetter)
-                  && newValue.Where(char.IsLetter).All(char.IsUpper) ? TitleCase(newValue)
+                && newValue.Where(char.IsLetter).All(char.IsUpper) ? TitleCase(newValue)
                 : newValue; // mixed case: the game value is already correctly written
             sb.Append(text, start, i - start).Append(replacement);
             start = i + oldValue.Length;

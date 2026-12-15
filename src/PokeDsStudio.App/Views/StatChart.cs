@@ -14,15 +14,30 @@ public sealed class SeriesSwatch : Control
 
     public int Slot
     {
-        get => GetValue(SlotProperty);
-        set => SetValue(SlotProperty, value);
+        get
+        {
+            return GetValue(SlotProperty);
+        }
+        set
+        {
+            SetValue(SlotProperty, value);
+        }
     }
 
-    static SeriesSwatch() => AffectsRender<SeriesSwatch>(SlotProperty);
-    public SeriesSwatch() => ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+    static SeriesSwatch()
+    {
+        AffectsRender<SeriesSwatch>(SlotProperty);
+    }
 
-    public override void Render(DrawingContext ctx) =>
+    public SeriesSwatch()
+    {
+        ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+    }
+
+    public override void Render(DrawingContext ctx)
+    {
         ctx.DrawRectangle(StatChart.ColorOf(Slot, ActualThemeVariant == ThemeVariant.Dark), null, new Rect(Bounds.Size), 3, 3);
+    }
 }
 
 /// <summary>A Pokémon in the chart: its slot (0 to 2, which determines its color), its name and its six
@@ -40,8 +55,14 @@ public sealed class StatChart : Control
 
     public IReadOnlyList<StatSeries>? Series
     {
-        get => GetValue(SeriesProperty);
-        set => SetValue(SeriesProperty, value);
+        get
+        {
+            return GetValue(SeriesProperty);
+        }
+        set
+        {
+            SetValue(SeriesProperty, value);
+        }
     }
 
     public static readonly string[] StatNames = ["PV", "Attaque", "Défense", "Att. Spé.", "Déf. Spé.", "Vitesse"];
@@ -49,7 +70,10 @@ public sealed class StatChart : Control
     private static readonly string[] s_light = ["#257de0", "#f47230", "#00b894"];
     private static readonly string[] s_dark = ["#338ced", "#e76624", "#00a888"];
 
-    public static IBrush ColorOf(int slot, bool isDark) => Brush((isDark ? s_dark : s_light)[slot]);
+    public static IBrush ColorOf(int slot, bool isDark)
+    {
+        return Brush((isDark ? s_dark : s_light)[slot]);
+    }
 
     private const double Left = 76;
     private const double Right = 16;
@@ -65,13 +89,31 @@ public sealed class StatChart : Control
         AffectsMeasure<StatChart>(SeriesProperty);
     }
 
-    public StatChart() => ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+    public StatChart()
+    {
+        ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+    }
 
-    private int Count => Math.Max(1, Series?.Count ?? 0);
-    private double GroupHeight => Count * Bar + (Count - 1) * Gap + GroupGap;
+    private int Count
+    {
+        get
+        {
+            return Math.Max(1, Series?.Count ?? 0);
+        }
+    }
 
-    protected override Size MeasureOverride(Size availableSize) =>
-        new(double.IsInfinity(availableSize.Width) ? 600 : availableSize.Width, StatNames.Length * GroupHeight + Bottom);
+    private double GroupHeight
+    {
+        get
+        {
+            return Count * Bar + (Count - 1) * Gap + GroupGap;
+        }
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        return new(double.IsInfinity(availableSize.Width) ? 600 : availableSize.Width, StatNames.Length * GroupHeight + Bottom);
+    }
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
@@ -112,7 +154,10 @@ public sealed class StatChart : Control
         var grid = new Pen(Brush(isDark ? "#3C3C42" : "#E1E1E6"));
         double plot = Bounds.Width - Left - Right;
         double bottom = StatNames.Length * GroupHeight;
-        double X(double v) => Left + plot * v / 255;
+        double X(double v)
+        {
+            return Left + plot * v / 255;
+        }
 
         if (_hover >= 0)
         {
@@ -167,9 +212,14 @@ public sealed class StatChart : Control
         }
     }
 
-    private static SolidColorBrush Brush(string color) => new(Color.Parse(color));
+    private static SolidColorBrush Brush(string color)
+    {
+        return new(Color.Parse(color));
+    }
 
-    private static FormattedText Text(string s, IBrush brush, bool isBold = false) =>
-        new(s, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+    private static FormattedText Text(string s, IBrush brush, bool isBold = false)
+    {
+        return new(s, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
             new Typeface(FontFamily.Default, FontStyle.Normal, isBold ? FontWeight.SemiBold : FontWeight.Normal), 12, brush);
+    }
 }

@@ -63,48 +63,75 @@ public enum GameLanguage
 public sealed record GameInfo(GameVersion Version, GameLanguage Language, string GameCode, byte Revision)
 {
     /// <summary>Game family of the version.</summary>
-    public GameFamily Family => Version switch
+    public GameFamily Family
     {
-        GameVersion.Diamond or GameVersion.Pearl => GameFamily.DiamondPearl,
-        GameVersion.Platinum => GameFamily.Platinum,
-        GameVersion.HeartGold or GameVersion.SoulSilver => GameFamily.HeartGoldSoulSilver,
-        GameVersion.Black or GameVersion.White => GameFamily.BlackWhite,
-        _ => GameFamily.Black2White2,
-    };
+        get
+        {
+            return Version switch
+            {
+                GameVersion.Diamond or GameVersion.Pearl => GameFamily.DiamondPearl,
+                GameVersion.Platinum => GameFamily.Platinum,
+                GameVersion.HeartGold or GameVersion.SoulSilver => GameFamily.HeartGoldSoulSilver,
+                GameVersion.Black or GameVersion.White => GameFamily.BlackWhite,
+                _ => GameFamily.Black2White2,
+            };
+        }
+    }
 
     /// <summary>Game generation, 5 for Black, White, Black 2 and White 2, otherwise 4.</summary>
-    public int Generation => Family is GameFamily.BlackWhite or GameFamily.Black2White2 ? 5 : 4;
+    public int Generation
+    {
+        get
+        {
+            return Family is GameFamily.BlackWhite or GameFamily.Black2White2 ? 5 : 4;
+        }
+    }
 
     /// <summary>French display name of the game version.</summary>
-    public string DisplayName => Version switch
+    public string DisplayName
     {
-        GameVersion.Diamond => "Pokémon Diamant",
-        GameVersion.Pearl => "Pokémon Perle",
-        GameVersion.Platinum => "Pokémon Platine",
-        GameVersion.HeartGold => "Pokémon Or HeartGold",
-        GameVersion.SoulSilver => "Pokémon Argent SoulSilver",
-        GameVersion.Black => "Pokémon Noir",
-        GameVersion.White => "Pokémon Blanc",
-        GameVersion.Black2 => "Pokémon Noir 2",
-        GameVersion.White2 => "Pokémon Blanc 2",
-        _ => Version.ToString(),
-    };
+        get
+        {
+            return Version switch
+            {
+                GameVersion.Diamond => "Pokémon Diamant",
+                GameVersion.Pearl => "Pokémon Perle",
+                GameVersion.Platinum => "Pokémon Platine",
+                GameVersion.HeartGold => "Pokémon Or HeartGold",
+                GameVersion.SoulSilver => "Pokémon Argent SoulSilver",
+                GameVersion.Black => "Pokémon Noir",
+                GameVersion.White => "Pokémon Blanc",
+                GameVersion.Black2 => "Pokémon Noir 2",
+                GameVersion.White2 => "Pokémon Blanc 2",
+                _ => Version.ToString(),
+            };
+        }
+    }
 
     /// <summary>French display name of the ROM language.</summary>
-    public string LanguageName => Language switch
+    public string LanguageName
     {
-        GameLanguage.Japanese => "Japonais",
-        GameLanguage.English => "Anglais",
-        GameLanguage.French => "Français",
-        GameLanguage.German => "Allemand",
-        GameLanguage.Italian => "Italien",
-        GameLanguage.Spanish => "Espagnol",
-        GameLanguage.Korean => "Coréen",
-        _ => "Inconnue",
-    };
+        get
+        {
+            return Language switch
+            {
+                GameLanguage.Japanese => "Japonais",
+                GameLanguage.English => "Anglais",
+                GameLanguage.French => "Français",
+                GameLanguage.German => "Allemand",
+                GameLanguage.Italian => "Italien",
+                GameLanguage.Spanish => "Espagnol",
+                GameLanguage.Korean => "Coréen",
+                _ => "Inconnue",
+            };
+        }
+    }
 
     /// <inheritdoc />
-    public override string ToString() => $"{DisplayName} ({LanguageName}, {GameCode}, rév. {Revision})";
+    public override string ToString()
+    {
+        return $"{DisplayName} ({LanguageName}, {GameCode}, rév. {Revision})";
+    }
 }
 
 /// <summary>Identifies a ROM's game from its header game code.</summary>
@@ -146,5 +173,11 @@ public static class GameDetector
     }
 
     /// <summary>The first three characters of the game codes that are supported.</summary>
-    public static IReadOnlyCollection<string> SupportedPrefixes => s_prefixes.Keys;
+    public static IReadOnlyCollection<string> SupportedPrefixes
+    {
+        get
+        {
+            return s_prefixes.Keys;
+        }
+    }
 }

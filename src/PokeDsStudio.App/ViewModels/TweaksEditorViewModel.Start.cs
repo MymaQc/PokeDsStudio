@@ -9,11 +9,25 @@ public partial class TweaksEditorViewModel
 {
     public StartingItemsViewModel StartingItemList { get; private set; } = null!;
     public bool IsFrequentPokerusSupported { get; private set; }
-    public bool HasSupportedStartTweak => StartingItemList.IsSupported || IsFrequentPokerusSupported || IsDifficultyModeSupported;
+
+    public bool HasSupportedStartTweak
+    {
+        get
+        {
+            return StartingItemList.IsSupported || IsFrequentPokerusSupported || IsDifficultyModeSupported;
+        }
+    }
 
     /// <summary>Easy and Challenge Modes (B2W2).</summary>
     public bool IsDifficultyModeSupported { get; private set; }
-    public IReadOnlyList<string> DifficultyModes => DifficultyMode.Labels;
+
+    public IReadOnlyList<string> DifficultyModes
+    {
+        get
+        {
+            return DifficultyMode.Labels;
+        }
+    }
 
     [ObservableProperty] private bool _isFrequentPokerusEnabled;
     [ObservableProperty] private int _difficultyModeIndex;

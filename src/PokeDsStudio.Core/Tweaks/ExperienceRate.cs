@@ -52,16 +52,19 @@ public static class ExperienceRate
     }
 
     /// <summary>Label of a multiplier: "×2 (deux fois plus rapide)".</summary>
-    public static string Describe(int percent) => percent switch
+    public static string Describe(int percent)
     {
-        100 => "×1 — d'origine",
-        50 => "×0,5 (deux fois plus lent)",
-        150 => "×1,5",
-        200 => "×2 (deux fois plus rapide)",
-        300 => "×3",
-        400 => "×4",
-        _ => $"×{percent / 100.0:0.##}",
-    };
+        return percent switch
+        {
+            100 => "×1 — d'origine",
+            50 => "×0,5 (deux fois plus lent)",
+            150 => "×1,5",
+            200 => "×2 (deux fois plus rapide)",
+            300 => "×3",
+            400 => "×4",
+            _ => $"×{percent / 100.0:0.##}",
+        };
+    }
 
     /// <summary>Path of the curve archive (known, or found by its structure).</summary>
     public static string? FindPath(RomProject p)
@@ -112,7 +115,10 @@ public static class ExperienceRate
     }
 
     /// <summary>True if the experience tables were found in this ROM.</summary>
-    public static bool IsSupported(RomProject p) => FindPath(p) is not null;
+    public static bool IsSupported(RomProject p)
+    {
+        return FindPath(p) is not null;
+    }
 
     /// <summary>Current multiplier (percentage), or null if the curves were modified in another way.</summary>
     public static int? GetPercent(RomProject p)
@@ -210,6 +216,8 @@ public static class ExperienceRate
         };
     }
 
-    private static uint[] Read(byte[] data) =>
-        Enumerable.Range(0, Levels).Select(l => BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(4 * l))).ToArray();
+    private static uint[] Read(byte[] data)
+    {
+        return Enumerable.Range(0, Levels).Select(l => BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(4 * l))).ToArray();
+    }
 }

@@ -53,7 +53,11 @@ public class TextBankTests
         TextBankIndices b = p.TextBanks;
         Narc narc = p.GetNarc(GameFile.TextSystem);
         // Rotation: Pokémon names → bank 3, moves → bank 4, and whatever was there takes their place.
-        void Swap(int x, int y) => (narc[x], narc[y]) = (narc[y], narc[x]);
+        void Swap(int x, int y)
+        {
+            (narc[x], narc[y]) = (narc[y], narc[x]);
+        }
+
         Swap(b.PokemonNames, 3);
         Swap(b.MoveNames, 4);
         p.MarkDirty(GameFile.TextSystem);

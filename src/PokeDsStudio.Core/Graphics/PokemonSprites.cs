@@ -18,16 +18,31 @@ public sealed class PokemonSprites
     private readonly Dictionary<(int, bool, bool), RgbaImage?> _cache = [];
 
     /// <summary>Creates a sprite extractor for the given ROM project.</summary>
-    public PokemonSprites(RomProject project) => _project = project;
+    public PokemonSprites(RomProject project)
+    {
+        _project = project;
+    }
 
     /// <summary>True if the ROM has the Pokémon sprite files.</summary>
-    public bool IsSupported => _project.Has(GameFile.PokemonSprites);
+    public bool IsSupported
+    {
+        get
+        {
+            return _project.Has(GameFile.PokemonSprites);
+        }
+    }
 
     /// <summary>Returns the front sprite of a species, normal or shiny, or null if unavailable.</summary>
-    public RgbaImage? GetFront(int species, bool isShiny = false) => Get(species, isShiny, isBack: false);
+    public RgbaImage? GetFront(int species, bool isShiny = false)
+    {
+        return Get(species, isShiny, isBack: false);
+    }
 
     /// <summary>Returns the back sprite of a species, normal or shiny, or null if unavailable.</summary>
-    public RgbaImage? GetBack(int species, bool isShiny = false) => Get(species, isShiny, isBack: true);
+    public RgbaImage? GetBack(int species, bool isShiny = false)
+    {
+        return Get(species, isShiny, isBack: true);
+    }
 
     /// <summary>Forgets the cached images of a species (after a sprite import).</summary>
     public void Invalidate(int species)
@@ -151,7 +166,10 @@ public sealed class PokemonSprites
     /// <summary>96x96 image = OAM blocks 64x64, 32x64, 64x32 and 32x32 (in 8-pixel tiles).</summary>
     private static readonly (int, int, int, int)[] s_gen5SpriteBlocks = [(0, 0, 8, 8), (8, 0, 4, 8), (0, 8, 8, 4), (8, 8, 4, 4)];
 
-    private static byte[] Unpack(byte[] data) => GraphicsFile.Unpack(data);
+    private static byte[] Unpack(byte[] data)
+    {
+        return GraphicsFile.Unpack(data);
+    }
 
     // LCRNG encryption (x * 1103515245 + 24691) on 16-bit words: Platinum/HGSS from front to back…
     internal static void DecryptFrontToBack(byte[] data)

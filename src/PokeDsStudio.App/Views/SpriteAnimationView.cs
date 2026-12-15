@@ -25,14 +25,26 @@ public sealed class SpriteAnimationView : Control
 
     public AnimatedSprite? Sprite
     {
-        get => GetValue(SpriteProperty);
-        set => SetValue(SpriteProperty, value);
+        get
+        {
+            return GetValue(SpriteProperty);
+        }
+        set
+        {
+            SetValue(SpriteProperty, value);
+        }
     }
 
     public int Sequence
     {
-        get => GetValue(SequenceProperty);
-        set => SetValue(SequenceProperty, value);
+        get
+        {
+            return GetValue(SequenceProperty);
+        }
+        set
+        {
+            SetValue(SequenceProperty, value);
+        }
     }
 
     private readonly DispatcherTimer _timer;
@@ -46,7 +58,10 @@ public sealed class SpriteAnimationView : Control
         _timer.Stop();
     }
 
-    protected override Size MeasureOverride(Size availableSize) => new(Area * 2, Area * 2);
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        return new(Area * 2, Area * 2);
+    }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {

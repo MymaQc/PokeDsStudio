@@ -97,14 +97,22 @@ public static partial class LevelCaps
         : Sites(Count, ModuleParams, ArenaLiteral, ItcmLo, Block);
 
     /// <summary>True if the level cap code was recognized in this ROM.</summary>
-    public static bool IsSupported(RomProject p) => Find(p) is not null;
+    public static bool IsSupported(RomProject p)
+    {
+        return Find(p) is not null;
+    }
 
     /// <summary>Number of caps (0 badges … all badges): 9, or 17 for HGSS.</summary>
-    public static int CapCount(RomProject p) =>
-        Find(p)?.Count ?? (p.Game.Family == GameFamily.HeartGoldSoulSilver ? 17 : 9);
+    public static int CapCount(RomProject p)
+    {
+        return Find(p)?.Count ?? (p.Game.Family == GameFamily.HeartGoldSoulSilver ? 17 : 9);
+    }
 
     /// <summary>Current caps (index = badge count), or null if the tweak is not applied.</summary>
-    public static int[]? GetCaps(RomProject p) => Find(p)?.Block?.Caps;
+    public static int[]? GetCaps(RomProject p)
+    {
+        return Find(p)?.Block?.Caps;
+    }
 
     /// <summary>Applies (or updates) the caps; null removes the tweak and restores the original bytes.</summary>
     public static void SetCaps(RomProject p, int[]? caps)
@@ -148,17 +156,25 @@ public static partial class LevelCaps
         switch (s)
         {
             case Gen4Sites g4 when caps is not null:
+            {
                 Install(p, g4, caps);
                 break;
+            }
             case Gen4Sites g4:
+            {
                 Uninstall(p, g4, g4.Block!);
                 break;
+            }
             case Gen5Sites g5 when caps is not null:
+            {
                 Install(p, g5, caps);
                 break;
+            }
             case Gen5Sites g5:
+            {
                 Uninstall(p, g5, g5.Block!);
                 break;
+            }
         }
     }
 
@@ -206,9 +222,11 @@ public static partial class LevelCaps
         switch (family)
         {
             case GameFamily.DiamondPearl:
+            {
                 // Roark, Gardenia, Maylene, Crasher Wake, Fantina, Byron, Candice, Volkner, then Elite Four + Cynthia.
                 return ([[246], [315], [317], [316], [318], [250], [319], [320], [261, 262, 263, 264, 267]],
                     [14, 22, 30, 30, 36, 39, 42, 49, 66]);
+            }
             case GameFamily.HeartGoldSoulSilver:
             {
                 // Johto (usual order), then at 8 badges Elite Four + Lance and the first Kanto Gym, the following
@@ -221,14 +239,18 @@ public static partial class LevelCaps
                     [13, 17, 19, 25, 31, 35, 35, 41, 50, 53, 54, 54, 55, 56, 59, 60, 88]);
             }
             case GameFamily.BlackWhite:
+            {
                 // Cilan/Chili/Cress, Lenora, Burgh, Elesa, Clay, Skyla, Brycen, Iris/Drayden, then Elite Four + N +
                 // Ghetsis.
                 return ([[11, 12, 13], [21], [22], [23], [24], [25], [131], [132, 133], [228, 229, 230, 231, 586, 587, 232]],
                     [14, 20, 23, 27, 31, 35, 39, 43, 54]);
+            }
             case GameFamily.Black2White2:
+            {
                 // Cheren, Roxie, Burgh, Elesa, Clay, Skyla, Drayden, Marlon, then Elite Four + Iris.
                 return ([[156], [157], [154], [153], [158], [155], [159], [160], [38, 39, 40, 41, 341]],
                     [13, 18, 24, 30, 33, 39, 48, 51, 59]);
+            }
             default:
             {
                 int[] fixedCaps = count == 9 ? [14, 22, 26, 32, 37, 41, 44, 50, 62] : [.. Enumerable.Range(0, count).Select(i => Math.Min(MaxLevel, 12 + 6 * i))];
@@ -256,7 +278,10 @@ public static partial class LevelCaps
         }
     }
 
-    private static uint U32(byte[] a, int o) => BinaryPrimitives.ReadUInt32LittleEndian(a.AsSpan(o));
+    private static uint U32(byte[] a, int o)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(a.AsSpan(o));
+    }
 
     private static Gen4Sites? FindGen4(RomProject p)
     {
@@ -446,8 +471,10 @@ public static partial class LevelCaps
     }
 
     /// <summary>Address targeted by a <c>bl</c> (null if it is not one).</summary>
-    private static uint? CallTarget(byte[] data, uint baseAddr, int o) =>
-        Thumb.BlTarget(data, o) is { } t ? (uint)(baseAddr + t) : null;
+    private static uint? CallTarget(byte[] data, uint baseAddr, int o)
+    {
+        return Thumb.BlTarget(data, o) is { } t ? (uint)(baseAddr + t) : null;
+    }
 
     /// <summary>Offset of the gain in the caller's stack, read back from the placed code (<c>ldr
     /// r5,[sp,#gain+16]</c>).</summary>
@@ -601,8 +628,15 @@ public static partial class LevelCaps
     private const int CapLevelSize = 0x20;
     private const int StubLevelSize = 0x16;
 
-    private static int StubLevelOffset(int count) => CodeOffset + CapLevelSize;
-    private static int StubExpOffset(int count) => StubLevelOffset(count) + StubLevelSize;
+    private static int StubLevelOffset(int count)
+    {
+        return CodeOffset + CapLevelSize;
+    }
+
+    private static int StubExpOffset(int count)
+    {
+        return StubLevelOffset(count) + StubLevelSize;
+    }
 
     /// <summary>
     /// Complete block (header, table, original bytes, code), assembled for the ITCM address <paramref name="address"/>.
@@ -715,10 +749,26 @@ public static partial class LevelCaps
     {
         private readonly List<byte> _bytes = [];
 
-        public int Pos => _bytes.Count;
-        public byte[] Bytes => [.. _bytes];
+        public int Pos
+        {
+            get
+            {
+                return _bytes.Count;
+            }
+        }
 
-        public void Byte(int v) => _bytes.Add((byte)v);
+        public byte[] Bytes
+        {
+            get
+            {
+                return [.. _bytes];
+            }
+        }
+
+        public void Byte(int v)
+        {
+            _bytes.Add((byte)v);
+        }
 
         public void Op(int op)
         {

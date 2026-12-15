@@ -6,7 +6,10 @@ namespace PokeDsStudio.App.ViewModels;
 /// <summary>Pickable item from another map, offered to be placed on the displayed map.</summary>
 public sealed record FieldItemChoice(int File, MapEvent Event, string Label)
 {
-    public override string ToString() => Label;
+    public override string ToString()
+    {
+        return Label;
+    }
 }
 
 /// <summary>Maps tab: adding (copy), deleting and placing found items.</summary>
@@ -16,36 +19,72 @@ public partial class MapEditorViewModel
     [ObservableProperty] private FieldItemChoice? _selectedFieldItem;
     private List<FieldItemChoice>? _fieldItemChoices;
 
-    private int? CurrentFile => Selected?.Header.EventFile;
+    private int? CurrentFile
+    {
+        get
+        {
+            return Selected?.Header.EventFile;
+        }
+    }
 
-    private MapEventFile? CurrentEvents => CurrentFile is { } f ? World.GetEvents(f) : null;
+    private MapEventFile? CurrentEvents
+    {
+        get
+        {
+            return CurrentFile is { } f ? World.GetEvents(f) : null;
+        }
+    }
 
     /// <summary>
     /// Copy possible: event on the grid, free spot in the map. Not for items or trainers: their
     /// copy would share the flag (picked up or defeated only once for both).
     /// </summary>
-    public bool CanDuplicate => SelectedMarker is { CanMove: true } m && CurrentFile is { } f
-        && m.Kind is not (MapMarkerViewModel.Category.Item or MapMarkerViewModel.Category.HiddenItem or MapMarkerViewModel.Category.Trainer)
-        && World.CanAdd(f, m.Event.Kind);
-
-    public bool CanDelete => SelectedMarker is not null && CurrentEvents is { IsParsed: true };
-
-    public string DuplicateHint => SelectedMarker is not { } m ? ""
-        : !m.CanMove ? "Les événements sur rail ne peuvent pas être copiés."
-        : m.Kind is MapMarkerViewModel.Category.Item or MapMarkerViewModel.Category.HiddenItem
-            ? "Un objet ne se copie pas (la copie partagerait son drapeau) : utilisez « Placer un objet » pour en déplacer un d'une autre carte."
-        : m.Kind == MapMarkerViewModel.Category.Trainer ? "Un dresseur ne se copie pas (la copie serait considérée comme déjà battue)."
-        : CurrentFile is { } f && !World.CanAdd(f, m.Event.Kind)
-            ? $"Carte pleine : au plus {World.MaxPerMap(m.Event.Kind)} événements de ce type (comme la plus grande carte du jeu)."
-        : "";
-
-    public string DeleteWarning => SelectedMarker?.Kind switch
+    public bool CanDuplicate
     {
-        MapMarkerViewModel.Category.Npc => "Un personnage utilisé par une scène (script qui le fait bouger ou parler) peut bloquer cette scène s'il est supprimé.",
-        MapMarkerViewModel.Category.Item or MapMarkerViewModel.Category.HiddenItem => "L'objet disparaît du jeu ; pour le changer de place, déplacez-le plutôt.",
-        MapMarkerViewModel.Category.Warp => "Passage créé ici : les deux extrémités partent ensemble. Sinon, refusé si d'autres téléporteurs arrivent sur celui-ci ; les arrivées sur les téléporteurs suivants sont renumérotées.",
-        _ => "",
-    };
+        get
+        {
+            return SelectedMarker is { CanMove: true } m && CurrentFile is { } f
+                && m.Kind is not (MapMarkerViewModel.Category.Item or MapMarkerViewModel.Category.HiddenItem or MapMarkerViewModel.Category.Trainer)
+                && World.CanAdd(f, m.Event.Kind);
+        }
+    }
+
+    public bool CanDelete
+    {
+        get
+        {
+            return SelectedMarker is not null && CurrentEvents is { IsParsed: true };
+        }
+    }
+
+    public string DuplicateHint
+    {
+        get
+        {
+            return SelectedMarker is not { } m ? ""
+                : !m.CanMove ? "Les événements sur rail ne peuvent pas être copiés."
+                : m.Kind is MapMarkerViewModel.Category.Item or MapMarkerViewModel.Category.HiddenItem
+                    ? "Un objet ne se copie pas (la copie partagerait son drapeau) : utilisez « Placer un objet » pour en déplacer un d'une autre carte."
+                : m.Kind == MapMarkerViewModel.Category.Trainer ? "Un dresseur ne se copie pas (la copie serait considérée comme déjà battue)."
+                : CurrentFile is { } f && !World.CanAdd(f, m.Event.Kind)
+                    ? $"Carte pleine : au plus {World.MaxPerMap(m.Event.Kind)} événements de ce type (comme la plus grande carte du jeu)."
+                : "";
+        }
+    }
+
+    public string DeleteWarning
+    {
+        get
+        {
+            return SelectedMarker?.Kind switch
+            {
+                MapMarkerViewModel.Category.Npc => "Un personnage utilisé par une scène (script qui le fait bouger ou parler) peut bloquer cette scène s'il est supprimé.",
+                MapMarkerViewModel.Category.Item or MapMarkerViewModel.Category.HiddenItem => "L'objet disparaît du jeu ; pour le changer de place, déplacez-le plutôt.",
+                MapMarkerViewModel.Category.Warp => "Passage créé ici : les deux extrémités partent ensemble. Sinon, refusé si d'autres téléporteurs arrivent sur celui-ci ; les arrivées sur les téléporteurs suivants sont renumérotées.",
+                _ => "",
+            };
+        }
+    }
 
     private void RefreshEditState()
     {
@@ -124,10 +163,19 @@ public partial class MapEditorViewModel
         }
     }
 
-    public bool CanPlaceFieldItem => SelectedFieldItem is { } c && CurrentFile is { } f && Layout is not null
-                                     && World.CanAdd(f, c.Event.Kind);
+    public bool CanPlaceFieldItem
+    {
+        get
+        {
+            return SelectedFieldItem is { } c && CurrentFile is { } f && Layout is not null
+                && World.CanAdd(f, c.Event.Kind);
+        }
+    }
 
-    partial void OnSelectedFieldItemChanged(FieldItemChoice? value) => OnPropertyChanged(nameof(CanPlaceFieldItem));
+    partial void OnSelectedFieldItemChanged(FieldItemChoice? value)
+    {
+        OnPropertyChanged(nameof(CanPlaceFieldItem));
+    }
 
     /// <summary>
     /// Moves the chosen item (with its script and flag) to a free tile of the displayed map, near the center:
@@ -176,16 +224,32 @@ public partial class MapEditorViewModel
     // ------------------------------------------------------------------ Passage between two maps
 
     /// <summary>Maps to create a passage to (those that have terrain).</summary>
-    public IReadOnlyList<MapEntryViewModel> PassageTargets => _passageTargets ??=
-        _all.Where(m => World.GetMatrix(m.Header.Matrix) is { Width: > 0, Height: > 0 } && World.GetEvents(m.Header.EventFile) is { IsParsed: true })
-            .OrderBy(m => m.Name, StringComparer.CurrentCulture).ThenBy(m => m.Header.Index).ToList();
+    public IReadOnlyList<MapEntryViewModel> PassageTargets
+    {
+        get
+        {
+            return _passageTargets ??=
+                _all.Where(m => World.GetMatrix(m.Header.Matrix) is { Width: > 0, Height: > 0 } && World.GetEvents(m.Header.EventFile) is { IsParsed: true })
+                    .OrderBy(m => m.Name, StringComparer.CurrentCulture).ThenBy(m => m.Header.Index).ToList();
+        }
+    }
+
     private IReadOnlyList<MapEntryViewModel>? _passageTargets;
 
     [ObservableProperty] private MapEntryViewModel? _passageTarget;
 
-    public bool CanCreatePassage => PassageTarget is not null && Layout is not null && Selected is not null;
+    public bool CanCreatePassage
+    {
+        get
+        {
+            return PassageTarget is not null && Layout is not null && Selected is not null;
+        }
+    }
 
-    partial void OnPassageTargetChanged(MapEntryViewModel? value) => OnPropertyChanged(nameof(CanCreatePassage));
+    partial void OnPassageTargetChanged(MapEntryViewModel? value)
+    {
+        OnPropertyChanged(nameof(CanCreatePassage));
+    }
 
     /// <summary>
     /// Creates two linked warps: one on the displayed map (near the selected event, otherwise the center), one
@@ -225,7 +289,7 @@ public partial class MapEditorViewModel
         var own = Enumerable.Range(0, l.BlocksWide * l.BlocksHigh).Where(i => l.Own[i]).ToList();
         (int cx, int cy) = near ?? (own.Count == 0 ? (l.OriginX + l.TilesWide / 2, l.OriginY + l.TilesHigh / 2)
             : (l.OriginX + (int)own.Average(i => i % l.BlocksWide * MapLayout.BlockSize + MapLayout.BlockSize / 2),
-               l.OriginY + (int)own.Average(i => i / l.BlocksWide * MapLayout.BlockSize + MapLayout.BlockSize / 2)));
+            l.OriginY + (int)own.Average(i => i / l.BlocksWide * MapLayout.BlockSize + MapLayout.BlockSize / 2)));
         var taken = (World.GetEvents(header.EventFile)?.Events ?? []).Where(e => e.CanMove && e.Kind != MapEventKind.Trigger)
             .Select(e => (e.X, e.Y)).ToHashSet();
         if (avoid is { } a)
@@ -242,7 +306,13 @@ public partial class MapEditorViewModel
 
     /// <summary>Warp on an ordinary tile (Gen 4): it only serves as an arrival point, walking onto it does
     /// nothing.</summary>
-    public bool IsInactiveWarp => SelectedMarker is { IsWarp: true, CanMove: true } m && CurrentFile is { } f && !World.IsWarpActive(f, m.Event);
+    public bool IsInactiveWarp
+    {
+        get
+        {
+            return SelectedMarker is { IsWarp: true, CanMove: true } m && CurrentFile is { } f && !World.IsWarpActive(f, m.Event);
+        }
+    }
 
     public void ActivateWarp()
     {
@@ -356,7 +426,10 @@ public sealed partial class EventField : ObservableObject
 
     public int Value
     {
-        get => _get();
+        get
+        {
+            return _get();
+        }
         set
         {
             value = Math.Clamp(value, 0, Max);
@@ -375,18 +448,29 @@ public sealed partial class EventField : ObservableObject
 public partial class MapMarkerViewModel
 {
     /// <summary>Editable fields depending on the event type.</summary>
-    public IReadOnlyList<EventField> Fields => _fields ??= BuildFields();
+    public IReadOnlyList<EventField> Fields
+    {
+        get
+        {
+            return _fields ??= BuildFields();
+        }
+    }
+
     private IReadOnlyList<EventField>? _fields;
 
     private IReadOnlyList<EventField> BuildFields()
     {
         MapEvent e = Event;
         var list = new List<EventField>();
-        void Add(string name, string hint, Func<int> get, Action<int> set, int max = 0xFFFF) =>
+        void Add(string name, string hint, Func<int> get, Action<int> set, int max = 0xFFFF)
+        {
             list.Add(new EventField(name, hint, max, get, set, FieldChanged));
+        }
+
         switch (e.Kind)
         {
             case MapEventKind.Npc:
+            {
                 Add("Script", "Script lancé quand on lui parle (7000+n : Poké Ball n°n)", () => e.Script, v => e.Script = v);
                 Add("Sprite", "Apparence en jeu", () => e.Sprite, v => e.Sprite = v);
                 Add("Mouvement", "Façon de se déplacer (immobile, tourne, marche…)", () => e.Movement, v => e.Movement = v);
@@ -394,19 +478,26 @@ public partial class MapMarkerViewModel
                 Add("Drapeau", "Drapeau qui le fait disparaître (0 : aucun)", () => e.Flag, v => e.Flag = v);
                 Add("Portée de vue", "Dresseurs : nombre de cases", () => e.SightRange, v => e.SightRange = v, 15);
                 break;
+            }
             case MapEventKind.Sign:
+            {
                 Add("Script", "Script lancé (8000+n : objet caché n°n)", () => e.Script, v => e.Script = v);
                 break;
+            }
             case MapEventKind.Warp:
+            {
                 Add("Destination", "N° d'en-tête de la carte d'arrivée", () => e.DestinationHeader, v => e.DestinationHeader = v,
                     Math.Max(0, _owner.World.Headers.Count - 1));
                 Add("Arrivée", "N° du téléporteur d'arrivée dans cette carte", () => e.DestinationWarp, v => e.DestinationWarp = v, 255);
                 break;
+            }
             case MapEventKind.Trigger:
+            {
                 Add("Script", "Script lancé en entrant dans la zone", () => e.Script, v => e.Script = v);
                 Add("Variable", "Variable surveillée", () => e.Variable, v => e.Variable = v);
                 Add("Valeur", "Valeur attendue pour lancer le script", () => e.ExpectedValue, v => e.ExpectedValue = v);
                 break;
+            }
         }
 
         return list;

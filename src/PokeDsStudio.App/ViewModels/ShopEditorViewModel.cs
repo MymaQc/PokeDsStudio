@@ -20,7 +20,15 @@ public partial class ShopEditorViewModel : ObservableObject
     public ObservableCollection<ShopViewModel> Shops { get; } = [];
     public IReadOnlyList<string> ItemNames { get; }
     public bool HasIcons { get; }
-    public bool IsSupported => _shops is not null;
+
+    public bool IsSupported
+    {
+        get
+        {
+            return _shops is not null;
+        }
+    }
+
     public string? Message { get; }
     internal ItemCatalog Catalog { get; }
 
@@ -68,7 +76,13 @@ public partial class ShopEditorViewModel : ObservableObject
         Selected = Shops.FirstOrDefault();
     }
 
-    public bool IsModified => _isModified;
+    public bool IsModified
+    {
+        get
+        {
+            return _isModified;
+        }
+    }
 
     internal void NotifyModified()
     {
@@ -120,12 +134,39 @@ public partial class ShopViewModel : ObservableObject
         }
     }
 
-    public string Name => Data.Name;
-    public bool HasBadges => Data.HasBadges;
-    public string SizeInfo => Data.MinCount == Data.MaxCount
-        ? $"{Entries.Count} objets (taille fixe)"
-        : $"{Entries.Count} / {Data.MaxCount} objets";
-    public bool CanAdd => Entries.Count < Data.MaxCount;
+    public string Name
+    {
+        get
+        {
+            return Data.Name;
+        }
+    }
+
+    public bool HasBadges
+    {
+        get
+        {
+            return Data.HasBadges;
+        }
+    }
+
+    public string SizeInfo
+    {
+        get
+        {
+            return Data.MinCount == Data.MaxCount
+                ? $"{Entries.Count} objets (taille fixe)"
+                : $"{Entries.Count} / {Data.MaxCount} objets";
+        }
+    }
+
+    public bool CanAdd
+    {
+        get
+        {
+            return Entries.Count < Data.MaxCount;
+        }
+    }
 
     [RelayCommand(CanExecute = nameof(CanAdd))]
     private void Add()
@@ -136,7 +177,13 @@ public partial class ShopViewModel : ObservableObject
         Changed();
     }
 
-    internal bool CanRemove => Entries.Count > Data.MinCount;
+    internal bool CanRemove
+    {
+        get
+        {
+            return Entries.Count > Data.MinCount;
+        }
+    }
 
     internal void Remove(ShopEntryViewModel entry)
     {
@@ -175,23 +222,80 @@ public partial class ShopEntryViewModel : ObservableObject
         Data = data;
     }
 
-    public IReadOnlyList<string> ItemNames => Shop.Owner.ItemNames;
-    public bool HasBadges => Shop.HasBadges;
-    public bool HasIcons => Shop.Owner.HasIcons;
-    public Bitmap? Icon => Shop.Owner.LoadIcon(Data.Item);
-    public string Price => Shop.Owner.Catalog.Price(Data.Item) is var p and > 0 ? $"{p} ₽" : "—";
-    public string? Warning =>
-        Shop.Owner.Catalog.IsKeyItem(Data.Item) ? "Objet rare"
-        : Data.Item == ItemCatalog.MasterBall ? "Master Ball illimitées"
-        : !Shop.Owner.Catalog.IsValid(Data.Item) ? "Objet inutilisable"
-        : Shop.Owner.Catalog.Price(Data.Item) == 0 ? "Prix nul"
-        : null;
-    public bool HasWarning => Warning is not null;
-    public bool CanRemove => Shop.CanRemove;
+    public IReadOnlyList<string> ItemNames
+    {
+        get
+        {
+            return Shop.Owner.ItemNames;
+        }
+    }
+
+    public bool HasBadges
+    {
+        get
+        {
+            return Shop.HasBadges;
+        }
+    }
+
+    public bool HasIcons
+    {
+        get
+        {
+            return Shop.Owner.HasIcons;
+        }
+    }
+
+    public Bitmap? Icon
+    {
+        get
+        {
+            return Shop.Owner.LoadIcon(Data.Item);
+        }
+    }
+
+    public string Price
+    {
+        get
+        {
+            return Shop.Owner.Catalog.Price(Data.Item) is var p and > 0 ? $"{p} ₽" : "—";
+        }
+    }
+
+    public string? Warning
+    {
+        get
+        {
+            return Shop.Owner.Catalog.IsKeyItem(Data.Item) ? "Objet rare"
+                : Data.Item == ItemCatalog.MasterBall ? "Master Ball illimitées"
+                : !Shop.Owner.Catalog.IsValid(Data.Item) ? "Objet inutilisable"
+                : Shop.Owner.Catalog.Price(Data.Item) == 0 ? "Prix nul"
+                : null;
+        }
+    }
+
+    public bool HasWarning
+    {
+        get
+        {
+            return Warning is not null;
+        }
+    }
+
+    public bool CanRemove
+    {
+        get
+        {
+            return Shop.CanRemove;
+        }
+    }
 
     public int Item
     {
-        get => Data.Item;
+        get
+        {
+            return Data.Item;
+        }
         set
         {
             if (value <= 0 || value >= ItemNames.Count || value == Data.Item)
@@ -211,7 +315,10 @@ public partial class ShopEntryViewModel : ObservableObject
 
     public int Badges
     {
-        get => Data.Badges ?? 0;
+        get
+        {
+            return Data.Badges ?? 0;
+        }
         set
         {
             int v = Math.Clamp(value, 0, 8);
@@ -227,7 +334,13 @@ public partial class ShopEntryViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void Remove() => Shop.Remove(this);
+    private void Remove()
+    {
+        Shop.Remove(this);
+    }
 
-    internal void RefreshRemove() => OnPropertyChanged(nameof(CanRemove));
+    internal void RefreshRemove()
+    {
+        OnPropertyChanged(nameof(CanRemove));
+    }
 }

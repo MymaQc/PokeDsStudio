@@ -10,13 +10,36 @@ public partial class TextEditorView : UserControl
 {
     private static readonly FilePickerFileType s_csvFiles = new("Tableur CSV") { Patterns = ["*.csv"] };
 
-    public TextEditorView() => InitializeComponent();
+    public TextEditorView()
+    {
+        InitializeComponent();
+    }
 
-    private TextEditorViewModel? ViewModel => DataContext as TextEditorViewModel;
-    private IStorageProvider? Storage => TopLevel.GetTopLevel(this)?.StorageProvider;
+    private TextEditorViewModel? ViewModel
+    {
+        get
+        {
+            return DataContext as TextEditorViewModel;
+        }
+    }
 
-    private void OnSearch(object? sender, RoutedEventArgs e) => ViewModel?.Search();
-    private void OnCheckBank(object? sender, RoutedEventArgs e) => ViewModel?.CheckBank();
+    private IStorageProvider? Storage
+    {
+        get
+        {
+            return TopLevel.GetTopLevel(this)?.StorageProvider;
+        }
+    }
+
+    private void OnSearch(object? sender, RoutedEventArgs e)
+    {
+        ViewModel?.Search();
+    }
+
+    private void OnCheckBank(object? sender, RoutedEventArgs e)
+    {
+        ViewModel?.CheckBank();
+    }
 
     private void OnSearchKeyDown(object? sender, KeyEventArgs e)
     {
@@ -26,7 +49,10 @@ public partial class TextEditorView : UserControl
         }
     }
 
-    private void OnReplaceAll(object? sender, RoutedEventArgs e) => ViewModel?.ReplaceAll();
+    private void OnReplaceAll(object? sender, RoutedEventArgs e)
+    {
+        ViewModel?.ReplaceAll();
+    }
 
     private async void OnExportCsvAsync(object? sender, RoutedEventArgs e)
     {

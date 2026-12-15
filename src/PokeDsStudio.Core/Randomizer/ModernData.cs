@@ -16,15 +16,18 @@ public static class ModernData
     /// <summary>
     /// Returns the display names of the games of the given generation, or a question mark if unknown.
     /// </summary>
-    public static string GameNames(int generation) => generation switch
+    public static string GameNames(int generation)
     {
-        5 => "Noir/Blanc",
-        6 => "X/Y",
-        7 => "Soleil/Lune",
-        8 => "Épée/Bouclier",
-        9 => "Écarlate/Violet",
-        _ => "?",
-    };
+        return generation switch
+        {
+            5 => "Noir/Blanc",
+            6 => "X/Y",
+            7 => "Soleil/Lune",
+            8 => "Épée/Bouclier",
+            9 => "Écarlate/Violet",
+            _ => "?",
+        };
+    }
 
     /// <summary>Move field changed by a later generation.</summary>
     public enum Field
@@ -62,9 +65,20 @@ public static class ModernData
     private const int SpD = 5;
     private const int Ghost = 7;
 
-    private static MoveChange P(int gen, int move, string name, int value, int only = 0) => new(gen, move, name, Field.Power, value, only);
-    private static MoveChange A(int gen, int move, string name, int value, int only = 0) => new(gen, move, name, Field.Accuracy, value, only);
-    private static MoveChange PP(int gen, int move, string name, int value, int only = 0) => new(gen, move, name, Field.PP, value, only);
+    private static MoveChange P(int gen, int move, string name, int value, int only = 0)
+    {
+        return new(gen, move, name, Field.Power, value, only);
+    }
+
+    private static MoveChange A(int gen, int move, string name, int value, int only = 0)
+    {
+        return new(gen, move, name, Field.Accuracy, value, only);
+    }
+
+    private static MoveChange PP(int gen, int move, string name, int value, int only = 0)
+    {
+        return new(gen, move, name, Field.PP, value, only);
+    }
 
     /// <summary>Official move changes made by later generations.</summary>
     public static IReadOnlyList<MoveChange> MoveChanges { get; } =
@@ -123,7 +137,10 @@ public static class ModernData
         P(9, 295, "Luster Purge", 95), P(9, 296, "Mist Ball", 95), PP(9, 303, "Slack Off", 5), PP(9, 355, "Roost", 5),
     ];
 
-    private static StatChange S(int gen, int species, string name, params (int, int)[] stats) => new(gen, species, name, stats);
+    private static StatChange S(int gen, int species, string name, params (int, int)[] stats)
+    {
+        return new(gen, species, name, stats);
+    }
 
     /// <summary>Official base stat changes made by later generations.</summary>
     public static IReadOnlyList<StatChange> StatChanges { get; } =
@@ -166,7 +183,7 @@ public static class ModernData
     {
         var touched = new HashSet<int>();
         foreach (MoveChange c in MoveChanges.Where(c => c.Generation > gameGeneration && c.Generation <= target
-                     && (c.OnlyForGame == 0 || c.OnlyForGame == gameGeneration)).OrderBy(c => c.Generation))
+            && (c.OnlyForGame == 0 || c.OnlyForGame == gameGeneration)).OrderBy(c => c.Generation))
         {
             if (c.Move >= moves.Count || !moves[c.Move].IsValid)
             {
@@ -178,17 +195,25 @@ public static class ModernData
             switch (c.Field)
             {
                 case Field.Power:
+                {
                     m.Power = (byte)c.Value;
                     break;
+                }
                 case Field.PP:
+                {
                     m.PP = (byte)c.Value;
                     break;
+                }
                 case Field.Type:
+                {
                     m.Type = (byte)c.Value;
                     break;
+                }
                 case Field.Accuracy:
+                {
                     m.Accuracy = (byte)(c.Value == NeverMisses ? (gameGeneration == 4 ? 0 : 101) : c.Value);
                     break;
+                }
             }
 
             byte after = c.Field switch { Field.Power => m.Power, Field.Accuracy => m.Accuracy, Field.PP => m.PP, _ => m.Type };
@@ -202,8 +227,10 @@ public static class ModernData
     }
 
     /// <summary>New stats (species → changed stats) accumulated up to <paramref name="target"/>.</summary>
-    public static IEnumerable<(int Species, (int Stat, int Value)[] Stats)> BaseStatsFor(int target, int gameGeneration) =>
-        StatChanges.Where(c => c.Generation > gameGeneration && c.Generation <= target)
+    public static IEnumerable<(int Species, (int Stat, int Value)[] Stats)> BaseStatsFor(int target, int gameGeneration)
+    {
+        return StatChanges.Where(c => c.Generation > gameGeneration && c.Generation <= target)
             .OrderBy(c => c.Generation)
             .Select(c => (c.Species, c.Stats));
+    }
 }

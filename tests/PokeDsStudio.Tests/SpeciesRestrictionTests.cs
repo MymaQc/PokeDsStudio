@@ -16,15 +16,22 @@ public class SpeciesRestrictionTests
         return TestRoms.Accept(path);
     }
 
-    private static RandomizerPreset Preset(string name) => RandomizerPresets.All.Single(p => p.Name == name);
+    private static RandomizerPreset Preset(string name)
+    {
+        return RandomizerPresets.All.Single(p => p.Name == name);
+    }
 
-    private static IEnumerable<int> WildSpecies(RomProject p) =>
-        p.LoadEncounters(shouldIncludeLocationNames: false)
+    private static IEnumerable<int> WildSpecies(RomProject p)
+    {
+        return p.LoadEncounters(shouldIncludeLocationNames: false)
             .SelectMany(z => z.Tables).SelectMany(t => t.Sections).SelectMany(s => s.Slots)
             .Select(s => s.Species).Where(s => s > 0);
+    }
 
-    private static IEnumerable<int> TrainerSpecies(RomProject p) =>
-        p.LoadTrainers().SelectMany(t => t.Team).Select(m => (int)m.Species).Where(s => s > 0);
+    private static IEnumerable<int> TrainerSpecies(RomProject p)
+    {
+        return p.LoadTrainers().SelectMany(t => t.Team).Select(m => (int)m.Species).Where(s => s > 0);
+    }
 
     [Theory]
     [InlineData("diamond")]
@@ -67,7 +74,11 @@ public class SpeciesRestrictionTests
         int type = new[] { 0 }.Concat(Enumerable.Range(1, 17))
             .First(t => Starters.Load(p)!.All(s => personal[s].Type1 == t || personal[s].Type2 == t));
 
-        bool Has(int s) => personal[s].Type1 == type || personal[s].Type2 == type;
+        bool Has(int s)
+        {
+            return personal[s].Type1 == type || personal[s].Type2 == type;
+        }
+
         Assert.All(WildSpecies(p), s => Assert.True(Has(s), $"#{s}"));
         Assert.All(TrainerSpecies(p), s => Assert.True(Has(s), $"#{s}"));
         Assert.Contains("Monotype : uniquement des Pokémon de type", result.Log.ToString());

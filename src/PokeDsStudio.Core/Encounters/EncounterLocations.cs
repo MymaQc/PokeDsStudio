@@ -27,14 +27,17 @@ public static class EncounterLocations
     /// Location names bank and minimum number of lines expected (consistency check).
     /// ⚠️ Platinum (433) could not be verified for lack of a ROM.
     /// </summary>
-    public static (int Bank, int MinLines) LocationNamesBank(GameFamily family) => family switch
+    public static (int Bank, int MinLines) LocationNamesBank(GameFamily family)
     {
-        GameFamily.DiamondPearl => (382, 100),
-        GameFamily.Platinum => (433, 100),
-        GameFamily.HeartGoldSoulSilver => (279, 200),
-        GameFamily.BlackWhite => (89, 100),
-        _ => (109, 100),
-    };
+        return family switch
+        {
+            GameFamily.DiamondPearl => (382, 100),
+            GameFamily.Platinum => (433, 100),
+            GameFamily.HeartGoldSoulSilver => (279, 200),
+            GameFamily.BlackWhite => (89, 100),
+            _ => (109, 100),
+        };
+    }
 
     /// <summary>Location names (empty if the bank is not found).</summary>
     public static IReadOnlyList<string> LoadLocationNames(RomProject project)
@@ -131,13 +134,17 @@ public static class EncounterLocations
             switch (family)
             {
                 case GameFamily.HeartGoldSoulSilver:
+                {
                     list.Add((arm9[o] == 0xFF ? -1 : arm9[o], arm9[o + 18]));
                     break;
+                }
                 default:
+                {
                     int wild = U16(arm9, o + 14);
                     int loc = family == GameFamily.Platinum ? arm9[o + 18] : U16(arm9, o + 18);
                     list.Add((wild == 0xFFFF ? -1 : wild, loc));
                     break;
+                }
             }
         }
 
@@ -151,7 +158,11 @@ public static class EncounterLocations
     internal static int FindGen4HeaderTable(byte[] a, GameFamily family, int encounterCount, out int count)
     {
         bool isHgss = family == GameFamily.HeartGoldSoulSilver;
-        bool Music(int o) => U16(a, o) is >= 1000 and < 2000;
+        bool Music(int o)
+        {
+            return U16(a, o) is >= 1000 and < 2000;
+        }
+
         bool Valid(int o)
         {
             if (o + Gen4HeaderSize > a.Length)
@@ -224,5 +235,8 @@ public static class EncounterLocations
         return result;
     }
 
-    private static int U16(byte[] a, int o) => BinaryPrimitives.ReadUInt16LittleEndian(a.AsSpan(o));
+    private static int U16(byte[] a, int o)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(a.AsSpan(o));
+    }
 }

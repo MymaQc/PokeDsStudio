@@ -27,8 +27,22 @@ public partial class TrainerEditorViewModel : ObservableObject
     public PokemonSprites Sprites { get; }
     public TrainerSprites TrainerSprites { get; }
     internal Core.Text.TextBank Names { get; }
-    public int Generation => _project.Game.Generation;
-    public bool IsGen5 => Generation == 5;
+
+    public int Generation
+    {
+        get
+        {
+            return _project.Game.Generation;
+        }
+    }
+
+    public bool IsGen5
+    {
+        get
+        {
+            return Generation == 5;
+        }
+    }
 
     public TrainerEditorViewModel(RomProject project, PokemonSprites sprites)
     {
@@ -50,12 +64,20 @@ public partial class TrainerEditorViewModel : ObservableObject
     }
 
     /// <summary>Replaces the game's "PKMN" glyphs (2 special characters) with readable text.</summary>
-    internal static string CleanName(string s) =>
-        s.Replace("⒆⒇", "PKMN").Replace("₧₦", "PKMN");
+    internal static string CleanName(string s)
+    {
+        return s.Replace("⒆⒇", "PKMN").Replace("₧₦", "PKMN");
+    }
 
-    internal string ClassName(int classId) => ClassNames.ElementAtOrDefault(classId) ?? $"Classe {classId}";
+    internal string ClassName(int classId)
+    {
+        return ClassNames.ElementAtOrDefault(classId) ?? $"Classe {classId}";
+    }
 
-    internal string TrainerName(int index) => index < Names.Count ? Names[index] : "";
+    internal string TrainerName(int index)
+    {
+        return index < Names.Count ? Names[index] : "";
+    }
 
     internal void SetTrainerName(int index, string name)
     {
@@ -70,15 +92,26 @@ public partial class TrainerEditorViewModel : ObservableObject
 
     partial void OnFilterChanged(string value)
     {
-        var selected = Selected; // clearing the list clears the selection
+        TrainerEntryViewModel? selected = Selected; // clearing the list clears the selection
         Entries.Clear();
-        foreach (var e in _all.Where(e => e.Matches(value) && (!IsAlertFilterOn || e.HasAlert)))
+        foreach (TrainerEntryViewModel e in _all.Where(e => e.Matches(value) && (!IsAlertFilterOn || e.HasAlert)))
+        {
             Entries.Add(e);
+        }
+
         if (selected is not null && Entries.Contains(selected))
+        {
             Selected = selected;
+        }
     }
 
-    public int ModifiedCount => _all.Count(e => e.IsModified);
+    public int ModifiedCount
+    {
+        get
+        {
+            return _all.Count(e => e.IsModified);
+        }
+    }
 
     internal void NotifyModified()
     {
@@ -110,10 +143,32 @@ public partial class TrainerEntryViewModel : ObservableObject
     private int _spriteClass = -1;
 
     public Trainer Data { get; }
-    public int Index => Data.Index;
-    public string Number => $"#{Data.Index:D3}";
+
+    public int Index
+    {
+        get
+        {
+            return Data.Index;
+        }
+    }
+
+    public string Number
+    {
+        get
+        {
+            return $"#{Data.Index:D3}";
+        }
+    }
+
     public bool IsModified { get; private set; }
-    public TrainerEditorViewModel Owner => _owner;
+
+    public TrainerEditorViewModel Owner
+    {
+        get
+        {
+            return _owner;
+        }
+    }
 
     public TrainerEntryViewModel(TrainerEditorViewModel owner, Trainer data)
     {
@@ -130,7 +185,7 @@ public partial class TrainerEntryViewModel : ObservableObject
 
         string f = filter.Trim();
         return Display.Contains(f, StringComparison.CurrentCultureIgnoreCase) ||
-               Index.ToString() == f.TrimStart('#');
+            Index.ToString() == f.TrimStart('#');
     }
 
     internal void Changed(string? property = null)
@@ -148,7 +203,10 @@ public partial class TrainerEntryViewModel : ObservableObject
 
     public string Name
     {
-        get => _owner.TrainerName(Index);
+        get
+        {
+            return _owner.TrainerName(Index);
+        }
         set
         {
             if (value == Name)
@@ -163,12 +221,28 @@ public partial class TrainerEntryViewModel : ObservableObject
         }
     }
 
-    public string ClassName => _owner.ClassName(Data.Class);
-    public string Display => string.IsNullOrWhiteSpace(Name) ? ClassName : $"{ClassName} {Name}";
+    public string ClassName
+    {
+        get
+        {
+            return _owner.ClassName(Data.Class);
+        }
+    }
+
+    public string Display
+    {
+        get
+        {
+            return string.IsNullOrWhiteSpace(Name) ? ClassName : $"{ClassName} {Name}";
+        }
+    }
 
     public int Class
     {
-        get => Data.Class;
+        get
+        {
+            return Data.Class;
+        }
         set
         {
             if (value < 0 || value > 255 || value == Data.Class)
@@ -203,7 +277,10 @@ public partial class TrainerEntryViewModel : ObservableObject
 
     public int BattleType
     {
-        get => Math.Min((int)Data.BattleType, _owner.BattleTypes.Count - 1);
+        get
+        {
+            return Math.Min((int)Data.BattleType, _owner.BattleTypes.Count - 1);
+        }
         set
         {
             if (value < 0 || value >= _owner.BattleTypes.Count || value == BattleType)
@@ -216,7 +293,10 @@ public partial class TrainerEntryViewModel : ObservableObject
         }
     }
 
-    private int GetItem(int i) => Data.Items[i];
+    private int GetItem(int i)
+    {
+        return Data.Items[i];
+    }
 
     private void SetItem(int i, int value, string name)
     {
@@ -231,32 +311,59 @@ public partial class TrainerEntryViewModel : ObservableObject
 
     public int Item1
     {
-        get => GetItem(0);
-        set => SetItem(0, value, nameof(Item1));
+        get
+        {
+            return GetItem(0);
+        }
+        set
+        {
+            SetItem(0, value, nameof(Item1));
+        }
     }
 
     public int Item2
     {
-        get => GetItem(1);
-        set => SetItem(1, value, nameof(Item2));
+        get
+        {
+            return GetItem(1);
+        }
+        set
+        {
+            SetItem(1, value, nameof(Item2));
+        }
     }
 
     public int Item3
     {
-        get => GetItem(2);
-        set => SetItem(2, value, nameof(Item3));
+        get
+        {
+            return GetItem(2);
+        }
+        set
+        {
+            SetItem(2, value, nameof(Item3));
+        }
     }
 
     public int Item4
     {
-        get => GetItem(3);
-        set => SetItem(3, value, nameof(Item4));
+        get
+        {
+            return GetItem(3);
+        }
+        set
+        {
+            SetItem(3, value, nameof(Item4));
+        }
     }
 
     /// <summary>AI flags (bit field: 1 = basic, 2 = evaluates moves, 4 = expert…).</summary>
     public decimal AiFlags
     {
-        get => Data.AiFlags;
+        get
+        {
+            return Data.AiFlags;
+        }
         set
         {
             uint v = (uint)Math.Clamp(value, 0, uint.MaxValue);
@@ -272,7 +379,10 @@ public partial class TrainerEntryViewModel : ObservableObject
 
     public bool IsHealer
     {
-        get => Data.Healer != 0;
+        get
+        {
+            return Data.Healer != 0;
+        }
         set
         {
             if (value == IsHealer)
@@ -287,7 +397,10 @@ public partial class TrainerEntryViewModel : ObservableObject
 
     public int Money
     {
-        get => Data.Money;
+        get
+        {
+            return Data.Money;
+        }
         set
         {
             value = Math.Clamp(value, 0, 255);
@@ -303,7 +416,10 @@ public partial class TrainerEntryViewModel : ObservableObject
 
     public int PrizeItem
     {
-        get => Data.PrizeItem;
+        get
+        {
+            return Data.PrizeItem;
+        }
         set
         {
             if (value < 0 || value == Data.PrizeItem)
@@ -320,7 +436,10 @@ public partial class TrainerEntryViewModel : ObservableObject
 
     public bool HasMoves
     {
-        get => Data.HasMoves;
+        get
+        {
+            return Data.HasMoves;
+        }
         set
         {
             if (value == Data.HasMoves)
@@ -339,7 +458,10 @@ public partial class TrainerEntryViewModel : ObservableObject
 
     public bool HasItems
     {
-        get => Data.HasItems;
+        get
+        {
+            return Data.HasItems;
+        }
         set
         {
             if (value == Data.HasItems)
@@ -356,12 +478,30 @@ public partial class TrainerEntryViewModel : ObservableObject
         }
     }
 
-    public ObservableCollection<TrainerPokemonViewModel> Team =>
-        _team ??= new ObservableCollection<TrainerPokemonViewModel>(
-            Data.Team.Select(p => new TrainerPokemonViewModel(this, p)));
+    public ObservableCollection<TrainerPokemonViewModel> Team
+    {
+        get
+        {
+            return _team ??= new ObservableCollection<TrainerPokemonViewModel>(
+                Data.Team.Select(p => new TrainerPokemonViewModel(this, p)));
+        }
+    }
 
-    public bool CanAddPokemon => Data.Team.Count < Trainer.MaxTeamSize;
-    public string TeamHeader => $"Équipe ({Data.Team.Count}/{Trainer.MaxTeamSize})";
+    public bool CanAddPokemon
+    {
+        get
+        {
+            return Data.Team.Count < Trainer.MaxTeamSize;
+        }
+    }
+
+    public string TeamHeader
+    {
+        get
+        {
+            return $"Équipe ({Data.Team.Count}/{Trainer.MaxTeamSize})";
+        }
+    }
 
     [RelayCommand]
     private void AddPokemon()
@@ -401,7 +541,13 @@ public partial class TrainerEntryViewModel : ObservableObject
         }
     }
 
-    public bool CanRemovePokemon => Data.Team.Count > 1;
+    public bool CanRemovePokemon
+    {
+        get
+        {
+            return Data.Team.Count > 1;
+        }
+    }
 }
 
 public partial class TrainerPokemonViewModel : ObservableObject
@@ -411,7 +557,14 @@ public partial class TrainerPokemonViewModel : ObservableObject
     private int _spriteSpecies = -1;
 
     public TrainerPokemon Data { get; }
-    public TrainerEditorViewModel Editor => _trainer.Owner;
+
+    public TrainerEditorViewModel Editor
+    {
+        get
+        {
+            return _trainer.Owner;
+        }
+    }
 
     public TrainerPokemonViewModel(TrainerEntryViewModel trainer, TrainerPokemon data)
     {
@@ -419,9 +572,29 @@ public partial class TrainerPokemonViewModel : ObservableObject
         Data = data;
     }
 
-    public bool HasMoves => _trainer.HasMoves;
-    public bool HasItems => _trainer.HasItems;
-    public bool CanRemove => _trainer.CanRemovePokemon;
+    public bool HasMoves
+    {
+        get
+        {
+            return _trainer.HasMoves;
+        }
+    }
+
+    public bool HasItems
+    {
+        get
+        {
+            return _trainer.HasItems;
+        }
+    }
+
+    public bool CanRemove
+    {
+        get
+        {
+            return _trainer.CanRemovePokemon;
+        }
+    }
 
     internal void RefreshFlags()
     {
@@ -438,7 +611,10 @@ public partial class TrainerPokemonViewModel : ObservableObject
 
     public int Species
     {
-        get => Data.Species;
+        get
+        {
+            return Data.Species;
+        }
         set
         {
             // Gen 4: the species fits in 10 bits.
@@ -455,7 +631,13 @@ public partial class TrainerPokemonViewModel : ObservableObject
         }
     }
 
-    public string SpeciesName => Editor.PokemonNames.ElementAtOrDefault(Data.Species) ?? $"#{Data.Species}";
+    public string SpeciesName
+    {
+        get
+        {
+            return Editor.PokemonNames.ElementAtOrDefault(Data.Species) ?? $"#{Data.Species}";
+        }
+    }
 
     public Bitmap? Sprite
     {
@@ -473,7 +655,10 @@ public partial class TrainerPokemonViewModel : ObservableObject
 
     public int Level
     {
-        get => Data.Level;
+        get
+        {
+            return Data.Level;
+        }
         set
         {
             value = Math.Clamp(value, 1, 100);
@@ -489,7 +674,10 @@ public partial class TrainerPokemonViewModel : ObservableObject
 
     public int Form
     {
-        get => Data.Form;
+        get
+        {
+            return Data.Form;
+        }
         set
         {
             // Gen 4: the form fits in 6 bits.
@@ -506,7 +694,10 @@ public partial class TrainerPokemonViewModel : ObservableObject
 
     public int HeldItem
     {
-        get => Data.HeldItem;
+        get
+        {
+            return Data.HeldItem;
+        }
         set
         {
             if (value < 0 || value == Data.HeldItem)
@@ -532,32 +723,59 @@ public partial class TrainerPokemonViewModel : ObservableObject
 
     public int Move1
     {
-        get => Data.Moves[0];
-        set => SetMove(0, value, nameof(Move1));
+        get
+        {
+            return Data.Moves[0];
+        }
+        set
+        {
+            SetMove(0, value, nameof(Move1));
+        }
     }
 
     public int Move2
     {
-        get => Data.Moves[1];
-        set => SetMove(1, value, nameof(Move2));
+        get
+        {
+            return Data.Moves[1];
+        }
+        set
+        {
+            SetMove(1, value, nameof(Move2));
+        }
     }
 
     public int Move3
     {
-        get => Data.Moves[2];
-        set => SetMove(2, value, nameof(Move3));
+        get
+        {
+            return Data.Moves[2];
+        }
+        set
+        {
+            SetMove(2, value, nameof(Move3));
+        }
     }
 
     public int Move4
     {
-        get => Data.Moves[3];
-        set => SetMove(3, value, nameof(Move4));
+        get
+        {
+            return Data.Moves[3];
+        }
+        set
+        {
+            SetMove(3, value, nameof(Move4));
+        }
     }
 
     /// <summary>"Difficulté" 0-255: sets the IVs (0 → 0, 255 → 31).</summary>
     public int Difficulty
     {
-        get => Data.Difficulty;
+        get
+        {
+            return Data.Difficulty;
+        }
         set
         {
             value = Math.Clamp(value, 0, 255);
@@ -572,8 +790,17 @@ public partial class TrainerPokemonViewModel : ObservableObject
         }
     }
 
-    public string IvText => $"IV : {Data.Ivs}";
+    public string IvText
+    {
+        get
+        {
+            return $"IV : {Data.Ivs}";
+        }
+    }
 
     [RelayCommand]
-    private void Remove() => _trainer.RemovePokemon(this);
+    private void Remove()
+    {
+        _trainer.RemovePokemon(this);
+    }
 }

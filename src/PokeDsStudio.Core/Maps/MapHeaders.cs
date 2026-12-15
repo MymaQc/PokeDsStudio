@@ -159,5 +159,8 @@ public static class MapHeaders
         return list;
     }
 
-    private static int U16(byte[] d, int o) => BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(o));
+    private static int U16(byte[] d, int o)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(o));
+    }
 }

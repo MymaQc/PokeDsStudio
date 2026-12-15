@@ -6,8 +6,13 @@ namespace PokeDsStudio.Tests;
 /// <summary>"Out of progression" alert (real ROMs).</summary>
 public class ProgressionCheckTests
 {
-    public static TheoryData<string> Roms =>
-        ["diamond", "pearl", "platinum", "heartgold", "soulsilver", "black", "white", "black2", "white2"];
+    public static TheoryData<string> Roms
+    {
+        get
+        {
+            return ["diamond", "pearl", "platinum", "heartgold", "soulsilver", "black", "white", "black2", "white2"];
+        }
+    }
 
     [Theory]
     [MemberData(nameof(Roms))]

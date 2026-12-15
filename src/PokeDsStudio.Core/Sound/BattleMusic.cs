@@ -43,9 +43,18 @@ public sealed class BattleMusicEntry
     public int Original { get; private set; }
 
     /// <summary>True if the music differs from the value read from the ROM.</summary>
-    public bool IsModified => Music != Original;
+    public bool IsModified
+    {
+        get
+        {
+            return Music != Original;
+        }
+    }
 
-    internal void MarkSaved() => Original = Music;
+    internal void MarkSaved()
+    {
+        Original = Music;
+    }
 }
 
 /// <summary>
@@ -73,14 +82,31 @@ public sealed class BattleMusicTable
     public List<BattleMusicEntry> Entries { get; }
 
     /// <summary>True if at least one entry has been modified.</summary>
-    public bool IsModified => Entries.Any(e => e.IsModified);
+    public bool IsModified
+    {
+        get
+        {
+            return Entries.Any(e => e.IsModified);
+        }
+    }
 
     /// <summary>Table row: fixed label, or trainer classes whose name is displayed.</summary>
     private sealed record Row(string? Label, BattleMusicKind Kind, int[] Classes)
     {
-        public static Row Trainer(params int[] classes) => new(null, BattleMusicKind.Trainer, classes);
-        public static Row Trainer(string label) => new(label, BattleMusicKind.Trainer, []);
-        public static Row Wild(string label) => new(label, BattleMusicKind.Wild, []);
+        public static Row Trainer(params int[] classes)
+        {
+            return new(null, BattleMusicKind.Trainer, classes);
+        }
+
+        public static Row Trainer(string label)
+        {
+            return new(label, BattleMusicKind.Trainer, []);
+        }
+
+        public static Row Wild(string label)
+        {
+            return new(label, BattleMusicKind.Wild, []);
+        }
     }
 
     // Groups read from the game code (DP 0x020475C0 and 0x02047668; HGSS tables 0x020FC3CA and 0x020FC3B4).
@@ -140,14 +166,17 @@ public sealed class BattleMusicTable
     /// Reads the battle music table for the game of the project, or returns null if the game is unsupported or the
     /// table is not found.
     /// </summary>
-    public static BattleMusicTable? Load(RomProject p) => p.Game.Family switch
+    public static BattleMusicTable? Load(RomProject p)
     {
-        GameFamily.DiamondPearl => LoadGen4(p, s_diamondRows),
-        GameFamily.HeartGoldSoulSilver => LoadGen4(p, s_heartGoldRows),
-        GameFamily.BlackWhite => LoadGen5(p, s_blackRows, s_blackWild, 571),
-        GameFamily.Black2White2 => LoadGen5(p, s_black2Rows, s_black2Wild, 481),
-        _ => null,
-    };
+        return p.Game.Family switch
+        {
+            GameFamily.DiamondPearl => LoadGen4(p, s_diamondRows),
+            GameFamily.HeartGoldSoulSilver => LoadGen4(p, s_heartGoldRows),
+            GameFamily.BlackWhite => LoadGen5(p, s_blackRows, s_blackWild, 571),
+            GameFamily.Black2White2 => LoadGen5(p, s_black2Rows, s_black2Wild, 481),
+            _ => null,
+        };
+    }
 
     private static BattleMusicTable? LoadGen4(RomProject p, Row[] rows)
     {
@@ -247,11 +276,17 @@ public sealed class BattleMusicTable
         return null;
     }
 
-    private static bool IsMusic(byte[] data, int o) => U32(data, o) is >= SdatInfo.FirstBgm and < 2000;
+    private static bool IsMusic(byte[] data, int o)
+    {
+        return U32(data, o) is >= SdatInfo.FirstBgm and < 2000;
+    }
 
     /// <summary>Position of the constant read by an "ldr rX,[pc,#n]" (the start of the overlay is 4-byte
     /// aligned).</summary>
-    private static int Literal(byte[] data, int instruction) => (instruction + 4 & ~3) + data[instruction] * 4;
+    private static int Literal(byte[] data, int instruction)
+    {
+        return (instruction + 4 & ~3) + data[instruction] * 4;
+    }
 
     private static int Find(byte[] data, int[] pattern)
     {
@@ -321,7 +356,11 @@ public sealed class BattleMusicTable
         }
 
         var sdat = SdatInfo.Load(current);
-        string Track(int id) => sdat?.Name(id) ?? $"Séquence {id}";
+        string Track(int id)
+        {
+            return sdat?.Name(id) ?? $"Séquence {id}";
+        }
+
         foreach ((BattleMusicEntry a, BattleMusicEntry b) in before.Entries.Zip(after.Entries))
         {
             if (a.Music != b.Music)
@@ -366,6 +405,13 @@ public sealed class BattleMusicTable
         }
     }
 
-    private static int U16(ReadOnlySpan<byte> a, int o) => BinaryPrimitives.ReadUInt16LittleEndian(a[o..]);
-    private static uint U32(ReadOnlySpan<byte> a, int o) => o >= 0 && o + 4 <= a.Length ? BinaryPrimitives.ReadUInt32LittleEndian(a[o..]) : 0;
+    private static int U16(ReadOnlySpan<byte> a, int o)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(a[o..]);
+    }
+
+    private static uint U32(ReadOnlySpan<byte> a, int o)
+    {
+        return o >= 0 && o + 4 <= a.Length ? BinaryPrimitives.ReadUInt32LittleEndian(a[o..]) : 0;
+    }
 }

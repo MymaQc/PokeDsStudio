@@ -17,13 +17,16 @@ public enum StaticKind
 public static class StaticKindExtensions
 {
     /// <summary>Returns the display label of a static encounter kind.</summary>
-    public static string Label(this StaticKind kind) => kind switch
+    public static string Label(this StaticKind kind)
     {
-        StaticKind.Battle => "Combat",
-        StaticKind.Gift => "Don",
-        StaticKind.Roaming => "Errant",
-        _ => "Œuf",
-    };
+        return kind switch
+        {
+            StaticKind.Battle => "Combat",
+            StaticKind.Gift => "Don",
+            StaticKind.Roaming => "Errant",
+            _ => "Œuf",
+        };
+    }
 }
 
 /// <summary>Location of a value (parameter or SetVar) in a script file.</summary>
@@ -65,7 +68,13 @@ public sealed class StaticEncounter
     public string Location { get; internal set; } = "";
 
     /// <summary>Number of places where the species is written (version variants, identical statues…).</summary>
-    public int Occurrences => SpeciesRefs.Count;
+    public int Occurrences
+    {
+        get
+        {
+            return SpeciesRefs.Count;
+        }
+    }
 
     /// <summary>Species number found in the ROM, before any edit.</summary>
     public int OriginalSpecies { get; init; }
@@ -86,20 +95,44 @@ public sealed class StaticEncounter
     public int Form { get; set; }
 
     /// <summary>True if the level of this encounter can be edited.</summary>
-    public bool HasLevel => LevelRefs.Count > 0 || CodeSlot >= 0 && OriginalLevel > 0;
+    public bool HasLevel
+    {
+        get
+        {
+            return LevelRefs.Count > 0 || CodeSlot >= 0 && OriginalLevel > 0;
+        }
+    }
 
     /// <summary>True if the form of this encounter can be edited.</summary>
-    public bool HasForm => FormRefs.Count > 0;
+    public bool HasForm
+    {
+        get
+        {
+            return FormRefs.Count > 0;
+        }
+    }
 
     /// <summary>True if the species, level or form differs from the original.</summary>
-    public bool IsModified => Species != OriginalSpecies || Level != OriginalLevel || Form != OriginalForm;
+    public bool IsModified
+    {
+        get
+        {
+            return Species != OriginalSpecies || Level != OriginalLevel || Form != OriginalForm;
+        }
+    }
 
     /// <summary>Same static Pokémon in another version of the ROM (the list order may change when two become
     /// identical).</summary>
-    internal bool SamePlaceAs(StaticEncounter other) => CodeSlot >= 0
-        ? CodeSlot == other.CodeSlot
-        : other.CodeSlot < 0 && Kind == other.Kind && SpeciesRefs.Count > 0 && other.SpeciesRefs.Contains(SpeciesRefs[0]);
+    internal bool SamePlaceAs(StaticEncounter other)
+    {
+        return CodeSlot >= 0
+            ? CodeSlot == other.CodeSlot
+            : other.CodeSlot < 0 && Kind == other.Kind && SpeciesRefs.Count > 0 && other.SpeciesRefs.Contains(SpeciesRefs[0]);
+    }
 
     /// <inheritdoc />
-    public override string ToString() => $"{Kind.Label()} #{Species} N{Level} (script {ScriptFile})";
+    public override string ToString()
+    {
+        return $"{Kind.Label()} #{Species} N{Level} (script {ScriptFile})";
+    }
 }

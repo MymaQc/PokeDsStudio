@@ -101,7 +101,10 @@ public static class EvolutionMethods
     private static readonly EvolutionMethod[] s_gen5 =
         [.. s_gen4[..7], EvolutionMethod.TradeSpecies, .. s_gen4[7..]];
 
-    private static EvolutionMethod[] Table(int generation) => generation == 4 ? s_gen4 : s_gen5;
+    private static EvolutionMethod[] Table(int generation)
+    {
+        return generation == 4 ? s_gen4 : s_gen5;
+    }
 
     /// <summary>
     /// Returns the method for a raw code of the given generation, or Unknown if the code is out of range.
@@ -127,57 +130,66 @@ public static class EvolutionMethods
     }
 
     /// <summary>Methods available for a generation, in game code order.</summary>
-    public static IReadOnlyList<EvolutionMethod> Available(int generation) => Table(generation);
+    public static IReadOnlyList<EvolutionMethod> Available(int generation)
+    {
+        return Table(generation);
+    }
 
     /// <summary>Returns the kind of parameter the method expects.</summary>
-    public static EvolutionParameterKind ParameterKind(this EvolutionMethod method) => method switch
+    public static EvolutionParameterKind ParameterKind(this EvolutionMethod method)
     {
-        EvolutionMethod.Level or EvolutionMethod.LevelAttackHigher or EvolutionMethod.LevelAttackDefenseEqual
-            or EvolutionMethod.LevelDefenseHigher or EvolutionMethod.LevelSilcoon or EvolutionMethod.LevelCascoon
-            or EvolutionMethod.LevelNinjask or EvolutionMethod.LevelShedinja or EvolutionMethod.LevelMale
-            or EvolutionMethod.LevelFemale => EvolutionParameterKind.Level,
-        EvolutionMethod.TradeItem or EvolutionMethod.UseItem or EvolutionMethod.UseItemMale
-            or EvolutionMethod.UseItemFemale or EvolutionMethod.HeldItemDay or EvolutionMethod.HeldItemNight
-            => EvolutionParameterKind.Item,
-        EvolutionMethod.KnowsMove => EvolutionParameterKind.Move,
-        EvolutionMethod.PartySpecies or EvolutionMethod.TradeSpecies => EvolutionParameterKind.Species,
-        EvolutionMethod.Beauty or EvolutionMethod.Unknown => EvolutionParameterKind.Value,
-        _ => EvolutionParameterKind.None,
-    };
+        return method switch
+        {
+            EvolutionMethod.Level or EvolutionMethod.LevelAttackHigher or EvolutionMethod.LevelAttackDefenseEqual
+                or EvolutionMethod.LevelDefenseHigher or EvolutionMethod.LevelSilcoon or EvolutionMethod.LevelCascoon
+                or EvolutionMethod.LevelNinjask or EvolutionMethod.LevelShedinja or EvolutionMethod.LevelMale
+                or EvolutionMethod.LevelFemale => EvolutionParameterKind.Level,
+            EvolutionMethod.TradeItem or EvolutionMethod.UseItem or EvolutionMethod.UseItemMale
+                or EvolutionMethod.UseItemFemale or EvolutionMethod.HeldItemDay or EvolutionMethod.HeldItemNight
+                => EvolutionParameterKind.Item,
+            EvolutionMethod.KnowsMove => EvolutionParameterKind.Move,
+            EvolutionMethod.PartySpecies or EvolutionMethod.TradeSpecies => EvolutionParameterKind.Species,
+            EvolutionMethod.Beauty or EvolutionMethod.Unknown => EvolutionParameterKind.Value,
+            _ => EvolutionParameterKind.None,
+        };
+    }
 
     /// <summary>Returns the display label of the method.</summary>
-    public static string Label(this EvolutionMethod method) => method switch
+    public static string Label(this EvolutionMethod method)
     {
-        EvolutionMethod.None => "Aucune",
-        EvolutionMethod.Friendship => "Bonheur",
-        EvolutionMethod.FriendshipDay => "Bonheur (jour)",
-        EvolutionMethod.FriendshipNight => "Bonheur (nuit)",
-        EvolutionMethod.Level => "Niveau",
-        EvolutionMethod.Trade => "Échange",
-        EvolutionMethod.TradeItem => "Échange en tenant un objet",
-        EvolutionMethod.TradeSpecies => "Échange contre une espèce précise",
-        EvolutionMethod.UseItem => "Utilisation d'un objet (pierre…)",
-        EvolutionMethod.LevelAttackHigher => "Niveau (Attaque > Défense)",
-        EvolutionMethod.LevelAttackDefenseEqual => "Niveau (Attaque = Défense)",
-        EvolutionMethod.LevelDefenseHigher => "Niveau (Attaque < Défense)",
-        EvolutionMethod.LevelSilcoon => "Niveau (personnalité : Armulys)",
-        EvolutionMethod.LevelCascoon => "Niveau (personnalité : Blindalys)",
-        EvolutionMethod.LevelNinjask => "Niveau (Ninjask)",
-        EvolutionMethod.LevelShedinja => "Niveau (Munja : place libre + Poké Ball)",
-        EvolutionMethod.Beauty => "Beauté",
-        EvolutionMethod.UseItemMale => "Objet (mâle)",
-        EvolutionMethod.UseItemFemale => "Objet (femelle)",
-        EvolutionMethod.HeldItemDay => "Niveau en tenant un objet (jour)",
-        EvolutionMethod.HeldItemNight => "Niveau en tenant un objet (nuit)",
-        EvolutionMethod.KnowsMove => "Niveau en connaissant une capacité",
-        EvolutionMethod.PartySpecies => "Niveau avec une espèce dans l'équipe",
-        EvolutionMethod.LevelMale => "Niveau (mâle)",
-        EvolutionMethod.LevelFemale => "Niveau (femelle)",
-        EvolutionMethod.LevelMagneticField => "Niveau près d'un champ magnétique",
-        EvolutionMethod.LevelMossRock => "Niveau près de la Pierre Mousse",
-        EvolutionMethod.LevelIceRock => "Niveau près de la Pierre Glacée",
-        _ => "Inconnue",
-    };
+        return method switch
+        {
+            EvolutionMethod.None => "Aucune",
+            EvolutionMethod.Friendship => "Bonheur",
+            EvolutionMethod.FriendshipDay => "Bonheur (jour)",
+            EvolutionMethod.FriendshipNight => "Bonheur (nuit)",
+            EvolutionMethod.Level => "Niveau",
+            EvolutionMethod.Trade => "Échange",
+            EvolutionMethod.TradeItem => "Échange en tenant un objet",
+            EvolutionMethod.TradeSpecies => "Échange contre une espèce précise",
+            EvolutionMethod.UseItem => "Utilisation d'un objet (pierre…)",
+            EvolutionMethod.LevelAttackHigher => "Niveau (Attaque > Défense)",
+            EvolutionMethod.LevelAttackDefenseEqual => "Niveau (Attaque = Défense)",
+            EvolutionMethod.LevelDefenseHigher => "Niveau (Attaque < Défense)",
+            EvolutionMethod.LevelSilcoon => "Niveau (personnalité : Armulys)",
+            EvolutionMethod.LevelCascoon => "Niveau (personnalité : Blindalys)",
+            EvolutionMethod.LevelNinjask => "Niveau (Ninjask)",
+            EvolutionMethod.LevelShedinja => "Niveau (Munja : place libre + Poké Ball)",
+            EvolutionMethod.Beauty => "Beauté",
+            EvolutionMethod.UseItemMale => "Objet (mâle)",
+            EvolutionMethod.UseItemFemale => "Objet (femelle)",
+            EvolutionMethod.HeldItemDay => "Niveau en tenant un objet (jour)",
+            EvolutionMethod.HeldItemNight => "Niveau en tenant un objet (nuit)",
+            EvolutionMethod.KnowsMove => "Niveau en connaissant une capacité",
+            EvolutionMethod.PartySpecies => "Niveau avec une espèce dans l'équipe",
+            EvolutionMethod.LevelMale => "Niveau (mâle)",
+            EvolutionMethod.LevelFemale => "Niveau (femelle)",
+            EvolutionMethod.LevelMagneticField => "Niveau près d'un champ magnétique",
+            EvolutionMethod.LevelMossRock => "Niveau près de la Pierre Mousse",
+            EvolutionMethod.LevelIceRock => "Niveau près de la Pierre Glacée",
+            _ => "Inconnue",
+        };
+    }
 }
 
 /// <summary>An evolution: raw method code (kept for the round trip), parameter and target species.</summary>
@@ -230,7 +242,10 @@ public sealed class EvolutionSet
     }
 
     /// <summary>Returns the unified evolution method of the evolution.</summary>
-    public EvolutionMethod MethodOf(Evolution e) => EvolutionMethods.FromCode(Generation, e.MethodCode);
+    public EvolutionMethod MethodOf(Evolution e)
+    {
+        return EvolutionMethods.FromCode(Generation, e.MethodCode);
+    }
 
     /// <summary>Reads the evolution slots of a species from raw data.</summary>
     public static EvolutionSet Read(int generation, int index, ReadOnlySpan<byte> data)
@@ -282,8 +297,10 @@ public sealed class EvolutionSet
         return data;
     }
 
-    private bool Matches(EvolutionSet other) =>
-        other.Evolutions.Count == Evolutions.Count &&
-        other.Evolutions.Zip(Evolutions).All(p =>
-            p.First.MethodCode == p.Second.MethodCode && p.First.Parameter == p.Second.Parameter && p.First.Target == p.Second.Target);
+    private bool Matches(EvolutionSet other)
+    {
+        return other.Evolutions.Count == Evolutions.Count &&
+            other.Evolutions.Zip(Evolutions).All(p =>
+                p.First.MethodCode == p.Second.MethodCode && p.First.Parameter == p.Second.Parameter && p.First.Target == p.Second.Target);
+    }
 }

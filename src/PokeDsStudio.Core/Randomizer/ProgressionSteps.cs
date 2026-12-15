@@ -16,8 +16,18 @@ namespace PokeDsStudio.Core.Randomizer;
 /// </summary>
 internal sealed class EveryoneEvolvesStep : IRandomizerStep
 {
-    public string Name => "Tout le monde évolue";
-    public bool IsEnabled(RandomizerSettings s) => s.ShouldEveryoneEvolve;
+    public string Name
+    {
+        get
+        {
+            return "Tout le monde évolue";
+        }
+    }
+
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.ShouldEveryoneEvolve;
+    }
 
     public void Apply(RandomizerContext ctx)
     {
@@ -46,10 +56,16 @@ internal sealed class EveryoneEvolvesStep : IRandomizerStep
         }
 
         // Stages above (pre-evolutions) and below (evolutions), the longest path.
-        int Depth(int s, int guard = 0) =>
-            guard > 10 ? 9 : parents.TryGetValue(s, out List<int>? up) && up.Count > 0 ? 1 + up.Max(x => Depth(x, guard + 1)) : 0;
-        int Height(int s, int guard = 0) =>
-            guard > 10 ? 9 : children.TryGetValue(s, out List<int>? down) && down.Count > 0 ? 1 + down.Max(x => Height(x, guard + 1)) : 0;
+        int Depth(int s, int guard = 0)
+        {
+            return guard > 10 ? 9 : parents.TryGetValue(s, out List<int>? up) && up.Count > 0 ? 1 + up.Max(x => Depth(x, guard + 1)) : 0;
+        }
+
+        int Height(int s, int guard = 0)
+        {
+            return guard > 10 ? 9 : children.TryGetValue(s, out List<int>? down) && down.Count > 0 ? 1 + down.Max(x => Height(x, guard + 1)) : 0;
+        }
+
         bool Reaches(int from, int to)
         {
             var seen = new HashSet<int>();
@@ -85,8 +101,11 @@ internal sealed class EveryoneEvolvesStep : IRandomizerStep
         foreach (int source in finals)
         {
             int bst = ctx.Bst(source);
-            bool Allowed(int t) =>
-                t != source && ctx.Bst(t) > bst && !Reaches(t, source) && (!hasStageLimit || Depth(source) + 1 + Height(t) <= 2);
+            bool Allowed(int t)
+            {
+                return t != source && ctx.Bst(t) > bst && !Reaches(t, source) && (!hasStageLimit || Depth(source) + 1 + Height(t) <= 2);
+            }
+
             var candidates = pool.Where(Allowed).ToList();
             if (candidates.Count == 0)
             {
@@ -142,8 +161,18 @@ internal sealed class EveryoneEvolvesStep : IRandomizerStep
 /// </summary>
 internal sealed class WildHeldItemsAddStep : IRandomizerStep
 {
-    public string Name => "Objets tenus ajoutés (Pokémon sauvages)";
-    public bool IsEnabled(RandomizerSettings s) => s.WildHeldItemsAddPercent > 0;
+    public string Name
+    {
+        get
+        {
+            return "Objets tenus ajoutés (Pokémon sauvages)";
+        }
+    }
+
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.WildHeldItemsAddPercent > 0;
+    }
 
     public void Apply(RandomizerContext ctx)
     {
@@ -189,8 +218,18 @@ internal sealed class WildHeldItemsAddStep : IRandomizerStep
 /// </summary>
 internal sealed class DifficultyCurveStep : IRandomizerStep
 {
-    public string Name => "Courbe de difficulté";
-    public bool IsEnabled(RandomizerSettings s) => s.DifficultyStartPercent != 100 || s.DifficultyEndPercent != 100;
+    public string Name
+    {
+        get
+        {
+            return "Courbe de difficulté";
+        }
+    }
+
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.DifficultyStartPercent != 100 || s.DifficultyEndPercent != 100;
+    }
 
     public void Apply(RandomizerContext ctx)
     {
@@ -218,8 +257,18 @@ internal sealed class DifficultyCurveStep : IRandomizerStep
 /// <summary>Starting items (see <see cref="StartingItems"/>): no random draw.</summary>
 internal sealed class StartingItemsStep : IRandomizerStep
 {
-    public string Name => "Objets de départ";
-    public bool IsEnabled(RandomizerSettings s) => s.StartingItems.Length >= 2;
+    public string Name
+    {
+        get
+        {
+            return "Objets de départ";
+        }
+    }
+
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.StartingItems.Length >= 2;
+    }
 
     public void Apply(RandomizerContext ctx)
     {

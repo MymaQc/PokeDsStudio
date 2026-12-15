@@ -9,10 +9,26 @@ public partial class PokemonEditorView : UserControl
 {
     private static readonly FilePickerFileType s_pngFiles = new("Image PNG") { Patterns = ["*.png"] };
 
-    public PokemonEditorView() => InitializeComponent();
+    public PokemonEditorView()
+    {
+        InitializeComponent();
+    }
 
-    private PokemonEditorViewModel? ViewModel => DataContext as PokemonEditorViewModel;
-    private IStorageProvider? Storage => TopLevel.GetTopLevel(this)?.StorageProvider;
+    private PokemonEditorViewModel? ViewModel
+    {
+        get
+        {
+            return DataContext as PokemonEditorViewModel;
+        }
+    }
+
+    private IStorageProvider? Storage
+    {
+        get
+        {
+            return TopLevel.GetTopLevel(this)?.StorageProvider;
+        }
+    }
 
     private async void OnExportSpriteAsync(object? sender, RoutedEventArgs e)
     {

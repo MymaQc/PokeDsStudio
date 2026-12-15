@@ -29,7 +29,11 @@ public static class Gen5ItemIconMap
 
     private static bool IsMapAt(ReadOnlySpan<byte> d, int off)
     {
-        static int U(ReadOnlySpan<byte> s, int o) => BinaryPrimitives.ReadUInt16LittleEndian(s[o..]);
+        static int U(ReadOnlySpan<byte> s, int o)
+        {
+            return BinaryPrimitives.ReadUInt16LittleEndian(s[o..]);
+        }
+
         for (int k = 1; k <= 9; k++)
         {
             if (U(d, off + k * EntrySize) != k * 2 || U(d, off + k * EntrySize + 2) != k * 2 + 1)

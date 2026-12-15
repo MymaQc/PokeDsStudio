@@ -16,13 +16,19 @@ public class MapTests
     }
 
     /// <summary>Index of the starting town's name (US versions) and minimum number of headers.</summary>
-    public static TheoryData<string, int, int> Games => new()
+    public static TheoryData<string, int, int> Games
     {
-        { "diamond", 1, 500 },     // Twinleaf Town
-        { "heartgold", 126, 500 }, // New Bark Town
-        { "black", 4, 400 },       // Nuvema Town
-        { "black2", 117, 500 },    // Aspertia City
-    };
+        get
+        {
+            return new()
+            {
+                { "diamond", 1, 500 },     // Twinleaf Town
+                { "heartgold", 126, 500 }, // New Bark Town
+                { "black", 4, 400 },       // Nuvema Town
+                { "black2", 117, 500 },    // Aspertia City
+            };
+        }
+    }
 
     [Theory]
     [MemberData(nameof(Games))]
@@ -55,9 +61,11 @@ public class MapTests
 
     /// <summary>The town itself (interiors have the same location name): the header placed in the world
     /// matrix.</summary>
-    private static MapHeader StartTown(MapWorld world, int location) =>
-        world.Headers.Where(h => h.LocationName == location)
+    private static MapHeader StartTown(MapWorld world, int location)
+    {
+        return world.Headers.Where(h => h.LocationName == location)
             .First(h => world.GetMatrix(h.Matrix) is { HasHeaders: true } m && m.Headers!.Contains(h.Index));
+    }
 
     [Theory]
     [MemberData(nameof(Games))]
@@ -357,7 +365,7 @@ public class MapTests
         MapWorld w2 = MapWorld.Load(reloaded)!;
         Assert.Equal(items.Count, w2.FieldItemEvents().Count);
         Assert.Contains(w2.FieldItemEvents(), i => i.File == target && i.Event.Script == ball.Script
-                                                   && (i.Event.X, i.Event.Y) == (town.X, town.Y + 1));
+            && (i.Event.X, i.Event.Y) == (town.X, town.Y + 1));
         Assert.DoesNotContain(w2.FieldItemEvents(), i => i.File == from && i.Event.Script == ball.Script);
     }
 

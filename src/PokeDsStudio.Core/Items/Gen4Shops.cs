@@ -71,7 +71,10 @@ public sealed class Gen4Shops
     /// </summary>
     public static Gen4Shops? Read(byte[] arm9, uint ramAddress, int itemCount)
     {
-        ushort U(int o) => BinaryPrimitives.ReadUInt16LittleEndian(arm9.AsSpan(o));
+        ushort U(int o)
+        {
+            return BinaryPrimitives.ReadUInt16LittleEndian(arm9.AsSpan(o));
+        }
 
         int common = -1;
         for (int off = 0; off + CommonCount * 4 <= arm9.Length && common < 0; off += 2)
@@ -142,7 +145,7 @@ public sealed class Gen4Shops
         {
             int len = 0;
             while (off + (len + 1) * 4 <= arm9.Length &&
-                   ListLength(BinaryPrimitives.ReadUInt32LittleEndian(arm9.AsSpan(off + len * 4))) > 0)
+                ListLength(BinaryPrimitives.ReadUInt32LittleEndian(arm9.AsSpan(off + len * 4))) > 0)
             {
                 len++;
             }
@@ -163,7 +166,11 @@ public sealed class Gen4Shops
         // Sunyshore market): the real table starts at the first shop (Air Mail + Heal Ball).
         // Main landmark: the capacities 2, 3, 3 of the first three shops (independent of the
         // content); fallback: the original content of the first list.
-        int ListAt(int k) => ListLength(BinaryPrimitives.ReadUInt32LittleEndian(arm9.AsSpan(bestOff + k * 4)));
+        int ListAt(int k)
+        {
+            return ListLength(BinaryPrimitives.ReadUInt32LittleEndian(arm9.AsSpan(bestOff + k * 4)));
+        }
+
         int start = -1;
         for (int k = 0; k + 2 < bestLen && start < 0; k++)
         {

@@ -54,8 +54,10 @@ public class GraphicsTests
     }
 
     [Fact]
-    public void PngRejectsGarbage() =>
+    public void PngRejectsGarbage()
+    {
         Assert.ThrowsAny<Exception>(() => PngCodec.Decode(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }));
+    }
 
     [Theory]
     [InlineData(false, false)] // tiles
@@ -158,15 +160,24 @@ public class RealRomGraphicsTests
         return TestRoms.Accept(path);
     }
 
-    public static TheoryData<string> Roms =>
-        ["diamond", "pearl", "platinum", "heartgold", "soulsilver", "black", "white", "black2", "white2"];
+    public static TheoryData<string> Roms
+    {
+        get
+        {
+            return ["diamond", "pearl", "platinum", "heartgold", "soulsilver", "black", "white", "black2", "white2"];
+        }
+    }
 
-    private static int Opaque(RgbaImage image) =>
-        Enumerable.Range(0, image.Width * image.Height).Count(i => image.Pixels[i * 4 + 3] != 0);
+    private static int Opaque(RgbaImage image)
+    {
+        return Enumerable.Range(0, image.Width * image.Height).Count(i => image.Pixels[i * 4 + 3] != 0);
+    }
 
-    private static int Colors(RgbaImage image) =>
-        Enumerable.Range(0, image.Width * image.Height).Where(i => image.Pixels[i * 4 + 3] != 0)
+    private static int Colors(RgbaImage image)
+    {
+        return Enumerable.Range(0, image.Width * image.Height).Where(i => image.Pixels[i * 4 + 3] != 0)
             .Select(i => BitConverter.ToUInt32(image.Pixels, i * 4)).Distinct().Count();
+    }
 
     [Theory]
     [MemberData(nameof(Roms))]

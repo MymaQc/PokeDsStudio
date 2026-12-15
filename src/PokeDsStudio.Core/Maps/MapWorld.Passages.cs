@@ -100,9 +100,11 @@ public sealed partial class MapWorld
     }
 
     /// <summary>Two warps created together, linked to each other, with no other arrival on the second.</summary>
-    private bool IsPassagePair(int file, MapEvent a, int otherFile, MapEvent b) =>
-        _created.Contains(a) && _created.Contains(b)
-        && IncomingWarps(otherFile, b.Index) is [var (_, back)] && ReferenceEquals(back, a) && a.DestinationWarp == b.Index && file >= 0;
+    private bool IsPassagePair(int file, MapEvent a, int otherFile, MapEvent b)
+    {
+        return _created.Contains(a) && _created.Contains(b)
+            && IncomingWarps(otherFile, b.Index) is [var (_, back)] && ReferenceEquals(back, a) && a.DestinationWarp == b.Index && file >= 0;
+    }
 
     /// <summary>
     /// Gen 4: true if walking onto this warp's tile triggers it (door, stairs, panel…). Otherwise, it only serves
@@ -116,7 +118,7 @@ public sealed partial class MapWorld
         }
 
         return Tile(file, warp) is not { } t || GetTerrain(t.Land) is not { } terrain
-               || terrain.KindAt(t.X, t.Y) == TileKind.Door;
+            || terrain.KindAt(t.X, t.Y) == TileKind.Door;
     }
 
     /// <summary>Gen 4: the warp's tile becomes a warp panel (it follows the warp if moved).</summary>
@@ -137,8 +139,10 @@ public sealed partial class MapWorld
         _panelFiles.Remove(warp);
     }
 
-    private (int Land, int X, int Y)? Tile(int file, MapEvent e) =>
-        Headers.Where(h => h.EventFile == file).Select(h => LandTile(h, e.X, e.Y)).FirstOrDefault(t => t is not null);
+    private (int Land, int X, int Y)? Tile(int file, MapEvent e)
+    {
+        return Headers.Where(h => h.EventFile == file).Select(h => LandTile(h, e.X, e.Y)).FirstOrDefault(t => t is not null);
+    }
 
     private (int Land, int X, int Y)? LandTile(MapHeader h, int x, int y)
     {

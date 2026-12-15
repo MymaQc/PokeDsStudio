@@ -26,7 +26,10 @@ public class TweakTests
 
     /// <summary>Copy of the decompressed ARM9 (DP is not compressed: without a copy, the modified array would be
     /// read).</summary>
-    private static byte[] Arm9(RomProject p) => (byte[])EncounterLocations.DecompressedArm9Copy(p.Rom).Clone();
+    private static byte[] Arm9(RomProject p)
+    {
+        return (byte[])EncounterLocations.DecompressedArm9Copy(p.Rom).Clone();
+    }
 
     /// <summary>Bytes that differ between two decompressed ARM9s (excluding "compressedStaticEnd", zeroed on
     /// decompression).</summary>
@@ -37,13 +40,25 @@ public class TweakTests
         return Enumerable.Range(0, a.Length).Where(i => (i < compEnd || i >= compEnd + 4) && a[i] != b[i]).ToList();
     }
 
-    public static TheoryData<string, bool> AllRoms => new()
+    public static TheoryData<string, bool> AllRoms
     {
-        { "diamond", true }, { "pearl", true }, { "heartgold", true }, { "soulsilver", true },
-        { "black", false }, { "white", false }, { "black2", false },
-    };
+        get
+        {
+            return new()
+            {
+                { "diamond", true }, { "pearl", true }, { "heartgold", true }, { "soulsilver", true },
+                { "black", false }, { "white", false }, { "black2", false },
+            };
+        }
+    }
 
-    public static TheoryData<string> Gen5Roms => new() { "black", "white", "black2" };
+    public static TheoryData<string> Gen5Roms
+    {
+        get
+        {
+            return new() { "black", "white", "black2" };
+        }
+    }
 
     // ------------------------------------------------------------------ Instant text
 
@@ -238,9 +253,20 @@ public class TweakTests
         private const uint ReturnAddr = 0x7FFFFFF0;
         private const uint StackTop = 0x20000000;
 
-        public byte Read8(uint a) => a < code.Length ? code[a] : _mem.GetValueOrDefault(a);
-        public void Write8(uint a, byte v) => _mem[a] = v;
-        public uint Read32(uint a) => (uint)(Read8(a) | Read8(a + 1) << 8 | Read8(a + 2) << 16 | Read8(a + 3) << 24);
+        public byte Read8(uint a)
+        {
+            return a < code.Length ? code[a] : _mem.GetValueOrDefault(a);
+        }
+
+        public void Write8(uint a, byte v)
+        {
+            _mem[a] = v;
+        }
+
+        public uint Read32(uint a)
+        {
+            return (uint)(Read8(a) | Read8(a + 1) << 8 | Read8(a + 2) << 16 | Read8(a + 3) << 24);
+        }
 
         public void Write32(uint a, uint v)
         {
@@ -250,7 +276,10 @@ public class TweakTests
             }
         }
 
-        private int Op(uint a) => code[a] | code[a + 1] << 8;
+        private int Op(uint a)
+        {
+            return code[a] | code[a + 1] << 8;
+        }
 
         public void Call(uint entry, uint r0, uint r1)
         {

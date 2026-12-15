@@ -174,7 +174,10 @@ internal static class SyntheticRom
             return pos;
         }
 
-        void Field(int off, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(off), value);
+        void Field(int off, uint value)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(off), value);
+        }
 
         Field(0x20, Place(arm9));
         Field(0x28, Arm9Ram);

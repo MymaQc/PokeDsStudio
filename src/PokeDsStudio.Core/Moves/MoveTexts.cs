@@ -19,7 +19,13 @@ public sealed class MoveTexts
     public int MaxNameLength { get; }
 
     /// <summary>True if the ROM has a move descriptions text bank.</summary>
-    public bool HasDescriptions => _descriptionsBank is not null;
+    public bool HasDescriptions
+    {
+        get
+        {
+            return _descriptionsBank is not null;
+        }
+    }
 
     private MoveTexts(RomProject project)
     {
@@ -48,7 +54,10 @@ public sealed class MoveTexts
     }
 
     /// <summary>Loads the move names and descriptions of a ROM project.</summary>
-    public static MoveTexts Load(RomProject project) => new(project);
+    public static MoveTexts Load(RomProject project)
+    {
+        return new(project);
+    }
 
     private TextBank? TryText(int bank)
     {
@@ -62,17 +71,28 @@ public sealed class MoveTexts
         }
     }
 
-    private bool IsDescriptions(int bank, int count) =>
-        bank >= 0 && TryText(bank) is { } t && t.Count == count
-        && t.Lines.Count(l => l.Contains(@"\n")) > count / 2 && t.Lines.Skip(1).Average(l => l.Length) > 30;
+    private bool IsDescriptions(int bank, int count)
+    {
+        return bank >= 0 && TryText(bank) is { } t && t.Count == count
+            && t.Lines.Count(l => l.Contains(@"\n")) > count / 2 && t.Lines.Skip(1).Average(l => l.Length) > 30;
+    }
 
-    private static string Upper(string s) => s.ToUpper(CultureInfo.InvariantCulture);
+    private static string Upper(string s)
+    {
+        return s.ToUpper(CultureInfo.InvariantCulture);
+    }
 
     /// <summary>Returns the name of a move.</summary>
-    public string Name(int move) => Get(_namesBank, move);
+    public string Name(int move)
+    {
+        return Get(_namesBank, move);
+    }
 
     /// <summary>Returns the description of a move, or an empty string if there are no descriptions.</summary>
-    public string Description(int move) => _descriptionsBank is { } b ? Get(b, move) : "";
+    public string Description(int move)
+    {
+        return _descriptionsBank is { } b ? Get(b, move) : "";
+    }
 
     private string Get(int bank, int index)
     {

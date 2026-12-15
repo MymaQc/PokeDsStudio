@@ -53,8 +53,10 @@ public static class DoubleBattles
     /// Prepares the game code. Returns null if everything is ready, or the reason for the failure (nothing has been
     /// modified then). <paramref name="originalDoubles"/>: trainers that are already doubles in the original game (Gen
     /// 5: dialogue boxes). </summary>
-    public static string? PrepareCode(RomProject p, IReadOnlySet<int> originalDoubles) =>
-        p.Game.Generation == 4 ? PrepareGen4(p) : PrepareGen5(p, originalDoubles);
+    public static string? PrepareCode(RomProject p, IReadOnlySet<int> originalDoubles)
+    {
+        return p.Game.Generation == 4 ? PrepareGen4(p) : PrepareGen5(p, originalDoubles);
+    }
 
     // ------------------------------------------------------------------ Gen 4
 
@@ -83,8 +85,15 @@ public static class DoubleBattles
             }
         }
 
-        static bool Any(byte[] data, int offset) => true;
-        static bool BlAt(byte[] a, int o) => Thumb.BlTarget(a, o) is not null;
+        static bool Any(byte[] data, int offset)
+        {
+            return true;
+        }
+
+        static bool BlAt(byte[] a, int o)
+        {
+            return Thumb.BlTarget(a, o) is not null;
+        }
 
         // Special intro of doubles: beq → b (special trainers keep their intro and music).
         string intro = p.Game.Family == GameFamily.HeartGoldSoulSilver ? "2C 28 ?? D0" : "02 29 ?? D9";

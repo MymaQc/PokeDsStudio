@@ -54,16 +54,40 @@ public sealed class ZoneSettings
     public int ModeLevels { get; set; }
 
     /// <summary>Location name number the zone had in the ROM.</summary>
-    public int OriginalPlace => _original.Place;
+    public int OriginalPlace
+    {
+        get
+        {
+            return _original.Place;
+        }
+    }
 
     /// <summary>Weather value the zone had in the ROM.</summary>
-    public int OriginalWeather => _original.Weather;
+    public int OriginalWeather
+    {
+        get
+        {
+            return _original.Weather;
+        }
+    }
 
     /// <summary>Battle background value the zone had in the ROM.</summary>
-    public int OriginalBackground => _original.Background;
+    public int OriginalBackground
+    {
+        get
+        {
+            return _original.Background;
+        }
+    }
 
     /// <summary>Mode levels value the zone had in the ROM.</summary>
-    public int OriginalModeLevels => _original.ModeLevels;
+    public int OriginalModeLevels
+    {
+        get
+        {
+            return _original.ModeLevels;
+        }
+    }
 
     /// <summary>
     /// Gen 5: weather for each day of the year (366 values), or null if the zone is not in the calendar.
@@ -72,17 +96,45 @@ public sealed class ZoneSettings
     public byte[]? Calendar { get; }
 
     /// <summary>Daily weather calendar the zone had in the ROM, or null if it has none.</summary>
-    public IReadOnlyList<byte>? OriginalCalendar => _originalCalendar;
+    public IReadOnlyList<byte>? OriginalCalendar
+    {
+        get
+        {
+            return _originalCalendar;
+        }
+    }
 
     /// <summary>True if the weather calendar was changed.</summary>
-    public bool IsCalendarModified => Calendar is not null && !Calendar.AsSpan().SequenceEqual(_originalCalendar);
-    internal bool IsHeaderModified => (Place, Weather, Background, ModeLevels) != _original;
+    public bool IsCalendarModified
+    {
+        get
+        {
+            return Calendar is not null && !Calendar.AsSpan().SequenceEqual(_originalCalendar);
+        }
+    }
+
+    internal bool IsHeaderModified
+    {
+        get
+        {
+            return (Place, Weather, Background, ModeLevels) != _original;
+        }
+    }
 
     /// <summary>True if the header or the calendar was changed.</summary>
-    public bool IsModified => IsHeaderModified || IsCalendarModified;
+    public bool IsModified
+    {
+        get
+        {
+            return IsHeaderModified || IsCalendarModified;
+        }
+    }
 
     /// <summary>First day (0 to 365) of a month (0 to 11).</summary>
-    public static int FirstDay(int month) => DaysPerMonth.Take(month).Sum();
+    public static int FirstDay(int month)
+    {
+        return DaysPerMonth.Take(month).Sum();
+    }
 
     /// <summary>Weather of a calendar month, or null if it changes during the month.</summary>
     public int? MonthWeather(int month)
@@ -92,7 +144,10 @@ public sealed class ZoneSettings
     }
 
     /// <summary>Sets the weather of every day of a month, with month 0 being January.</summary>
-    public void SetMonth(int month, int weather) => Calendar.AsSpan(FirstDay(month), DaysPerMonth[month]).Fill((byte)weather);
+    public void SetMonth(int month, int weather)
+    {
+        Calendar.AsSpan(FirstDay(month), DaysPerMonth[month]).Fill((byte)weather);
+    }
 
     /// <summary>Reverts to the last saved settings.</summary>
     public void Reset()
@@ -145,25 +200,58 @@ public sealed class ZoneSettingsTable
     public List<ZoneSettings> Zones { get; }
 
     /// <summary>Location names of the game (index = <see cref="ZoneSettings.Place"/>).</summary>
-    public IReadOnlyList<string> Places => _places;
+    public IReadOnlyList<string> Places
+    {
+        get
+        {
+            return _places;
+        }
+    }
 
     /// <summary>True if any zone or place name was changed.</summary>
-    public bool IsModified => Zones.Any(z => z.IsModified) || !_places.SequenceEqual(_originalPlaces);
+    public bool IsModified
+    {
+        get
+        {
+            return Zones.Any(z => z.IsModified) || !_places.SequenceEqual(_originalPlaces);
+        }
+    }
 
     /// <summary>Highest weather value the game family allows.</summary>
-    public int MaxWeather => _family is GameFamily.DiamondPearl or GameFamily.Platinum ? 0xFF : _family == GameFamily.HeartGoldSoulSilver ? 0x7F : 0x3F;
+    public int MaxWeather
+    {
+        get
+        {
+            return _family is GameFamily.DiamondPearl or GameFamily.Platinum ? 0xFF : _family == GameFamily.HeartGoldSoulSilver ? 0x7F : 0x3F;
+        }
+    }
 
     /// <summary>Highest value of the mode levels setting, 7.</summary>
     public const int MaxModeLevels = 7;
 
     /// <summary>True if the game has the mode levels setting, which is Black 2 and White 2.</summary>
-    public bool HasModeLevels => _family == GameFamily.Black2White2;
+    public bool HasModeLevels
+    {
+        get
+        {
+            return _family == GameFamily.Black2White2;
+        }
+    }
 
     /// <summary>Highest battle background value the game family allows.</summary>
-    public int MaxBackground => _family == GameFamily.DiamondPearl ? 15 : 31;
+    public int MaxBackground
+    {
+        get
+        {
+            return _family == GameFamily.DiamondPearl ? 15 : 31;
+        }
+    }
 
     /// <summary>Returns the name of a location number, or a placeholder if it is missing.</summary>
-    public string PlaceName(int place) => place >= 0 && place < Places.Count && Places[place].Trim() is { Length: > 0 } n ? n : $"Lieu {place}";
+    public string PlaceName(int place)
+    {
+        return place >= 0 && place < Places.Count && Places[place].Trim() is { Length: > 0 } n ? n : $"Lieu {place}";
+    }
 
     /// <summary>Renames a location: all the zones with that name change.</summary>
     public void RenamePlace(int place, string name)
@@ -280,15 +368,23 @@ public sealed class ZoneSettingsTable
         switch (family)
         {
             case GameFamily.DiamondPearl:
+            {
                 return (BinaryPrimitives.ReadUInt16LittleEndian(r[18..]), r[20], r[23] & 0xF, 0);
+            }
             case GameFamily.Platinum:
+            {
                 return (r[18], r[20], BinaryPrimitives.ReadUInt16LittleEndian(r[22..]) >> 7 & 0x1F, 0);
+            }
             case GameFamily.HeartGoldSoulSilver:
+            {
                 uint v = BinaryPrimitives.ReadUInt32LittleEndian(r[20..]);
                 return (r[18], (int)(v >> 1 & 0x7F), (int)(v >> 20 & 0x1F), 0);
+            }
             default:
+            {
                 return (r[26], BinaryPrimitives.ReadUInt16LittleEndian(r[28..]) & 0x3F, BinaryPrimitives.ReadUInt16LittleEndian(r[30..]) >> 5 & 0x1F,
                     family == GameFamily.Black2White2 ? r[35] >> 5 : 0);
+            }
         }
     }
 
@@ -297,22 +393,29 @@ public sealed class ZoneSettingsTable
         switch (family)
         {
             case GameFamily.DiamondPearl:
+            {
                 BinaryPrimitives.WriteUInt16LittleEndian(r[18..], (ushort)z.Place);
                 r[20] = (byte)z.Weather;
                 r[23] = (byte)(r[23] & 0xF0 | z.Background);
                 break;
+            }
             case GameFamily.Platinum:
+            {
                 r[18] = (byte)z.Place;
                 r[20] = (byte)z.Weather;
                 Bits16(r[22..], 7, 0x1F, z.Background);
                 break;
+            }
             case GameFamily.HeartGoldSoulSilver:
+            {
                 r[18] = (byte)z.Place;
                 uint v = BinaryPrimitives.ReadUInt32LittleEndian(r[20..]);
                 v = v & ~(0x7Fu << 1 | 0x1Fu << 20) | (uint)z.Weather << 1 | (uint)z.Background << 20;
                 BinaryPrimitives.WriteUInt32LittleEndian(r[20..], v);
                 break;
+            }
             default:
+            {
                 r[26] = (byte)z.Place;
                 Bits16(r[28..], 0, 0x3F, z.Weather);
                 Bits16(r[30..], 5, 0x1F, z.Background);
@@ -322,11 +425,14 @@ public sealed class ZoneSettingsTable
                 }
 
                 break;
+            }
         }
     }
 
-    private static void Bits16(Span<byte> r, int shift, int mask, int value) =>
+    private static void Bits16(Span<byte> r, int shift, int mask, int value)
+    {
         BinaryPrimitives.WriteUInt16LittleEndian(r, (ushort)(BinaryPrimitives.ReadUInt16LittleEndian(r) & ~(mask << shift) | value << shift));
+    }
 
     /// <summary>
     /// Writes the changed zone settings and place names to the ROM, throwing if a value is out of range.

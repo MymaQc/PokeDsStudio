@@ -28,8 +28,15 @@ public sealed partial class SpecialPlaces
     /// <summary>Items traded for a Pokémon at the museum, in table order.</summary>
     private static readonly int[] s_fossilItems = [103, 101, 102, 99, 100, 104, 105];
 
-    private static int U16(ReadOnlySpan<byte> d, int o) => BinaryPrimitives.ReadUInt16LittleEndian(d[o..]);
-    private static uint U32(ReadOnlySpan<byte> d, int o) => BinaryPrimitives.ReadUInt32LittleEndian(d[o..]);
+    private static int U16(ReadOnlySpan<byte> d, int o)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(d[o..]);
+    }
+
+    private static uint U32(ReadOnlySpan<byte> d, int o)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(d[o..]);
+    }
 
     /// <summary>Creates the values of a single source.</summary>
     private sealed class Reader(RomProject p, PlaceSource source, byte[] data)
@@ -38,21 +45,49 @@ public sealed partial class SpecialPlaces
         private readonly int _items = p.ItemNames.Count - 1;
         private readonly int _moves = p.MoveNames.Count - 1;
 
-        public byte[] Data => data;
-        public PlaceField Number(int offset, int size, string label, int min, int max, PlaceRole role = PlaceRole.None, string? share = null) =>
-            new(source, data, offset, size, label, PlaceFieldKind.Number, min, max) { Role = role, ShareGroup = share };
-        public PlaceField Species(int offset) => new(source, data, offset, 2, "Pokémon", PlaceFieldKind.Species, 1, _species);
-        public PlaceField Item(int offset, string label = "Objet", int min = 1) =>
-            new(source, data, offset, 2, label, PlaceFieldKind.Item, min, _items);
-        public PlaceField Move(int offset, string label) =>
-            new(source, data, offset, 2, label, PlaceFieldKind.Move, 0, _moves) { Role = PlaceRole.Move };
-        public PlaceField Berry(int offset) =>
-            new(source, data, offset, 2, "Baie", PlaceFieldKind.Item, FirstBerry, FirstBerry + BerryCount - 1);
-        public PlaceField Option(int offset, string label, string[] options, PlaceRole role = PlaceRole.None, int min = 0) =>
-            new(source, data, offset, 1, label, PlaceFieldKind.Option, min, options.Length - 1) { Options = options, Role = role };
+        public byte[] Data
+        {
+            get
+            {
+                return data;
+            }
+        }
+
+        public PlaceField Number(int offset, int size, string label, int min, int max, PlaceRole role = PlaceRole.None, string? share = null)
+        {
+            return new(source, data, offset, size, label, PlaceFieldKind.Number, min, max) { Role = role, ShareGroup = share };
+        }
+
+        public PlaceField Species(int offset)
+        {
+            return new(source, data, offset, 2, "Pokémon", PlaceFieldKind.Species, 1, _species);
+        }
+
+        public PlaceField Item(int offset, string label = "Objet", int min = 1)
+        {
+            return new(source, data, offset, 2, label, PlaceFieldKind.Item, min, _items);
+        }
+
+        public PlaceField Move(int offset, string label)
+        {
+            return new(source, data, offset, 2, label, PlaceFieldKind.Move, 0, _moves) { Role = PlaceRole.Move };
+        }
+
+        public PlaceField Berry(int offset)
+        {
+            return new(source, data, offset, 2, "Baie", PlaceFieldKind.Item, FirstBerry, FirstBerry + BerryCount - 1);
+        }
+
+        public PlaceField Option(int offset, string label, string[] options, PlaceRole role = PlaceRole.None, int min = 0)
+        {
+            return new(source, data, offset, 1, label, PlaceFieldKind.Option, min, options.Length - 1) { Options = options, Role = role };
+        }
     }
 
-    private static string Clean(string s) => Regex.Replace(s, @"\{[^}]*\}", "").Replace("\\n", " ").Replace("\n", " ").Trim();
+    private static string Clean(string s)
+    {
+        return Regex.Replace(s, @"\{[^}]*\}", "").Replace("\\n", " ").Replace("\n", " ").Trim();
+    }
 
     private static string TextLine(RomProject p, int bank, int line, string fallback)
     {
@@ -93,12 +128,16 @@ public sealed partial class SpecialPlaces
             }
 
             var r = new Reader(p, PlaceSource.Narc(HeadbuttPath, i), narc[i]);
-            PlaceSection Section(int table, string title, string note) => new(title, note, [.. s_headbuttChances.Select((c, k) =>
+            PlaceSection Section(int table, string title, string note)
             {
-                int o = 4 + (table * 6 + k) * 4;
-                return new PlaceRow($"{c} %", r.Species(o), r.Number(o + 2, 1, "Niv. min", 1, 100, PlaceRole.MinLevel),
-                    r.Number(o + 3, 1, "Niv. max", 1, 100, PlaceRole.MaxLevel));
-            })]);
+                return new(title, note, [.. s_headbuttChances.Select((c, k) =>
+                {
+                    int o = 4 + (table * 6 + k) * 4;
+                    return new PlaceRow($"{c} %", r.Species(o), r.Number(o + 2, 1, "Niv. min", 1, 100, PlaceRole.MinLevel),
+                        r.Number(o + 3, 1, "Niv. max", 1, 100, PlaceRole.MaxLevel));
+                })]);
+            }
+
             int normal = U16(narc[i], 0);
             int special = U16(narc[i], 2);
             var sections = new List<PlaceSection>();
@@ -250,9 +289,12 @@ public sealed partial class SpecialPlaces
         var r = new Reader(p, PlaceSource.Overlay(WalkerOverlay), d);
         var personal = new Lazy<List<PokemonPersonal>>(p.LoadPersonal);
         var learnsets = new Lazy<List<Learnset>>(p.LoadLearnsets);
-        (byte, IReadOnlyList<int>) Info(int species, int level) =>
-            (personal.Value.ElementAtOrDefault(species)?.GenderRatio ?? 127,
-             learnsets.Value.FirstOrDefault(l => l.Index == species)?.MovesAtLevel(level) ?? []);
+        (byte, IReadOnlyList<int>) Info(int species, int level)
+        {
+            return (personal.Value.ElementAtOrDefault(species)?.GenderRatio ?? 127,
+                learnsets.Value.FirstOrDefault(l => l.Index == species)?.MovesAtLevel(level) ?? []);
+        }
+
         string[] genders = ["Mâle", "Femelle", "Asexué"];
         return new PlaceTable("Pokéwalker",
             "Parcours du Pokéwalker. Une nouvelle espèce reçoit un sexe possible et les attaques qu'elle connaît à ce niveau. L'émulateur ne gère pas le Pokéwalker : ces données n'ont pas pu être essayées en jeu.",
@@ -344,8 +386,10 @@ public sealed partial class SpecialPlaces
             return 0;
         }
 
-        bool Lists(int at, int count, int length) =>
-            at >= 0 && at + count * 4 <= arm9.Length && Enumerable.Range(0, count).All(k => Length(U32(arm9, at + k * 4)) == length);
+        bool Lists(int at, int count, int length)
+        {
+            return at >= 0 && at + count * 4 <= arm9.Length && Enumerable.Range(0, count).All(k => Length(U32(arm9, at + k * 4)) == length);
+        }
 
         int days = FindOnly(arm9, 14 * 4, 4, o => Lists(o, 7, 6) && Lists(o + 28, 7, 12));
         if (days < 0)
@@ -382,18 +426,21 @@ public sealed partial class SpecialPlaces
 
     /// <summary>7 × (u16 fossil, u16 species), in the ARM9 (DP) or a small overlay (HGSS). Located via the fossils,
     /// which are not editable.</summary>
-    private static int FindFossils(byte[] d) => FindOnly(d, s_fossilItems.Length * 4, 2, o =>
+    private static int FindFossils(byte[] d)
     {
-        for (int k = 0; k < s_fossilItems.Length; k++)
+        return FindOnly(d, s_fossilItems.Length * 4, 2, o =>
         {
-            if (U16(d, o + k * 4) != s_fossilItems[k])
+            for (int k = 0; k < s_fossilItems.Length; k++)
             {
-                return false;
+                if (U16(d, o + k * 4) != s_fossilItems[k])
+                {
+                    return false;
+                }
             }
-        }
 
-        return true;
-    });
+            return true;
+        });
+    }
 
     private static PlaceTable? Fossils(RomProject p)
     {

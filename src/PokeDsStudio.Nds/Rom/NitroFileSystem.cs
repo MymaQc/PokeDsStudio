@@ -26,7 +26,13 @@ public sealed class NitroDirectory
     }
 
     /// <summary>Path of the directory from the root, with forward slashes; the root path is empty.</summary>
-    public string Path => Parent is null ? "" : Parent.Parent is null ? Name : $"{Parent.Path}/{Name}";
+    public string Path
+    {
+        get
+        {
+            return Parent is null ? "" : Parent.Parent is null ? Name : $"{Parent.Path}/{Name}";
+        }
+    }
 
     /// <summary>Creates a subdirectory, adds it to this directory and returns it.</summary>
     public NitroDirectory AddDirectory(string name)
@@ -45,14 +51,23 @@ public sealed class NitroDirectory
     }
 
     /// <inheritdoc />
-    public override string ToString() => Path;
+    public override string ToString()
+    {
+        return Path;
+    }
 }
 
 /// <summary>A file of the ROM tree: its name, file identifier and parent directory.</summary>
 public sealed record NitroFile(string Name, int Id, NitroDirectory Parent)
 {
     /// <summary>Full path of the file from the root, with forward slashes.</summary>
-    public string Path => Parent.Parent is null ? Name : $"{Parent.Path}/{Name}";
+    public string Path
+    {
+        get
+        {
+            return Parent.Parent is null ? Name : $"{Parent.Path}/{Name}";
+        }
+    }
 }
 
 /// <summary>
@@ -76,10 +91,22 @@ public sealed class NitroFileSystem
     }
 
     /// <summary>Every file of the tree, directory by directory.</summary>
-    public IEnumerable<NitroFile> AllFiles => Enumerate(Root);
+    public IEnumerable<NitroFile> AllFiles
+    {
+        get
+        {
+            return Enumerate(Root);
+        }
+    }
 
     /// <summary>Smallest named file ID (overlays have lower IDs).</summary>
-    public int FirstNamedFileId => _idToPath.Count == 0 ? 0 : _idToPath.Keys.Min();
+    public int FirstNamedFileId
+    {
+        get
+        {
+            return _idToPath.Count == 0 ? 0 : _idToPath.Keys.Min();
+        }
+    }
 
     /// <summary>Returns the identifier of the file at the path, or null if it does not exist.</summary>
     public int? FindFile(string path)
@@ -89,7 +116,10 @@ public sealed class NitroFileSystem
     }
 
     /// <summary>Returns the path of the file with the given identifier, or null if unknown.</summary>
-    public string? GetPath(int id) => _idToPath.GetValueOrDefault(id);
+    public string? GetPath(int id)
+    {
+        return _idToPath.GetValueOrDefault(id);
+    }
 
     /// <summary>
     /// Returns the directory at the path, or null if it does not exist; an empty path gives the root.

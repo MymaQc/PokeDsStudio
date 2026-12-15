@@ -22,9 +22,30 @@ public partial class TextEditorViewModel : ObservableObject
     public ObservableCollection<TextHit> SearchResults { get; } = [];
 
     public ObservableCollection<TextLineViewModel> Lines { get; } = [];
-    public bool HasStoryTexts => _project.Has(GameFile.TextStory);
-    public int BankCount => _project.GetNarc(CurrentFile).Count;
-    private GameFile CurrentFile => IsStoryText ? GameFile.TextStory : GameFile.TextSystem;
+
+    public bool HasStoryTexts
+    {
+        get
+        {
+            return _project.Has(GameFile.TextStory);
+        }
+    }
+
+    public int BankCount
+    {
+        get
+        {
+            return _project.GetNarc(CurrentFile).Count;
+        }
+    }
+
+    private GameFile CurrentFile
+    {
+        get
+        {
+            return IsStoryText ? GameFile.TextStory : GameFile.TextSystem;
+        }
+    }
 
     public TextEditorViewModel(RomProject project)
     {
@@ -33,7 +54,10 @@ public partial class TextEditorViewModel : ObservableObject
         Load();
     }
 
-    partial void OnBankIndexChanged(int value) => Load();
+    partial void OnBankIndexChanged(int value)
+    {
+        Load();
+    }
 
     partial void OnIsStoryTextChanged(bool value)
     {
@@ -80,7 +104,10 @@ public partial class TextEditorViewModel : ObservableObject
     partial void OnSelectedHitChanged(TextHit? value)
     {
         if (value is null)
+        {
             return;
+        }
+
         bool isStory = value.File == GameFile.TextStory;
         if (isStory != IsStoryText)
         {
@@ -90,9 +117,14 @@ public partial class TextEditorViewModel : ObservableObject
         }
 
         if (BankIndex != value.Bank)
+        {
             BankIndex = value.Bank;
+        }
         else
+        {
             Load();
+        }
+
         HighlightedLine = Lines.ElementAtOrDefault(value.Line);
     }
 
@@ -106,8 +138,21 @@ public partial class TextEditorViewModel : ObservableObject
     [ObservableProperty] private bool _isPreviewOverflowing;
 
     /// <summary>Preview shown at 2x (crisp pixels).</summary>
-    public double PreviewWidth => (Preview?.PixelSize.Width ?? 0) * 2;
-    public double PreviewHeight => (Preview?.PixelSize.Height ?? 0) * 2;
+    public double PreviewWidth
+    {
+        get
+        {
+            return (Preview?.PixelSize.Width ?? 0) * 2;
+        }
+    }
+
+    public double PreviewHeight
+    {
+        get
+        {
+            return (Preview?.PixelSize.Height ?? 0) * 2;
+        }
+    }
 
     partial void OnPreviewChanged(Avalonia.Media.Imaging.Bitmap? value)
     {
@@ -139,13 +184,22 @@ public partial class TextEditorViewModel : ObservableObject
     partial void OnHighlightedLineChanged(TextLineViewModel? oldValue, TextLineViewModel? newValue)
     {
         if (oldValue is not null)
+        {
             oldValue.PropertyChanged -= OnLineEdited;
+        }
+
         if (newValue is not null)
+        {
             newValue.PropertyChanged += OnLineEdited;
+        }
+
         RefreshPreview();
     }
 
-    private void OnLineEdited(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => RefreshPreview();
+    private void OnLineEdited(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        RefreshPreview();
+    }
 
     /// <summary>Draws the selected line in dialogue boxes, using the font read from the ROM.</summary>
     private void RefreshPreview()
@@ -193,7 +247,7 @@ public partial class TextEditorViewModel : ObservableObject
         PreviewStatus = overflows.Count == 0
             ? $"Banque {BankIndex} : aucune ligne de dialogue trop longue."
             : $"Banque {BankIndex} : {overflows.Count} ligne(s) trop longue(s) — n° {string.Join(", ", overflows.Select(o => o.Line).Distinct().Take(20))}"
-              + (overflows.Count > 20 ? "…" : ".");
+            + (overflows.Count > 20 ? "…" : ".");
         if (overflows.Count > 0)
         {
             HighlightedLine = Lines.ElementAtOrDefault(overflows[0].Line);
@@ -257,7 +311,10 @@ public partial class TextLineViewModel : ObservableObject
 
     public string Text
     {
-        get => _bank[Index];
+        get
+        {
+            return _bank[Index];
+        }
         set
         {
             if (value == _bank[Index])

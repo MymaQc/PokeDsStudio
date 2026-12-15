@@ -339,7 +339,10 @@ public sealed partial record RandomizerSettings
     };
 
     /// <summary>Serializes the settings to JSON.</summary>
-    public string ToJson() => JsonSerializer.Serialize(this, s_json);
+    public string ToJson()
+    {
+        return JsonSerializer.Serialize(this, s_json);
+    }
 
     /// <summary>
     /// Seeds of a batch randomization, derived from the starting seed (the first is the seed itself):
@@ -363,14 +366,22 @@ public sealed partial record RandomizerSettings
     }
 
     /// <summary>Value equality, arrays included (two equal settings give the same ROM).</summary>
-    public bool Equals(RandomizerSettings? other) => other is not null && ToJson() == other.ToJson();
+    public bool Equals(RandomizerSettings? other)
+    {
+        return other is not null && ToJson() == other.ToJson();
+    }
 
     /// <inheritdoc />
-    public override int GetHashCode() => ToJson().GetHashCode();
+    public override int GetHashCode()
+    {
+        return ToJson().GetHashCode();
+    }
 
     /// <summary>Reads settings from JSON, returning default settings if the result is null.</summary>
-    public static RandomizerSettings FromJson(string json) =>
-        JsonSerializer.Deserialize<RandomizerSettings>(json, s_json) ?? new RandomizerSettings();
+    public static RandomizerSettings FromJson(string json)
+    {
+        return JsonSerializer.Deserialize<RandomizerSettings>(json, s_json) ?? new RandomizerSettings();
+    }
 
     /// <summary>
     /// Share code: compressed JSON (Deflate) in URL-safe Base64. Only the options that differ from the default
@@ -391,13 +402,15 @@ public sealed partial record RandomizerSettings
         }
 
         byte[] bytes = Encoding.UTF8.GetBytes(mine.ToJsonString(compact));
-        using var ms = new MemoryStream();
-        using (var z = new DeflateStream(ms, CompressionLevel.SmallestSize, leaveOpen: true))
+        using (var ms = new MemoryStream())
         {
-            z.Write(bytes);
-        }
+            using (var z = new DeflateStream(ms, CompressionLevel.SmallestSize, leaveOpen: true))
+            {
+                z.Write(bytes);
+            }
 
-        return "PDS1-" + Convert.ToBase64String(ms.ToArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+            return "PDS1-" + Convert.ToBase64String(ms.ToArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        }
     }
 
     /// <summary>Decodes settings from a share code starting with PDS1-; throws FormatException if invalid.</summary>
@@ -411,8 +424,12 @@ public sealed partial record RandomizerSettings
 
         string b64 = code[5..].Replace('-', '+').Replace('_', '/');
         b64 += new string('=', (4 - b64.Length % 4) % 4);
-        using var input = new DeflateStream(new MemoryStream(Convert.FromBase64String(b64)), CompressionMode.Decompress);
-        using var reader = new StreamReader(input, Encoding.UTF8);
-        return FromJson(reader.ReadToEnd());
+        using (var input = new DeflateStream(new MemoryStream(Convert.FromBase64String(b64)), CompressionMode.Decompress))
+        {
+            using (var reader = new StreamReader(input, Encoding.UTF8))
+            {
+                return FromJson(reader.ReadToEnd());
+            }
+        }
     }
 }

@@ -49,7 +49,11 @@ public static class Gen4ItemMap
             return false;
         }
 
-        static ushort U(ReadOnlySpan<byte> d, int o) => BinaryPrimitives.ReadUInt16LittleEndian(d[o..]);
+        static ushort U(ReadOnlySpan<byte> d, int o)
+        {
+            return BinaryPrimitives.ReadUInt16LittleEndian(d[o..]);
+        }
+
         if (U(arm9, off + EntrySize + 6) != 1)
         {
             return false;

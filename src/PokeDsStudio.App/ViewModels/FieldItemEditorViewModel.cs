@@ -22,7 +22,15 @@ public partial class FieldItemEditorViewModel : ObservableObject
 
     public ObservableCollection<FieldItemEntryViewModel> Entries { get; }
     public IReadOnlyList<string> ItemNames { get; }
-    public IReadOnlyList<string> Kinds => KindFilters;
+
+    public IReadOnlyList<string> Kinds
+    {
+        get
+        {
+            return KindFilters;
+        }
+    }
+
     public bool HasIcons { get; }
     public bool IsSupported { get; }
     public string Summary { get; }
@@ -60,12 +68,27 @@ public partial class FieldItemEditorViewModel : ObservableObject
 
     // --- Pickup (Ability) ---
     private readonly PickupItems? _pickup;
-    public bool HasPickup => _pickup is not null;
+
+    public bool HasPickup
+    {
+        get
+        {
+            return _pickup is not null;
+        }
+    }
+
     public ObservableCollection<PickupSlotViewModel> PickupCommon { get; } = [];
     public ObservableCollection<PickupSlotViewModel> PickupRare { get; } = [];
 
-    partial void OnFilterChanged(string value) => Refresh();
-    partial void OnKindFilterChanged(int value) => Refresh();
+    partial void OnFilterChanged(string value)
+    {
+        Refresh();
+    }
+
+    partial void OnKindFilterChanged(int value)
+    {
+        Refresh();
+    }
 
     private void Refresh()
     {
@@ -79,9 +102,18 @@ public partial class FieldItemEditorViewModel : ObservableObject
         Selected = keep is not null && Entries.Contains(keep) ? keep : Entries.FirstOrDefault();
     }
 
-    public int ModifiedCount => _items.Count(i => i.IsModified);
+    public int ModifiedCount
+    {
+        get
+        {
+            return _items.Count(i => i.IsModified);
+        }
+    }
 
-    internal void NotifyModified() => OnPropertyChanged(nameof(ModifiedCount));
+    internal void NotifyModified()
+    {
+        OnPropertyChanged(nameof(ModifiedCount));
+    }
 
     internal Bitmap? LoadIcon(int itemId)
     {
@@ -121,23 +153,83 @@ public partial class FieldItemEntryViewModel : ObservableObject
         Data = data;
     }
 
-    public string Number => $"{(Data.IsHidden ? "C" : "V")}{Data.Index:D3}";
-    public string KindLabel => Data.IsHidden
-        ? $"Objet caché n° {Data.Index} (script {8000 + Data.Index})"
-        : $"Poké Ball au sol n° {Data.Index} (script {7000 + Data.Index})";
-    public string Location => Data.Location;
-    public string Name => Owner.ItemNames.ElementAtOrDefault(Data.Item) is { Length: > 0 } n ? n : $"Objet #{Data.Item}";
-    public string ListLabel => Data.Quantity > 1 ? $"{Name} ×{Data.Quantity}" : Name;
-    public Bitmap? Icon => Owner.LoadIcon(Data.Item);
-    public int MaxQuantity => Data.MaxQuantity;
+    public string Number
+    {
+        get
+        {
+            return $"{(Data.IsHidden ? "C" : "V")}{Data.Index:D3}";
+        }
+    }
+
+    public string KindLabel
+    {
+        get
+        {
+            return Data.IsHidden
+                ? $"Objet caché n° {Data.Index} (script {8000 + Data.Index})"
+                : $"Poké Ball au sol n° {Data.Index} (script {7000 + Data.Index})";
+        }
+    }
+
+    public string Location
+    {
+        get
+        {
+            return Data.Location;
+        }
+    }
+
+    public string Name
+    {
+        get
+        {
+            return Owner.ItemNames.ElementAtOrDefault(Data.Item) is { Length: > 0 } n ? n : $"Objet #{Data.Item}";
+        }
+    }
+
+    public string ListLabel
+    {
+        get
+        {
+            return Data.Quantity > 1 ? $"{Name} ×{Data.Quantity}" : Name;
+        }
+    }
+
+    public Bitmap? Icon
+    {
+        get
+        {
+            return Owner.LoadIcon(Data.Item);
+        }
+    }
+
+    public int MaxQuantity
+    {
+        get
+        {
+            return Data.MaxQuantity;
+        }
+    }
 
     /// <summary>Warning shown for items that progression depends on.</summary>
-    public string? Warning =>
-        Owner.Catalog.IsKeyItem(Data.Item) ? "Objet rare : le remplacer peut bloquer la progression de l'aventure."
-        : Owner.Catalog.IsHm(Data.Item) ? "CS : la remplacer peut empêcher d'avancer dans l'aventure."
-        : !Owner.Catalog.IsValid(Data.Item) ? "Objet inexistant ou inutilisable dans ce jeu."
-        : null;
-    public bool HasWarning => Warning is not null;
+    public string? Warning
+    {
+        get
+        {
+            return Owner.Catalog.IsKeyItem(Data.Item) ? "Objet rare : le remplacer peut bloquer la progression de l'aventure."
+                : Owner.Catalog.IsHm(Data.Item) ? "CS : la remplacer peut empêcher d'avancer dans l'aventure."
+                : !Owner.Catalog.IsValid(Data.Item) ? "Objet inexistant ou inutilisable dans ce jeu."
+                : null;
+        }
+    }
+
+    public bool HasWarning
+    {
+        get
+        {
+            return Warning is not null;
+        }
+    }
 
     public bool Matches(string filter, int kind)
     {
@@ -160,7 +252,10 @@ public partial class FieldItemEntryViewModel : ObservableObject
 
     public int Item
     {
-        get => Data.Item;
+        get
+        {
+            return Data.Item;
+        }
         set
         {
             if (value <= 0 || value >= Owner.ItemNames.Count || value == Data.Item)
@@ -181,7 +276,10 @@ public partial class FieldItemEntryViewModel : ObservableObject
 
     public int Quantity
     {
-        get => Data.Quantity;
+        get
+        {
+            return Data.Quantity;
+        }
         set
         {
             int v = Math.Clamp(value, 1, Data.MaxQuantity);
@@ -205,7 +303,10 @@ public partial class PickupSlotViewModel(int[] list, int index, string label) : 
 
     public int Item
     {
-        get => list[index];
+        get
+        {
+            return list[index];
+        }
         set
         {
             if (value < 0 || list[index] == value)

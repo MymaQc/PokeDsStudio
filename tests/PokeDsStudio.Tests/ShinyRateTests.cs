@@ -16,8 +16,10 @@ public class ShinyRateTests
         return TestRoms.Accept(path);
     }
 
-    private static RomProject Reload(RomProject p) =>
-        RomProject.FromRom(p.SourcePath, RomTestTools.Reload(p.Rom));
+    private static RomProject Reload(RomProject p)
+    {
+        return RomProject.FromRom(p.SourcePath, RomTestTools.Reload(p.Rom));
+    }
 
     /// <summary>
     /// Executes the test instruction (cmp or lsrs) and the branch that follows it, as the processor would,

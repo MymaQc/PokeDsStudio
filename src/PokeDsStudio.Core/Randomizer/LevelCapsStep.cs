@@ -7,10 +7,19 @@ namespace PokeDsStudio.Core.Randomizer;
 public sealed class LevelCapsStep : IRandomizerStep
 {
     /// <inheritdoc />
-    public string Name => "Plafonds de niveau";
+    public string Name
+    {
+        get
+        {
+            return "Plafonds de niveau";
+        }
+    }
 
     /// <inheritdoc />
-    public bool IsEnabled(RandomizerSettings s) => s.HasLevelCaps;
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.HasLevelCaps;
+    }
 
     /// <inheritdoc />
     public void Apply(RandomizerContext ctx)

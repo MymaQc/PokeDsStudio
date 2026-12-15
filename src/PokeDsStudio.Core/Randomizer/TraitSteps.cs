@@ -6,8 +6,18 @@ namespace PokeDsStudio.Core.Randomizer;
 /// <summary>Base stats: shuffle of the 6 stats or random redistribution with a constant total.</summary>
 internal sealed class BaseStatsStep : IRandomizerStep
 {
-    public string Name => "Statistiques de base";
-    public bool IsEnabled(RandomizerSettings s) => s.BaseStats != BaseStatsMode.Unchanged;
+    public string Name
+    {
+        get
+        {
+            return "Statistiques de base";
+        }
+    }
+
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.BaseStats != BaseStatsMode.Unchanged;
+    }
 
     public void Apply(RandomizerContext ctx)
     {
@@ -101,8 +111,18 @@ internal sealed class BaseStatsStep : IRandomizerStep
 /// <summary>Random types, optionally kept along evolution families.</summary>
 internal sealed class TypesStep : IRandomizerStep
 {
-    public string Name => "Types";
-    public bool IsEnabled(RandomizerSettings s) => s.Types != TypesMode.Unchanged;
+    public string Name
+    {
+        get
+        {
+            return "Types";
+        }
+    }
+
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.Types != TypesMode.Unchanged;
+    }
 
     public void Apply(RandomizerContext ctx)
     {
@@ -136,8 +156,10 @@ internal sealed class TypesStep : IRandomizerStep
         }
     }
 
-    private static string Describe(RandomizerContext ctx, PokemonPersonal p) =>
-        p.Type1 == p.Type2 ? ctx.TypeName(p.Type1) : $"{ctx.TypeName(p.Type1)}/{ctx.TypeName(p.Type2)}";
+    private static string Describe(RandomizerContext ctx, PokemonPersonal p)
+    {
+        return p.Type1 == p.Type2 ? ctx.TypeName(p.Type1) : $"{ctx.TypeName(p.Type1)}/{ctx.TypeName(p.Type2)}";
+    }
 }
 
 /// <summary>Random Abilities, with configurable bans.</summary>
@@ -149,8 +171,18 @@ internal sealed class AbilitiesStep : IRandomizerStep
     internal static readonly int[] s_negative = [54, 112, 129];          // Truant, Slow Start, Defeatist (Gen 5)
     internal static readonly int[] s_unusable = [121, 149, 161];         // Multitype, Illusion, Zen Mode (tied to a species)
 
-    public string Name => "Talents";
-    public bool IsEnabled(RandomizerSettings s) => s.Abilities != AbilitiesMode.Unchanged;
+    public string Name
+    {
+        get
+        {
+            return "Talents";
+        }
+    }
+
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.Abilities != AbilitiesMode.Unchanged;
+    }
 
     public void Apply(RandomizerContext ctx)
     {
@@ -199,8 +231,18 @@ internal sealed class AbilitiesStep : IRandomizerStep
 /// <summary>TM/HM compatibility: random, type preference (requires the TM list) or total.</summary>
 internal sealed class TmCompatibilityStep : IRandomizerStep
 {
-    public string Name => "Compatibilité CT/CS";
-    public bool IsEnabled(RandomizerSettings s) => s.TmCompatibility != TmCompatibilityMode.Unchanged;
+    public string Name
+    {
+        get
+        {
+            return "Compatibilité CT/CS";
+        }
+    }
+
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.TmCompatibility != TmCompatibilityMode.Unchanged;
+    }
 
     public void Apply(RandomizerContext ctx)
     {
@@ -250,8 +292,18 @@ internal sealed class TmCompatibilityStep : IRandomizerStep
 
 internal sealed class CatchRateStep : IRandomizerStep
 {
-    public string Name => "Taux de capture minimum";
-    public bool IsEnabled(RandomizerSettings s) => s.MinimumCatchRate > 0;
+    public string Name
+    {
+        get
+        {
+            return "Taux de capture minimum";
+        }
+    }
+
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.MinimumCatchRate > 0;
+    }
 
     public void Apply(RandomizerContext ctx)
     {

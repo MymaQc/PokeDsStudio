@@ -37,7 +37,10 @@ public partial class SpecialPlacesViewModel : ObservableObject
     public IReadOnlyList<string> ItemNames { get; }
     public IReadOnlyList<string> MoveNames { get; }
 
-    internal string Text(PlaceField f) => _names.Text(f);
+    internal string Text(PlaceField f)
+    {
+        return _names.Text(f);
+    }
 
     private readonly Dictionary<(PlaceFieldKind, int, int), IReadOnlyList<string>> _ranges = [];
 
@@ -126,18 +129,50 @@ public partial class PlaceTableViewModel : ObservableObject
 
     internal SpecialPlacesViewModel Owner { get; }
     internal PlaceTable Table { get; }
-    public string Name => Table.Name;
-    public string Help => Table.Help;
+
+    public string Name
+    {
+        get
+        {
+            return Table.Name;
+        }
+    }
+
+    public string Help
+    {
+        get
+        {
+            return Table.Help;
+        }
+    }
+
     public ObservableCollection<PlaceGroupViewModel> Groups { get; } = [];
-    public bool HasSeveralGroups => _all.Count > 1;
-    public int ModifiedCount => Table.ModifiedCount;
+
+    public bool HasSeveralGroups
+    {
+        get
+        {
+            return _all.Count > 1;
+        }
+    }
+
+    public int ModifiedCount
+    {
+        get
+        {
+            return Table.ModifiedCount;
+        }
+    }
 
     partial void OnFilterChanged(string value)
     {
-        var keep = Selected;
+        PlaceGroupViewModel? keep = Selected;
         Groups.Clear();
-        foreach (var g in _all.Where(g => g.Matches(value)))
+        foreach (PlaceGroupViewModel g in _all.Where(g => g.Matches(value)))
+        {
             Groups.Add(g);
+        }
+
         Selected = keep is not null && Groups.Contains(keep) ? keep : Groups.FirstOrDefault();
     }
 
@@ -165,23 +200,66 @@ public partial class PlaceGroupViewModel(PlaceTableViewModel table, PlaceGroup d
     private List<PlaceSectionViewModel>? _sections;
 
     internal PlaceTableViewModel Table { get; } = table;
-    public string Name => data.Name;
-    public string Detail => data.Detail;
-    public bool IsModified => data.IsModified;
+
+    public string Name
+    {
+        get
+        {
+            return data.Name;
+        }
+    }
+
+    public string Detail
+    {
+        get
+        {
+            return data.Detail;
+        }
+    }
+
+    public bool IsModified
+    {
+        get
+        {
+            return data.IsModified;
+        }
+    }
 
     /// <summary>First Pokémon of the place, for the list.</summary>
-    public string Summary => string.Join(", ", data.Rows.Select(r => r.Species).OfType<PlaceField>()
-        .Where(f => f.Value > 0).Select(Table.Owner.Text).Distinct().Take(4));
-    public bool HasSummary => Summary.Length > 0;
+    public string Summary
+    {
+        get
+        {
+            return string.Join(", ", data.Rows.Select(r => r.Species).OfType<PlaceField>()
+                .Where(f => f.Value > 0).Select(Table.Owner.Text).Distinct().Take(4));
+        }
+    }
+
+    public bool HasSummary
+    {
+        get
+        {
+            return Summary.Length > 0;
+        }
+    }
 
     /// <summary>Created on first opening: the Safari Zone has nearly 3,000 rows.</summary>
-    public IReadOnlyList<PlaceSectionViewModel> Sections =>
-        _sections ??= [.. data.Sections.Select(s => new PlaceSectionViewModel(this, s))];
+    public IReadOnlyList<PlaceSectionViewModel> Sections
+    {
+        get
+        {
+            return _sections ??= [.. data.Sections.Select(s => new PlaceSectionViewModel(this, s))];
+        }
+    }
 
     public bool Matches(string filter)
     {
         filter = filter.Trim();
-        bool Has(string s) => s.Contains(filter, StringComparison.CurrentCultureIgnoreCase);
+        bool Has(string s)
+        {
+            return s.Contains(filter, StringComparison.CurrentCultureIgnoreCase);
+        }
+
         return filter.Length == 0 || Has(Name) || Has(Detail)
             || data.Rows.Any(r => Has(r.Label) || r.Fields.Any(f => f.Kind != PlaceFieldKind.Number && f.Value > 0 && Has(Table.Owner.Text(f))));
     }
@@ -218,10 +296,38 @@ public partial class PlaceGroupViewModel(PlaceTableViewModel table, PlaceGroup d
 
 public sealed class PlaceSectionViewModel(PlaceGroupViewModel group, PlaceSection data)
 {
-    public string Title => data.Title;
-    public string? Note => data.Note;
-    public bool HasNote => !string.IsNullOrEmpty(data.Note);
-    public bool HasRows => data.Rows.Count > 0;
+    public string Title
+    {
+        get
+        {
+            return data.Title;
+        }
+    }
+
+    public string? Note
+    {
+        get
+        {
+            return data.Note;
+        }
+    }
+
+    public bool HasNote
+    {
+        get
+        {
+            return !string.IsNullOrEmpty(data.Note);
+        }
+    }
+
+    public bool HasRows
+    {
+        get
+        {
+            return data.Rows.Count > 0;
+        }
+    }
+
     public IReadOnlyList<PlaceRowViewModel> Rows { get; } = [.. data.Rows.Select(r => new PlaceRowViewModel(group, r))];
 }
 
@@ -237,15 +343,56 @@ public partial class PlaceRowViewModel : ObservableObject
         Fields = [.. data.Fields.Select(f => new PlaceFieldViewModel(this, f))];
     }
 
-    internal PlaceTableViewModel Table => _group.Table;
-    public string Label => _data.Label;
+    internal PlaceTableViewModel Table
+    {
+        get
+        {
+            return _group.Table;
+        }
+    }
+
+    public string Label
+    {
+        get
+        {
+            return _data.Label;
+        }
+    }
+
     public IReadOnlyList<PlaceFieldViewModel> Fields { get; }
-    public bool HasSprite => _data.Species is not null;
-    public Bitmap? Sprite => _data.Species is { } f ? Table.Owner.GetSprite(f.Value) : null;
-    public bool IsModified => _data.IsModified;
+
+    public bool HasSprite
+    {
+        get
+        {
+            return _data.Species is not null;
+        }
+    }
+
+    public Bitmap? Sprite
+    {
+        get
+        {
+            return _data.Species is { } f ? Table.Owner.GetSprite(f.Value) : null;
+        }
+    }
+
+    public bool IsModified
+    {
+        get
+        {
+            return _data.IsModified;
+        }
+    }
 
     /// <summary>Long rows (Pokéwalker) take the full width, the others sit side by side.</summary>
-    public double Width => _data.Fields.Count > 4 ? 900 : 440;
+    public double Width
+    {
+        get
+        {
+            return _data.Fields.Count > 4 ? 900 : 440;
+        }
+    }
 
     internal void Set(PlaceField field, int value)
     {
@@ -275,24 +422,81 @@ public partial class PlaceRowViewModel : ObservableObject
 
 public sealed class PlaceFieldViewModel(PlaceRowViewModel row, PlaceField data) : ObservableObject
 {
-    public string Label => data.Label;
-    public bool IsNumber => data.Kind == PlaceFieldKind.Number;
-    public bool IsChoice => !IsNumber;
-    public int Min => Math.Min(data.Min, data.Original);
-    public int Max => Math.Max(data.Max, data.Original);
-    public double ChoiceWidth => data.Kind == PlaceFieldKind.Option ? 110 : data.Kind == PlaceFieldKind.Species ? 140 : 165;
-    public double NumberWidth => Max > 999 ? 76 : 58;
+    public string Label
+    {
+        get
+        {
+            return data.Label;
+        }
+    }
+
+    public bool IsNumber
+    {
+        get
+        {
+            return data.Kind == PlaceFieldKind.Number;
+        }
+    }
+
+    public bool IsChoice
+    {
+        get
+        {
+            return !IsNumber;
+        }
+    }
+
+    public int Min
+    {
+        get
+        {
+            return Math.Min(data.Min, data.Original);
+        }
+    }
+
+    public int Max
+    {
+        get
+        {
+            return Math.Max(data.Max, data.Original);
+        }
+    }
+
+    public double ChoiceWidth
+    {
+        get
+        {
+            return data.Kind == PlaceFieldKind.Option ? 110 : data.Kind == PlaceFieldKind.Species ? 140 : 165;
+        }
+    }
+
+    public double NumberWidth
+    {
+        get
+        {
+            return Max > 999 ? 76 : 58;
+        }
+    }
 
     private readonly IReadOnlyList<string> _choices = data.Kind == PlaceFieldKind.Number ? [] : row.Table.Owner.Choices(data);
 
     /// <summary>Value of the first choice: 0 for complete lists.</summary>
     private readonly int _first = data.Min > 1 || data.Kind == PlaceFieldKind.Option ? data.Min : 0;
 
-    public IReadOnlyList<string> Choices => _choices;
+    public IReadOnlyList<string> Choices
+    {
+        get
+        {
+            return _choices;
+        }
+    }
 
     public int Index
     {
-        get => data.Value - _first is var i && i >= 0 && i < _choices.Count ? i : -1;
+        get
+        {
+            return data.Value - _first is var i && i >= 0 && i < _choices.Count ? i : -1;
+        }
         set
         {
             // -1: the list is cleared (reload); this is not a user choice.
@@ -305,7 +509,10 @@ public sealed class PlaceFieldViewModel(PlaceRowViewModel row, PlaceField data) 
 
     public int? Number
     {
-        get => data.Value;
+        get
+        {
+            return data.Value;
+        }
         set
         {
             if (IsNumber && value is { } v && v != data.Value)
@@ -315,8 +522,21 @@ public sealed class PlaceFieldViewModel(PlaceRowViewModel row, PlaceField data) 
         }
     }
 
-    public string? Share => row.Table.Table.Share(data) is { } s ? $"{s:0.0} %" : null;
-    public bool HasShare => data.ShareGroup is not null;
+    public string? Share
+    {
+        get
+        {
+            return row.Table.Table.Share(data) is { } s ? $"{s:0.0} %" : null;
+        }
+    }
+
+    public bool HasShare
+    {
+        get
+        {
+            return data.ShareGroup is not null;
+        }
+    }
 
     internal void Refresh()
     {

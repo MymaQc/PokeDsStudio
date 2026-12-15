@@ -21,7 +21,13 @@ public class PokedexTests
         return RomProject.FromRom(p.SourcePath, RomTestTools.Reload(p.Rom));
     }
 
-    public static TheoryData<string> Roms => new() { "diamond", "pearl", "platinum", "heartgold", "soulsilver", "black", "white", "black2", "white2" };
+    public static TheoryData<string> Roms
+    {
+        get
+        {
+            return new() { "diamond", "pearl", "platinum", "heartgold", "soulsilver", "black", "white", "black2", "white2" };
+        }
+    }
 
     // ------------------------------------------------------------------ Formatting
 
@@ -120,23 +126,35 @@ public class PokedexTests
         switch (p.Game.Version)
         {
             case GameVersion.Diamond:
+            {
                 Assert.StartsWith("It lives in forests", pikachu);
                 break;
+            }
             case GameVersion.Pearl:
+            {
                 Assert.StartsWith("If it looses crackling", pikachu);
                 break;
+            }
             case GameVersion.HeartGold:
+            {
                 Assert.StartsWith("This intelligent Pokémon roasts", pikachu);
                 break;
+            }
             case GameVersion.SoulSilver:
+            {
                 Assert.StartsWith("It raises its tail", pikachu);
                 break;
+            }
             case GameVersion.Black:
+            {
                 Assert.StartsWith("It is very intelligent and calm", dex.Entries[495].Description);
                 break;
+            }
             case GameVersion.White:
+            {
                 Assert.StartsWith("They photosynthesize", dex.Entries[495].Description);
                 break;
+            }
         }
 
         // Second data set (HGSS, Platinum): only Giratina differs.

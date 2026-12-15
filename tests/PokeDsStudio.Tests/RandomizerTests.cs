@@ -342,7 +342,11 @@ public class RandomizerTests
             // Intro texts: the old starter is no longer mentioned, Pikachu is mentioned more.
             var original = RomProject.Open(path);
             string oldName = original.PokemonNames[firstOriginal];
-            int Hits(RomProject r, string q) => TextTools.Search(r, q).Count(h => h.Text.Contains("Pokémon", StringComparison.OrdinalIgnoreCase));
+            int Hits(RomProject r, string q)
+            {
+                return TextTools.Search(r, q).Count(h => h.Text.Contains("Pokémon", StringComparison.OrdinalIgnoreCase));
+            }
+
             Assert.True(Hits(reloaded, "Pikachu") > Hits(original, "Pikachu"));
             Assert.True(Hits(reloaded, oldName) < Hits(original, oldName));
         }

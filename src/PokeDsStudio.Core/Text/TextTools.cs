@@ -7,7 +7,13 @@ namespace PokeDsStudio.Core.Text;
 public sealed record TextHit(GameFile File, int Bank, int Line, string Text)
 {
     /// <summary>Readable location, e.g. "Dialogues 12:3".</summary>
-    public string Location => $"{(File == GameFile.TextStory ? "Dialogues" : "Système")} {Bank}:{Line}";
+    public string Location
+    {
+        get
+        {
+            return $"{(File == GameFile.TextStory ? "Dialogues" : "Système")} {Bank}:{Line}";
+        }
+    }
 }
 
 /// <summary>
@@ -17,8 +23,10 @@ public sealed record TextHit(GameFile File, int Bank, int Line, string Text)
 public static class TextTools
 {
     /// <summary>Returns the text files of the project that exist in the ROM.</summary>
-    public static IEnumerable<GameFile> TextFiles(RomProject p) =>
-        new[] { GameFile.TextSystem, GameFile.TextStory }.Where(p.Has);
+    public static IEnumerable<GameFile> TextFiles(RomProject p)
+    {
+        return new[] { GameFile.TextSystem, GameFile.TextStory }.Where(p.Has);
+    }
 
     /// <summary>Searches every line of every text bank and returns the matches, case-insensitive by default.</summary>
     public static IEnumerable<TextHit> Search(RomProject p, string query, bool isCaseSensitive = false)
@@ -74,26 +82,28 @@ public static class TextTools
     /// <summary>Exports all texts to a semicolon-separated CSV file in UTF-8 with a byte order mark.</summary>
     public static void ExportCsv(RomProject p, string path)
     {
-        using var w = new StreamWriter(path, false, new UTF8Encoding(true));
-        w.WriteLine("fichier;banque;ligne;texte");
-        foreach (GameFile file in TextFiles(p))
+        using (var w = new StreamWriter(path, false, new UTF8Encoding(true)))
         {
-            int banks = p.GetNarc(file).Count;
-            for (int b = 0; b < banks; b++)
+            w.WriteLine("fichier;banque;ligne;texte");
+            foreach (GameFile file in TextFiles(p))
             {
-                TextBank bank;
-                try
+                int banks = p.GetNarc(file).Count;
+                for (int b = 0; b < banks; b++)
                 {
-                    bank = p.GetText(b, file);
-                }
-                catch (InvalidDataException)
-                {
-                    continue;
-                }
+                    TextBank bank;
+                    try
+                    {
+                        bank = p.GetText(b, file);
+                    }
+                    catch (InvalidDataException)
+                    {
+                        continue;
+                    }
 
-                for (int i = 0; i < bank.Count; i++)
-                {
-                    w.WriteLine($"{FileTag(file)};{b};{i};{Quote(bank[i])}");
+                    for (int i = 0; i < bank.Count; i++)
+                    {
+                        w.WriteLine($"{FileTag(file)};{b};{i};{Quote(bank[i])}");
+                    }
                 }
             }
         }
@@ -130,9 +140,15 @@ public static class TextTools
         return changed;
     }
 
-    private static string FileTag(GameFile f) => f == GameFile.TextStory ? "dialogues" : "systeme";
+    private static string FileTag(GameFile f)
+    {
+        return f == GameFile.TextStory ? "dialogues" : "systeme";
+    }
 
-    private static string Quote(string s) => "\"" + s.Replace("\"", "\"\"") + "\"";
+    private static string Quote(string s)
+    {
+        return "\"" + s.Replace("\"", "\"\"") + "\"";
+    }
 
     internal static IEnumerable<List<string>> ReadCsv(string content)
     {

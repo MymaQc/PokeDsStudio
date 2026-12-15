@@ -23,65 +23,74 @@ public static class StaticEncounterData
     /// absent).</summary>
     private sealed record Spec(ushort Opcode, StaticKind Kind, int Species, int Level = -1, int Form = -1);
 
-    private static Spec[] SpecsFor(GameFamily family) => family switch
+    private static Spec[] SpecsFor(GameFamily family)
     {
-        GameFamily.DiamondPearl =>
-        [
-            new(0x0096, StaticKind.Gift, 0, 1),     // GivePokemon species, level, item, var
-            new(0x0097, StaticKind.Egg, 0),         // GiveEgg species, text
-            new(0x0124, StaticKind.Battle, 0, 1),   // WildBattle
-            new(0x0125, StaticKind.Battle, 0, 1),   // very first battle (Starly)
-            new(0x02BD, StaticKind.Battle, 0, 1),   // legendary battle
-        ],
-        GameFamily.Platinum =>
-        [
-            new(0x0096, StaticKind.Gift, 0, 1),
-            new(0x0097, StaticKind.Egg, 0),
-            new(0x0124, StaticKind.Battle, 0, 1),
-            new(0x0125, StaticKind.Battle, 0, 1),
-            new(0x02BD, StaticKind.Battle, 0, 1),
-            new(0x0318, StaticKind.Battle, 0, 1),   // "fateful encounter" battle
-            new(0x0319, StaticKind.Battle, 0, 1),   // Giratina (Origin Forme)
-        ],
-        GameFamily.HeartGoldSoulSilver =>
-        [
-            new(0x0089, StaticKind.Gift, 0, 1, 3), // GivePokemon species, level, item, form, Ability, var
-            new(0x008A, StaticKind.Egg, 0),
-            new(0x024D, StaticKind.Battle, 0, 1),   // legendary battle (species, level, shiny)
-            new(0x00F9, StaticKind.Battle, 0, 1),   // Team Rocket trap (Electrode…)
-            new(0x02AE, StaticKind.Battle, 0, 1),
-        ],
-        GameFamily.BlackWhite =>
-        [
-            new(0x010C, StaticKind.Gift, 1, 3, 2), // result var, species, form, level
-            new(0x010E, StaticKind.Gift, 1, 3, 2), // extended version (Zorua…)
-            new(0x010F, StaticKind.Egg, 1),         // result var, species, ?
-            new(0x0178, StaticKind.Battle, 0, 1),   // scripted battle (species, level, var)
-        ],
-        _ =>
-        [
-            new(0x010C, StaticKind.Gift, 1, 3, 2),
-            new(0x010E, StaticKind.Gift, 1, 3, 2),
-            new(0x010F, StaticKind.Egg, 1),
-            new(0x02EA, StaticKind.Gift, 1, 2),     // N's Zorua (result var, species, level, ?)
-            new(0x0174, StaticKind.Battle, 0, 1),   // in B2W2, 0x178 is a different command
-            new(0x0297, StaticKind.Battle, 0, 1, 2), // species, level, form (Black and White Kyurem, shiny Haxorus)
-        ],
-    };
+        return family switch
+        {
+            GameFamily.DiamondPearl =>
+            [
+                new(0x0096, StaticKind.Gift, 0, 1),     // GivePokemon species, level, item, var
+                new(0x0097, StaticKind.Egg, 0),         // GiveEgg species, text
+                new(0x0124, StaticKind.Battle, 0, 1),   // WildBattle
+                new(0x0125, StaticKind.Battle, 0, 1),   // very first battle (Starly)
+                new(0x02BD, StaticKind.Battle, 0, 1),   // legendary battle
+            ],
+            GameFamily.Platinum =>
+            [
+                new(0x0096, StaticKind.Gift, 0, 1),
+                new(0x0097, StaticKind.Egg, 0),
+                new(0x0124, StaticKind.Battle, 0, 1),
+                new(0x0125, StaticKind.Battle, 0, 1),
+                new(0x02BD, StaticKind.Battle, 0, 1),
+                new(0x0318, StaticKind.Battle, 0, 1),   // "fateful encounter" battle
+                new(0x0319, StaticKind.Battle, 0, 1),   // Giratina (Origin Forme)
+            ],
+            GameFamily.HeartGoldSoulSilver =>
+            [
+                new(0x0089, StaticKind.Gift, 0, 1, 3), // GivePokemon species, level, item, form, Ability, var
+                new(0x008A, StaticKind.Egg, 0),
+                new(0x024D, StaticKind.Battle, 0, 1),   // legendary battle (species, level, shiny)
+                new(0x00F9, StaticKind.Battle, 0, 1),   // Team Rocket trap (Electrode…)
+                new(0x02AE, StaticKind.Battle, 0, 1),
+            ],
+            GameFamily.BlackWhite =>
+            [
+                new(0x010C, StaticKind.Gift, 1, 3, 2), // result var, species, form, level
+                new(0x010E, StaticKind.Gift, 1, 3, 2), // extended version (Zorua…)
+                new(0x010F, StaticKind.Egg, 1),         // result var, species, ?
+                new(0x0178, StaticKind.Battle, 0, 1),   // scripted battle (species, level, var)
+            ],
+            _ =>
+            [
+                new(0x010C, StaticKind.Gift, 1, 3, 2),
+                new(0x010E, StaticKind.Gift, 1, 3, 2),
+                new(0x010F, StaticKind.Egg, 1),
+                new(0x02EA, StaticKind.Gift, 1, 2),     // N's Zorua (result var, species, level, ?)
+                new(0x0174, StaticKind.Battle, 0, 1),   // in B2W2, 0x178 is a different command
+                new(0x0297, StaticKind.Battle, 0, 1, 2), // species, level, form (Black and White Kyurem, shiny Haxorus)
+            ],
+        };
+    }
 
     /// <summary>
     /// Commands that have no effect on the battle but mention the species: cry and displayed image (index of the
     /// species, gender and form parameters, or -1). They follow the chosen species.
     /// </summary>
-    private static (ushort Opcode, int Species, int Gender, int Form)[] CriesFor(GameFamily family) => family switch
+    private static (ushort Opcode, int Species, int Gender, int Form)[] CriesFor(GameFamily family)
     {
-        GameFamily.DiamondPearl or GameFamily.Platinum => [(0x004C, 0, -1, -1), (0x0208, 0, 1, -1)],
-        GameFamily.HeartGoldSoulSilver => [(0x004C, 0, -1, -1), (0x01C4, 0, 1, -1)],
-        _ => [(0x00AB, 0, -1, 1)],
-    };
+        return family switch
+        {
+            GameFamily.DiamondPearl or GameFamily.Platinum => [(0x004C, 0, -1, -1), (0x0208, 0, 1, -1)],
+            GameFamily.HeartGoldSoulSilver => [(0x004C, 0, -1, -1), (0x01C4, 0, 1, -1)],
+            _ => [(0x00AB, 0, -1, 1)],
+        };
+    }
 
     /// <summary>SetVar(variable u16, value u16) command of the family.</summary>
-    internal static ushort SetVarOpcode(GameFamily family) => family == GameFamily.HeartGoldSoulSilver ? (ushort)0x29 : (ushort)0x28;
+    internal static ushort SetVarOpcode(GameFamily family)
+    {
+        return family == GameFamily.HeartGoldSoulSilver ? (ushort)0x29 : (ushort)0x28;
+    }
 
     /// <summary>Mascots: when several candidate species exist (choice depending on the version), the one of the version
     /// is shown.</summary>
@@ -102,7 +111,10 @@ public static class StaticEncounterData
     private const int FallbackWindow = 10;
 
     /// <summary>True if the project has event scripts, so static encounters can be searched.</summary>
-    public static bool IsSupported(RomProject p) => p.Has(GameFile.Scripts);
+    public static bool IsSupported(RomProject p)
+    {
+        return p.Has(GameFile.Scripts);
+    }
 
     /// <summary>All the static Pokémon found, in script file order.</summary>
     public static List<StaticEncounter> LoadStaticEncounters(this RomProject p)
@@ -355,14 +367,20 @@ public static class StaticEncounterData
         switch (r.Size)
         {
             case 1:
+            {
                 span[0] = (byte)value;
                 break;
+            }
             case 2:
+            {
                 BinaryPrimitives.WriteUInt16LittleEndian(span, (ushort)value);
                 break;
+            }
             default:
+            {
                 BinaryPrimitives.WriteInt32LittleEndian(span, value);
                 break;
+            }
         }
 
         return true;
@@ -370,10 +388,15 @@ public static class StaticEncounterData
 
     // ------------------------------------------------------------------ Value resolution
 
-    internal static bool IsVariable(int value) => value >= 0x4000;
+    internal static bool IsVariable(int value)
+    {
+        return value >= 0x4000;
+    }
 
-    private static ScriptValueRef RefOf(int file, ScriptCommand cmd, int param) =>
-        new(file, cmd.ParamOffsets[param], cmd.ParamSizes[param]);
+    private static ScriptValueRef RefOf(int file, ScriptCommand cmd, int param)
+    {
+        return new(file, cmd.ParamOffsets[param], cmd.ParamSizes[param]);
+    }
 
     /// <summary>
     /// Location(s) of the species, grouped by Pokémon: the parameter itself; otherwise each value
@@ -481,7 +504,10 @@ public static class StaticEncounterData
         ushort call = p.Game.Generation == 4 ? (ushort)0x1A : (ushort)0x04;
         ushort setVar = SetVarOpcode(p.Game.Family);
         var table = ScriptCommandTable.For(p.Game.Family);
-        int Target(int k) => commands[k].ParamOffsets[0] + 4 + s.ReadParam(commands[k], 0);
+        int Target(int k)
+        {
+            return commands[k].ParamOffsets[0] + 4 + s.ReadParam(commands[k], 0);
+        }
         // Start of the subroutine: the last address called before the command, with no script end in between.
         int lastEnd = -1;
         for (int k = index - 1; k >= 0 && lastEnd < 0; k--)

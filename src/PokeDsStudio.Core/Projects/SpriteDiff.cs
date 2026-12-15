@@ -62,7 +62,10 @@ internal static class SpriteDiff
     private static List<string> Describe(List<int> parts, int per)
     {
         var list = new List<string>();
-        bool Any(int from, int to) => parts.Any(p => p >= from && p <= to);
+        bool Any(int from, int to)
+        {
+            return parts.Any(p => p >= from && p <= to);
+        }
         // Gen 4: back (0-1), front (2-3), palettes (4-5). Gen 5: front (0-8), back (9-17), palettes (18-19).
         if (per == 6 ? Any(2, 3) : Any(0, 8))
         {

@@ -40,22 +40,33 @@ public static class TextSyntax
         switch (c)
         {
             case '\\':
+            {
                 sb.Append(@"\\");
                 break;
+            }
             case '{':
+            {
                 sb.Append(@"\{");
                 break;
+            }
             case '}':
+            {
                 sb.Append(@"\}");
                 break;
+            }
             default:
+            {
                 sb.Append(c);
                 break;
+            }
         }
     }
 
     /// <summary>Appends a raw character code as a backslash, x and four hexadecimal digits.</summary>
-    public static void AppendRaw(StringBuilder sb, ushort code) => sb.Append(@"\x").Append(code.ToString("X4"));
+    public static void AppendRaw(StringBuilder sb, ushort code)
+    {
+        sb.Append(@"\x").Append(code.ToString("X4"));
+    }
 
     /// <summary>Appends a command as its identifier and parameters in hexadecimal between braces.</summary>
     public static void AppendCommand(StringBuilder sb, ushort id, ReadOnlySpan<ushort> args)
@@ -83,22 +94,32 @@ public static class TextSyntax
                 switch (n)
                 {
                     case 'n':
+                    {
                         yield return new NewLineToken();
                         break;
+                    }
                     case 'r':
+                    {
                         yield return new ScrollToken();
                         break;
+                    }
                     case 'f':
+                    {
                         yield return new ClearToken();
                         break;
+                    }
                     case 'x' when i + 4 < text.Length &&
-                                  ushort.TryParse(text.AsSpan(i + 1, 4), NumberStyles.HexNumber, null, out ushort code):
+                        ushort.TryParse(text.AsSpan(i + 1, 4), NumberStyles.HexNumber, null, out ushort code):
+                    {
                         yield return new RawToken(code);
                         i += 4;
                         break;
+                    }
                     default:
+                    {
                         yield return new CharToken(n);
                         break;
+                    }
                 }
             }
             else if (c == '{')

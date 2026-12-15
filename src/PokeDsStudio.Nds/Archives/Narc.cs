@@ -28,18 +28,32 @@ public sealed class Narc
     }
 
     /// <summary>Number of files in the archive.</summary>
-    public int Count => Files.Count;
+    public int Count
+    {
+        get
+        {
+            return Files.Count;
+        }
+    }
 
     /// <summary>Contents of the file with the given number.</summary>
     public byte[] this[int index]
     {
-        get => Files[index];
-        set => Files[index] = value;
+        get
+        {
+            return Files[index];
+        }
+        set
+        {
+            Files[index] = value;
+        }
     }
 
     /// <summary>True if the data starts with the NARC signature and is long enough for a header.</summary>
-    public static bool IsNarc(ReadOnlySpan<byte> data) =>
-        data.Length >= 16 && data[..4].SequenceEqual("NARC"u8);
+    public static bool IsNarc(ReadOnlySpan<byte> data)
+    {
+        return data.Length >= 16 && data[..4].SequenceEqual("NARC"u8);
+    }
 
     /// <summary>Parses NARC bytes into an archive, and throws InvalidDataException if the data is not a NARC.</summary>
     public static Narc Parse(ReadOnlySpan<byte> data)
@@ -67,14 +81,20 @@ public sealed class Narc
             switch (magic)
             {
                 case "BTAF":
+                {
                     btaf = data.Slice(pos + 8, size - 8);
                     break;
+                }
                 case "BTNF":
+                {
                     btnf = data.Slice(pos + 8, size - 8);
                     break;
+                }
                 case "GMIF":
+                {
                     gmifData = pos + 8;
                     break;
+                }
             }
 
             pos += size;
@@ -154,5 +174,8 @@ public sealed class Narc
         return data;
     }
 
-    private static int Align4(int v) => (v + 3) & ~3;
+    private static int Align4(int v)
+    {
+        return (v + 3) & ~3;
+    }
 }

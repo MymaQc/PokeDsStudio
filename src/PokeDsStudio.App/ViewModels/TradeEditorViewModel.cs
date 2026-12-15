@@ -20,8 +20,23 @@ public partial class TradeEditorViewModel : ObservableObject
     public IReadOnlyList<string> ItemNames { get; }
     public PokemonSprites Sprites { get; }
     public bool IsAvailable { get; }
-    public bool IsGen4 => _project.Game.Generation == 4;
-    public bool IsGen5 => _project.Game.Generation == 5;
+
+    public bool IsGen4
+    {
+        get
+        {
+            return _project.Game.Generation == 4;
+        }
+    }
+
+    public bool IsGen5
+    {
+        get
+        {
+            return _project.Game.Generation == 5;
+        }
+    }
+
     public string Status { get; }
 
     /// <summary>Natures (Gen 5: "Aléatoire" last, value 0xFF).</summary>
@@ -44,16 +59,28 @@ public partial class TradeEditorViewModel : ObservableObject
         Entries = new ObservableCollection<TradeEntryViewModel>(_trades.Select(t => new TradeEntryViewModel(this, t)));
         Status = IsAvailable
             ? $"{_trades.Count} échange(s) · {TradeData.TradePath(project.Game)}"
-              + (_trades.Any(t => t.Nickname is null) ? " · surnoms introuvables (non modifiables)" : "")
+            + (_trades.Any(t => t.Nickname is null) ? " · surnoms introuvables (non modifiables)" : "")
             : "Aucun échange en jeu reconnu dans cette ROM.";
         Selected = Entries.FirstOrDefault();
     }
 
-    public int ModifiedCount => Entries.Count(e => e.IsModified);
+    public int ModifiedCount
+    {
+        get
+        {
+            return Entries.Count(e => e.IsModified);
+        }
+    }
 
-    internal void NotifyModified() => OnPropertyChanged(nameof(ModifiedCount));
+    internal void NotifyModified()
+    {
+        OnPropertyChanged(nameof(ModifiedCount));
+    }
 
-    internal string SpeciesName(int species) => PokemonNames.ElementAtOrDefault(species) ?? $"#{species}";
+    internal string SpeciesName(int species)
+    {
+        return PokemonNames.ElementAtOrDefault(species) ?? $"#{species}";
+    }
 
     /// <summary>Writes the trades (file + texts) into the project; the ROM is written on save.</summary>
     public void ApplyChanges()
@@ -94,8 +121,14 @@ public partial class TradeEntryViewModel : ObservableObject
         Ivs = Enumerable.Range(0, 6).Select(i => new TradeIvViewModel(this, i)).ToList();
     }
 
-    public bool IsModified => !_original.AsSpan().SequenceEqual(Data.Write())
-                              || _originalNick != Data.Nickname || _originalOt != Data.OtName;
+    public bool IsModified
+    {
+        get
+        {
+            return !_original.AsSpan().SequenceEqual(Data.Write())
+                || _originalNick != Data.Nickname || _originalOt != Data.OtName;
+        }
+    }
 
     internal void MarkSaved()
     {
@@ -116,13 +149,40 @@ public partial class TradeEntryViewModel : ObservableObject
         Owner.NotifyModified();
     }
 
-    public string Number => $"#{Data.Index}";
-    public string Display => string.IsNullOrEmpty(Data.Nickname)
-        ? Owner.SpeciesName(Data.GivenSpecies)
-        : $"{Owner.SpeciesName(Data.GivenSpecies)} « {Data.Nickname} »";
-    public string Summary => $"contre {Owner.SpeciesName(Data.RequestedSpecies)}"
-                             + (Owner.IsGen5 ? $" · N. {Data.Level}" : "");
-    public bool HasTexts => Data.Nickname is not null;
+    public string Number
+    {
+        get
+        {
+            return $"#{Data.Index}";
+        }
+    }
+
+    public string Display
+    {
+        get
+        {
+            return string.IsNullOrEmpty(Data.Nickname)
+                ? Owner.SpeciesName(Data.GivenSpecies)
+                : $"{Owner.SpeciesName(Data.GivenSpecies)} « {Data.Nickname} »";
+        }
+    }
+
+    public string Summary
+    {
+        get
+        {
+            return $"contre {Owner.SpeciesName(Data.RequestedSpecies)}"
+                + (Owner.IsGen5 ? $" · N. {Data.Level}" : "");
+        }
+    }
+
+    public bool HasTexts
+    {
+        get
+        {
+            return Data.Nickname is not null;
+        }
+    }
 
     public Bitmap? GivenSprite
     {
@@ -154,7 +214,10 @@ public partial class TradeEntryViewModel : ObservableObject
 
     public int GivenSpecies
     {
-        get => Data.GivenSpecies;
+        get
+        {
+            return Data.GivenSpecies;
+        }
         set
         {
             if (value <= 0 || value >= Owner.PokemonNames.Count || value == Data.GivenSpecies)
@@ -169,7 +232,10 @@ public partial class TradeEntryViewModel : ObservableObject
 
     public int RequestedSpecies
     {
-        get => Data.RequestedSpecies;
+        get
+        {
+            return Data.RequestedSpecies;
+        }
         set
         {
             if (value <= 0 || value >= Owner.PokemonNames.Count || value == Data.RequestedSpecies)
@@ -184,7 +250,10 @@ public partial class TradeEntryViewModel : ObservableObject
 
     public string Nickname
     {
-        get => Data.Nickname ?? "";
+        get
+        {
+            return Data.Nickname ?? "";
+        }
         set
         {
             if (Data.Nickname is null || value == Data.Nickname)
@@ -199,7 +268,10 @@ public partial class TradeEntryViewModel : ObservableObject
 
     public string OtName
     {
-        get => Data.OtName ?? "";
+        get
+        {
+            return Data.OtName ?? "";
+        }
         set
         {
             if (Data.OtName is null || value == Data.OtName)
@@ -212,12 +284,28 @@ public partial class TradeEntryViewModel : ObservableObject
         }
     }
 
-    public int MaxNickname => TradeData.MaxNicknameLength;
-    public int MaxOtName => TradeData.MaxOtNameLength;
+    public int MaxNickname
+    {
+        get
+        {
+            return TradeData.MaxNicknameLength;
+        }
+    }
+
+    public int MaxOtName
+    {
+        get
+        {
+            return TradeData.MaxOtNameLength;
+        }
+    }
 
     public decimal? OtId
     {
-        get => Data.OtId;
+        get
+        {
+            return Data.OtId;
+        }
         set
         {
             uint v = (uint)Math.Clamp(value ?? 0, 0, uint.MaxValue);
@@ -232,11 +320,20 @@ public partial class TradeEntryViewModel : ObservableObject
     }
 
     /// <summary>ID shown in game (low 16 bits).</summary>
-    public string PublicId => $"ID visible : {Data.OtId & 0xFFFF:D5}";
+    public string PublicId
+    {
+        get
+        {
+            return $"ID visible : {Data.OtId & 0xFFFF:D5}";
+        }
+    }
 
     public int OtGender
     {
-        get => Math.Clamp(Data.OtGender, 0, 1);
+        get
+        {
+            return Math.Clamp(Data.OtGender, 0, 1);
+        }
         set
         {
             if (value < 0 || value > 1 || value == Data.OtGender)
@@ -251,7 +348,10 @@ public partial class TradeEntryViewModel : ObservableObject
 
     public int HeldItem
     {
-        get => Data.HeldItem;
+        get
+        {
+            return Data.HeldItem;
+        }
         set
         {
             if (value < 0 || value >= Owner.ItemNames.Count || value == Data.HeldItem)
@@ -268,7 +368,10 @@ public partial class TradeEntryViewModel : ObservableObject
     /// random.</summary>
     public int Nature
     {
-        get => Owner.IsGen4 ? Data.EffectiveNature : Data.Nature == InGameTrade.Random ? 25 : Data.Nature;
+        get
+        {
+            return Owner.IsGen4 ? Data.EffectiveNature : Data.Nature == InGameTrade.Random ? 25 : Data.Nature;
+        }
         set
         {
             if (value < 0 || value >= Owner.Natures.Count || value == Nature)
@@ -291,7 +394,10 @@ public partial class TradeEntryViewModel : ObservableObject
 
     public decimal? Pid
     {
-        get => Data.Pid;
+        get
+        {
+            return Data.Pid;
+        }
         set
         {
             uint v = (uint)Math.Clamp(value ?? 0, 0, uint.MaxValue);
@@ -308,7 +414,10 @@ public partial class TradeEntryViewModel : ObservableObject
     // Gen 5 only
     public decimal? Level
     {
-        get => Data.Level;
+        get
+        {
+            return Data.Level;
+        }
         set
         {
             int v = (int)Math.Clamp(value ?? 1, 1, 100);
@@ -324,7 +433,10 @@ public partial class TradeEntryViewModel : ObservableObject
 
     public decimal? Form
     {
-        get => Data.Form;
+        get
+        {
+            return Data.Form;
+        }
         set
         {
             int v = (int)Math.Clamp(value ?? 0, 0, 31);
@@ -340,7 +452,10 @@ public partial class TradeEntryViewModel : ObservableObject
 
     public int Gender
     {
-        get => Data.Gender == InGameTrade.Random ? 3 : Math.Clamp(Data.Gender, 0, 2);
+        get
+        {
+            return Data.Gender == InGameTrade.Random ? 3 : Math.Clamp(Data.Gender, 0, 2);
+        }
         set
         {
             if (value < 0 || value > 3 || value == Gender)
@@ -355,7 +470,10 @@ public partial class TradeEntryViewModel : ObservableObject
 
     public int RequestedGender
     {
-        get => Math.Clamp(Data.RequestedGender, 0, 2);
+        get
+        {
+            return Math.Clamp(Data.RequestedGender, 0, 2);
+        }
         set
         {
             if (value < 0 || value > 2 || value == Data.RequestedGender)
@@ -370,7 +488,10 @@ public partial class TradeEntryViewModel : ObservableObject
 
     public int AbilitySlot
     {
-        get => Math.Clamp(Data.AbilitySlot, 0, 2);
+        get
+        {
+            return Math.Clamp(Data.AbilitySlot, 0, 2);
+        }
         set
         {
             if (value < 0 || value > 2 || value == Data.AbilitySlot)
@@ -385,7 +506,10 @@ public partial class TradeEntryViewModel : ObservableObject
 
     public IReadOnlyList<TradeIvViewModel> Ivs { get; }
 
-    internal void IvChanged() => Changed();
+    internal void IvChanged()
+    {
+        Changed();
+    }
 }
 
 /// <summary>An IV of a trade (0-31; in Gen 5, "random" is possible).</summary>
@@ -401,12 +525,28 @@ public partial class TradeIvViewModel : ObservableObject
         _stat = stat;
     }
 
-    public string Label => s_labels[_stat];
-    public bool CanBeRandom => _entry.Owner.IsGen5;
+    public string Label
+    {
+        get
+        {
+            return s_labels[_stat];
+        }
+    }
+
+    public bool CanBeRandom
+    {
+        get
+        {
+            return _entry.Owner.IsGen5;
+        }
+    }
 
     public bool IsRandom
     {
-        get => _entry.Data.Ivs[_stat] == InGameTrade.Random;
+        get
+        {
+            return _entry.Data.Ivs[_stat] == InGameTrade.Random;
+        }
         set
         {
             if (!CanBeRandom || value == IsRandom)
@@ -423,7 +563,10 @@ public partial class TradeIvViewModel : ObservableObject
 
     public decimal? Value
     {
-        get => IsRandom ? null : _entry.Data.Ivs[_stat];
+        get
+        {
+            return IsRandom ? null : _entry.Data.Ivs[_stat];
+        }
         set
         {
             if (value is null || IsRandom)

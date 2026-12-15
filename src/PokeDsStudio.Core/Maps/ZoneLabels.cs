@@ -121,24 +121,36 @@ public static class ZoneLabels
     };
 
     /// <summary>Offered weather conditions (number → name).</summary>
-    public static IReadOnlyDictionary<int, string> Weathers(GameFamily family) => family switch
+    public static IReadOnlyDictionary<int, string> Weathers(GameFamily family)
     {
-        GameFamily.DiamondPearl or GameFamily.Platinum => s_gen4Weather,
-        GameFamily.HeartGoldSoulSilver => s_hgssWeather,
-        _ => s_gen5Weather,
-    };
+        return family switch
+        {
+            GameFamily.DiamondPearl or GameFamily.Platinum => s_gen4Weather,
+            GameFamily.HeartGoldSoulSilver => s_hgssWeather,
+            _ => s_gen5Weather,
+        };
+    }
 
     /// <summary>Offered battle backgrounds (number → name).</summary>
-    public static IReadOnlyDictionary<int, string> Backgrounds(GameFamily family) => family switch
+    public static IReadOnlyDictionary<int, string> Backgrounds(GameFamily family)
     {
-        GameFamily.DiamondPearl or GameFamily.Platinum => s_gen4Background,
-        GameFamily.HeartGoldSoulSilver => s_hgssBackground,
-        _ => s_gen5Background,
-    };
+        return family switch
+        {
+            GameFamily.DiamondPearl or GameFamily.Platinum => s_gen4Background,
+            GameFamily.HeartGoldSoulSilver => s_hgssBackground,
+            _ => s_gen5Background,
+        };
+    }
 
     /// <summary>Returns the name of a weather value for a game family, or a placeholder if unknown.</summary>
-    public static string Weather(GameFamily family, int value) => Weathers(family).GetValueOrDefault(value) ?? $"Météo {value}";
+    public static string Weather(GameFamily family, int value)
+    {
+        return Weathers(family).GetValueOrDefault(value) ?? $"Météo {value}";
+    }
 
     /// <summary>Returns the name of a battle background for a game family, or a placeholder if unknown.</summary>
-    public static string Background(GameFamily family, int value) => Backgrounds(family).GetValueOrDefault(value) ?? $"Décor {value}";
+    public static string Background(GameFamily family, int value)
+    {
+        return Backgrounds(family).GetValueOrDefault(value) ?? $"Décor {value}";
+    }
 }

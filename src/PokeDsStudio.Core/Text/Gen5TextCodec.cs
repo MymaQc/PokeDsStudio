@@ -134,7 +134,10 @@ public sealed class Gen5TextCodec : ITextCodec
         return data;
     }
 
-    private static int Align4(int v) => (v + 3) & ~3;
+    private static int Align4(int v)
+    {
+        return (v + 3) & ~3;
+    }
 
     /// <summary>The key is deduced from the last character (always 0xFFFF in clear), then the string is worked
     /// backwards.</summary>
@@ -175,10 +178,14 @@ public sealed class Gen5TextCodec : ITextCodec
             switch (c)
             {
                 case Terminator:
+                {
                     return sb.ToString();
+                }
                 case NewLine:
+                {
                     sb.Append(@"\n");
                     break;
+                }
                 case CommandMarker when i + 2 < chars.Length:
                 {
                     ushort id = chars[++i];
@@ -200,15 +207,22 @@ public sealed class Gen5TextCodec : ITextCodec
                     break;
                 }
                 case CompressedMarker:
+                {
                     AppendCompressed(sb, chars[(i + 1)..]);
                     return sb.ToString();
+                }
                 case MaleCode:
+                {
                     sb.Append('♂');
                     break;
+                }
                 case FemaleCode:
+                {
                     sb.Append('♀');
                     break;
+                }
                 default:
+                {
                     if (c is '♂' or '♀' || char.IsSurrogate((char)c) || c < 0x20)
                     {
                         TextSyntax.AppendRaw(sb, c);
@@ -219,6 +233,7 @@ public sealed class Gen5TextCodec : ITextCodec
                     }
 
                     break;
+                }
             }
         }
 
@@ -256,26 +271,38 @@ public sealed class Gen5TextCodec : ITextCodec
             switch (token)
             {
                 case TextSyntax.CharToken(var ch):
+                {
                     result.Add(ch switch { '♂' => MaleCode, '♀' => FemaleCode, _ => ch });
                     break;
+                }
                 case TextSyntax.RawToken(var raw):
+                {
                     result.Add(raw);
                     break;
+                }
                 case TextSyntax.NewLineToken:
+                {
                     result.Add(NewLine);
                     break;
+                }
                 case TextSyntax.ScrollToken:
+                {
                     result.AddRange([CommandMarker, ScrollCommand, 0]);
                     break;
+                }
                 case TextSyntax.ClearToken:
+                {
                     result.AddRange([CommandMarker, ClearCommand, 0]);
                     break;
+                }
                 case TextSyntax.CommandToken(var id, var args):
+                {
                     result.Add(CommandMarker);
                     result.Add(id);
                     result.Add((ushort)args.Length);
                     result.AddRange(args);
                     break;
+                }
             }
         }
 

@@ -15,10 +15,16 @@ public sealed class RandomizerLog
     public List<string> Warnings { get; } = [];
 
     /// <summary>Starts a new titled section in the log.</summary>
-    public void Section(string title) => _sb.AppendLine().AppendLine($"## {title}").AppendLine();
+    public void Section(string title)
+    {
+        _sb.AppendLine().AppendLine($"## {title}").AppendLine();
+    }
 
     /// <summary>Adds a line of text to the log.</summary>
-    public void Line(string text) => _sb.AppendLine(text);
+    public void Line(string text)
+    {
+        _sb.AppendLine(text);
+    }
 
     /// <summary>Adds a line to the log and records it as a warning.</summary>
     public void Warn(string text)
@@ -28,7 +34,10 @@ public sealed class RandomizerLog
     }
 
     /// <inheritdoc />
-    public override string ToString() => _sb.ToString();
+    public override string ToString()
+    {
+        return _sb.ToString();
+    }
 }
 
 /// <summary>A randomizer step (traits, trainers, encounters…), applied in a fixed order.</summary>
@@ -70,19 +79,46 @@ public sealed class RandomizerContext
     }
 
     /// <summary>Information about the detected game.</summary>
-    public GameInfo Game => Project.Game;
+    public GameInfo Game
+    {
+        get
+        {
+            return Project.Game;
+        }
+    }
 
     /// <summary>Number of species of the game.</summary>
-    public int SpeciesCount => GameFiles.SpeciesCount(Game);
+    public int SpeciesCount
+    {
+        get
+        {
+            return GameFiles.SpeciesCount(Game);
+        }
+    }
 
     /// <summary>All species numbers, from 1 to the species count.</summary>
-    public IEnumerable<int> AllSpecies => Enumerable.Range(1, SpeciesCount);
+    public IEnumerable<int> AllSpecies
+    {
+        get
+        {
+            return Enumerable.Range(1, SpeciesCount);
+        }
+    }
 
     /// <summary>Returns the name of the species, or a number placeholder if unknown.</summary>
-    public string SpeciesName(int species) => Project.PokemonNames.ElementAtOrDefault(species) ?? $"#{species}";
+    public string SpeciesName(int species)
+    {
+        return Project.PokemonNames.ElementAtOrDefault(species) ?? $"#{species}";
+    }
 
     /// <summary>Personal records (loaded once; saved at the end of randomization).</summary>
-    public List<PokemonPersonal> Personal => _personal ??= Project.LoadPersonal();
+    public List<PokemonPersonal> Personal
+    {
+        get
+        {
+            return _personal ??= Project.LoadPersonal();
+        }
+    }
 
     /// <summary>True if the personal data was modified and must be saved.</summary>
     public bool IsPersonalModified { get; set; }
@@ -90,8 +126,10 @@ public sealed class RandomizerContext
     /// <summary>Original types (before randomization), for the trainer themes.</summary>
     public IReadOnlyList<(int Type1, int Type2)> OriginalTypes { get; private set; } = [];
 
-    internal void CaptureOriginals() =>
+    internal void CaptureOriginals()
+    {
         OriginalTypes = Personal.Select(p => ((int)p.Type1, (int)p.Type2)).ToList();
+    }
 
     /// <summary>
     /// Evolution links (pre-evolution → evolution). Provided by the evolutions module;
@@ -100,12 +138,21 @@ public sealed class RandomizerContext
     public IReadOnlyList<(int From, int To)> EvolutionLinks { get; set; } = [];
 
     /// <summary>Valid types (Gen 4 has a "???" type at position 9, never used).</summary>
-    public IReadOnlyList<int> ValidTypes => Game.Generation == 4
-        ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17]
-        : Enumerable.Range(0, 17).ToList();
+    public IReadOnlyList<int> ValidTypes
+    {
+        get
+        {
+            return Game.Generation == 4
+                ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17]
+                : Enumerable.Range(0, 17).ToList();
+        }
+    }
 
     /// <summary>Returns the name of the type, or a number placeholder if unknown.</summary>
-    public string TypeName(int type) => Project.TypeNames.ElementAtOrDefault(type) ?? $"type {type}";
+    public string TypeName(int type)
+    {
+        return Project.TypeNames.ElementAtOrDefault(type) ?? $"type {type}";
+    }
 
     /// <summary>
     /// Processing order in which each pre-evolution comes before its evolutions, and the "root"
@@ -163,7 +210,13 @@ public sealed class RandomizerContext
     public IReadOnlyList<int>? MachineMoves { get; set; }
 
     /// <summary>Number of playable moves (Gen 4: 467, Gen 5: 559).</summary>
-    public int MoveCount => Math.Min(Project.MoveNames.Count - 1, Game.Generation == 4 ? 467 : 559);
+    public int MoveCount
+    {
+        get
+        {
+            return Math.Min(Project.MoveNames.Count - 1, Game.Generation == 4 ? 467 : 559);
+        }
+    }
 
     private static readonly HashSet<int> s_legendaries =
     [
@@ -174,10 +227,16 @@ public sealed class RandomizerContext
     ];
 
     /// <summary>Returns true if the species is considered a legendary Pokémon.</summary>
-    public static bool IsLegendary(int species) => s_legendaries.Contains(species);
+    public static bool IsLegendary(int species)
+    {
+        return s_legendaries.Contains(species);
+    }
 
     /// <summary>Returns the base stat total of the species.</summary>
-    public int Bst(int species) => Personal[species].BaseStats.Sum(b => b);
+    public int Bst(int species)
+    {
+        return Personal[species].BaseStats.Sum(b => b);
+    }
 
     /// <summary>
     /// Picks a species from <paramref name="pool"/> with power close to <paramref name="reference"/>
@@ -210,20 +269,32 @@ public sealed class RandomizerContext
     }
 
     /// <summary>Returns a random element of the list.</summary>
-    public T Pick<T>(IReadOnlyList<T> items) => items[Rng.Next(items.Count)];
+    public T Pick<T>(IReadOnlyList<T> items)
+    {
+        return items[Rng.Next(items.Count)];
+    }
 
     /// <summary>Original generation of a species (National Pokédex number).</summary>
-    public static int GenerationOf(int species) => species switch
+    public static int GenerationOf(int species)
     {
-        <= 151 => 1,
-        <= 251 => 2,
-        <= 386 => 3,
-        <= 493 => 4,
-        _ => 5,
-    };
+        return species switch
+        {
+            <= 151 => 1,
+            <= 251 => 2,
+            <= 386 => 3,
+            <= 493 => 4,
+            _ => 5,
+        };
+    }
 
     /// <summary>True if species are restricted by allowed generations or by a monotype.</summary>
-    public bool HasSpeciesRestriction => Settings.AllowedGenerations.Length > 0 || Monotype >= 0;
+    public bool HasSpeciesRestriction
+    {
+        get
+        {
+            return Settings.AllowedGenerations.Length > 0 || Monotype >= 0;
+        }
+    }
 
     private int? _monotype;
 
@@ -231,15 +302,23 @@ public sealed class RandomizerContext
     /// Imposed type, or -1. A "random" type is drawn with a separate generator (derived from the seed),
     /// so as not to shift the draws of the steps.
     /// </summary>
-    public int Monotype => _monotype ??= Settings.MonotypeType == RandomizerSettings.RandomMonotype
-        ? ValidTypes[new Random(unchecked((int)Settings.Seed * 31 + 7)).Next(ValidTypes.Count)]
-        : Settings.MonotypeType;
+    public int Monotype
+    {
+        get
+        {
+            return _monotype ??= Settings.MonotypeType == RandomizerSettings.RandomMonotype
+                ? ValidTypes[new Random(unchecked((int)Settings.Seed * 31 + 7)).Next(ValidTypes.Count)]
+                : Settings.MonotypeType;
+        }
+    }
 
     /// <summary>The species respects the restrictions (generations, monotype) of the settings.</summary>
-    public bool IsAllowed(int species) =>
-        (Settings.AllowedGenerations.Length == 0 || Settings.AllowedGenerations.Contains(GenerationOf(species)))
-        && (Monotype < 0 || species >= Personal.Count
-            || Personal[species].Type1 == Monotype || Personal[species].Type2 == Monotype);
+    public bool IsAllowed(int species)
+    {
+        return (Settings.AllowedGenerations.Length == 0 || Settings.AllowedGenerations.Contains(GenerationOf(species)))
+            && (Monotype < 0 || species >= Personal.Count
+                || Personal[species].Type1 == Monotype || Personal[species].Type2 == Monotype);
+    }
 
     private readonly HashSet<string> _restrictionWarnings = [];
 
@@ -270,7 +349,10 @@ public sealed class RandomizerContext
     }
 
     /// <summary>Returns true with the given percent probability, from 0 to 100.</summary>
-    public bool Chance(int percent) => Rng.Next(100) < percent;
+    public bool Chance(int percent)
+    {
+        return Rng.Next(100) < percent;
+    }
 }
 
 /// <summary>Result of a randomizer run: its log and the settings used.</summary>
@@ -366,7 +448,13 @@ public sealed class Randomizer
     }
 
     /// <summary>Steps in the order they are applied.</summary>
-    public IReadOnlyList<IRandomizerStep> Steps => _steps;
+    public IReadOnlyList<IRandomizerStep> Steps
+    {
+        get
+        {
+            return _steps;
+        }
+    }
 
     /// <summary>Hook to plug in data from other modules (evolutions…) before the steps.</summary>
     public Action<RandomizerContext>? Prepare { get; set; }
@@ -433,5 +521,8 @@ public sealed class Randomizer
 
 internal static class LogExtensions
 {
-    public static void Line(this RandomizerLog log) => log.Line("");
+    public static void Line(this RandomizerLog log)
+    {
+        log.Line("");
+    }
 }

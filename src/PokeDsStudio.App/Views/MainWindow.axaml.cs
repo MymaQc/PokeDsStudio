@@ -33,7 +33,13 @@ public partial class MainWindow : Window
         };
     }
 
-    private MainWindowViewModel ViewModel => (MainWindowViewModel)DataContext!;
+    private MainWindowViewModel ViewModel
+    {
+        get
+        {
+            return (MainWindowViewModel)DataContext!;
+        }
+    }
 
     // ------------------------------------------------------------------ Keyboard
 
@@ -56,25 +62,35 @@ public partial class MainWindow : Window
         {
             case Key.Z when isShiftPressed:
             case Key.Y:
+            {
                 e.Handled = true;
                 await ViewModel.RedoAsync();
                 break;
+            }
             case Key.Z:
+            {
                 e.Handled = true;
                 await ViewModel.UndoAsync();
                 break;
+            }
             case Key.S:
+            {
                 e.Handled = true;
                 await SaveProjectAsync(isSaveAs: isShiftPressed);
                 break;
+            }
             case Key.O:
+            {
                 e.Handled = true;
                 OnOpenAsync(null, e);
                 break;
+            }
             case Key.E:
+            {
                 e.Handled = true;
                 OnSaveRomAsync(null, e);
                 break;
+            }
         }
     }
 
@@ -112,8 +128,15 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void OnUndoAsync(object? sender, RoutedEventArgs e) => await ViewModel.UndoAsync();
-    private async void OnRedoAsync(object? sender, RoutedEventArgs e) => await ViewModel.RedoAsync();
+    private async void OnUndoAsync(object? sender, RoutedEventArgs e)
+    {
+        await ViewModel.UndoAsync();
+    }
+
+    private async void OnRedoAsync(object? sender, RoutedEventArgs e)
+    {
+        await ViewModel.RedoAsync();
+    }
 
     private async void OnGoToHistoryAsync(object? sender, RoutedEventArgs e)
     {
@@ -153,8 +176,15 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void OnSaveProjectAsync(object? sender, RoutedEventArgs e) => await SaveProjectAsync(isSaveAs: false);
-    private async void OnSaveProjectAsAsync(object? sender, RoutedEventArgs e) => await SaveProjectAsync(isSaveAs: true);
+    private async void OnSaveProjectAsync(object? sender, RoutedEventArgs e)
+    {
+        await SaveProjectAsync(isSaveAs: false);
+    }
+
+    private async void OnSaveProjectAsAsync(object? sender, RoutedEventArgs e)
+    {
+        await SaveProjectAsync(isSaveAs: true);
+    }
 
     private async Task<bool> SaveProjectAsync(bool isSaveAs)
     {
@@ -253,7 +283,10 @@ public partial class MainWindow : Window
         return path;
     }
 
-    private async void OnChooseEmulatorAsync(object? sender, RoutedEventArgs e) => await ChooseEmulatorAsync();
+    private async void OnChooseEmulatorAsync(object? sender, RoutedEventArgs e)
+    {
+        await ChooseEmulatorAsync();
+    }
 
     /// <summary>Exports a test ROM (without a dialog) and opens it in the chosen emulator.</summary>
     private async void OnTestInEmulatorAsync(object? sender, RoutedEventArgs e)
@@ -329,7 +362,10 @@ public partial class MainWindow : Window
             issues.Select(i => i.ToString()).ToList(), "Fermer");
     }
 
-    private void OnQuit(object? sender, RoutedEventArgs e) => Close();
+    private void OnQuit(object? sender, RoutedEventArgs e)
+    {
+        Close();
+    }
 
     // ------------------------------------------------------------------ Unsaved changes
 

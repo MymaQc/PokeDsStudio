@@ -23,8 +23,10 @@ public static class RivalBattles
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<RomProject, List<RivalGroup>> s_cache = new();
 
     /// <summary>Original line of each starter (the Gen 4/5 starters and their evolutions follow one another).</summary>
-    public static int[][] OriginalLines(GameFamily family) =>
-        [.. Starters.Originals(family).Select(s => new[] { s, s + 1, s + 2 })];
+    public static int[][] OriginalLines(GameFamily family)
+    {
+        return [.. Starters.Originals(family).Select(s => new[] { s, s + 1, s + 2 })];
+    }
 
     /// <summary>Returns the detected rival groups of the ROM, cached per project.</summary>
     public static IReadOnlyList<RivalGroup> Find(RomProject p)

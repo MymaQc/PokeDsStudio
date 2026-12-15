@@ -41,7 +41,13 @@ public sealed class RomProject
     public ITextCodec TextCodec { get; }
 
     /// <summary>True if archives or text banks were modified and not yet saved.</summary>
-    public bool IsDirty => _dirtyNarcs.Count > 0 || _dirtyTexts.Count > 0;
+    public bool IsDirty
+    {
+        get
+        {
+            return _dirtyNarcs.Count > 0 || _dirtyTexts.Count > 0;
+        }
+    }
 
     private RomProject(string path, NdsRom rom, GameInfo game)
     {
@@ -54,7 +60,10 @@ public sealed class RomProject
     }
 
     /// <summary>Opens the ROM at the given path and detects its game.</summary>
-    public static RomProject Open(string path) => FromRom(path, NdsRom.Load(path));
+    public static RomProject Open(string path)
+    {
+        return FromRom(path, NdsRom.Load(path));
+    }
 
     /// <summary>
     /// Project on an already loaded ROM (for example the source ROM that had a history state or a project
@@ -71,11 +80,16 @@ public sealed class RomProject
     }
 
     /// <summary>Roles whose expected path does not exist in this ROM (to be fixed in GameFiles).</summary>
-    public IEnumerable<(GameFile File, string Path)> MissingFiles() =>
-        Paths.Where(kv => !Rom.FileExists(kv.Value)).Select(kv => (kv.Key, kv.Value));
+    public IEnumerable<(GameFile File, string Path)> MissingFiles()
+    {
+        return Paths.Where(kv => !Rom.FileExists(kv.Value)).Select(kv => (kv.Key, kv.Value));
+    }
 
     /// <summary>Returns true if the game has the given file in its ROM.</summary>
-    public bool Has(GameFile file) => Paths.TryGetValue(file, out string? p) && Rom.FileExists(p);
+    public bool Has(GameFile file)
+    {
+        return Paths.TryGetValue(file, out string? p) && Rom.FileExists(p);
+    }
 
     // ------------------------------------------------------------------ Archives
 
@@ -100,7 +114,10 @@ public sealed class RomProject
     }
 
     /// <summary>Flags that an archive obtained through <see cref="GetNarc"/> has been modified.</summary>
-    public void MarkDirty(GameFile file) => _dirtyNarcs.Add(file);
+    public void MarkDirty(GameFile file)
+    {
+        _dirtyNarcs.Add(file);
+    }
 
     // ------------------------------------------------------------------ Text
 
@@ -119,22 +136,55 @@ public sealed class RomProject
     }
 
     /// <summary>Marks a text bank as modified so that it is rewritten on save.</summary>
-    public void MarkTextDirty(int bank, GameFile file = GameFile.TextSystem) => _dirtyTexts.Add((file, bank));
+    public void MarkTextDirty(int bank, GameFile file = GameFile.TextSystem)
+    {
+        _dirtyTexts.Add((file, bank));
+    }
 
     /// <summary>Names of all Pokémon, indexed by species number.</summary>
-    public IReadOnlyList<string> PokemonNames => GetText(TextBanks.PokemonNames).Lines;
+    public IReadOnlyList<string> PokemonNames
+    {
+        get
+        {
+            return GetText(TextBanks.PokemonNames).Lines;
+        }
+    }
 
     /// <summary>Names of all moves, indexed by move number.</summary>
-    public IReadOnlyList<string> MoveNames => GetText(TextBanks.MoveNames).Lines;
+    public IReadOnlyList<string> MoveNames
+    {
+        get
+        {
+            return GetText(TextBanks.MoveNames).Lines;
+        }
+    }
 
     /// <summary>Names of all items, indexed by item number.</summary>
-    public IReadOnlyList<string> ItemNames => GetText(TextBanks.ItemNames).Lines;
+    public IReadOnlyList<string> ItemNames
+    {
+        get
+        {
+            return GetText(TextBanks.ItemNames).Lines;
+        }
+    }
 
     /// <summary>Names of all Abilities, indexed by Ability number.</summary>
-    public IReadOnlyList<string> AbilityNames => GetText(TextBanks.AbilityNames).Lines;
+    public IReadOnlyList<string> AbilityNames
+    {
+        get
+        {
+            return GetText(TextBanks.AbilityNames).Lines;
+        }
+    }
 
     /// <summary>Names of all types, indexed by type number.</summary>
-    public IReadOnlyList<string> TypeNames => GetText(TextBanks.TypeNames).Lines;
+    public IReadOnlyList<string> TypeNames
+    {
+        get
+        {
+            return GetText(TextBanks.TypeNames).Lines;
+        }
+    }
 
     /// <summary>Problems met while locating the text banks (shown on the home page).</summary>
     public List<string> TextBankIssues { get; } = [];
@@ -187,11 +237,16 @@ public sealed class RomProject
 
             // A bank of names (and not of descriptions, which often have the same line count):
             // short lines, no line breaks, in every language.
-            static bool LooksLikeNames(IReadOnlyList<string> l) =>
-                l.Count > 0 && l.All(x => !x.Contains(@"\n")) && l.Average(x => x.Length) < 16;
+            static bool LooksLikeNames(IReadOnlyList<string> l)
+            {
+                return l.Count > 0 && l.All(x => !x.Contains(@"\n")) && l.Average(x => x.Length) < 16;
+            }
 
             // Some banks exist twice, in UPPERCASE ("TACKLE"), for other screens.
-            static bool AllUpper(IReadOnlyList<string> l) => l.All(x => !x.Any(char.IsLower));
+            static bool AllUpper(IReadOnlyList<string> l)
+            {
+                return l.All(x => !x.Any(char.IsLower));
+            }
 
             int Resolve(string role, int index, Func<IReadOnlyList<string>, bool> valid,
                 Func<IReadOnlyList<string>, bool>? strict = null, bool shouldPreferMixedCase = false)
@@ -293,11 +348,15 @@ public sealed class RomProject
         _dirtyNarcs.Clear();
     }
 
-    private static string[][] ContentOf(TextBank t) =>
-        [[.. t.Lines], .. t.ExtraSections.Select(x => x.ToArray()), [.. t.EntryFlags.Select(f => f.ToString())]];
+    private static string[][] ContentOf(TextBank t)
+    {
+        return [[.. t.Lines], .. t.ExtraSections.Select(x => x.ToArray()), [.. t.EntryFlags.Select(f => f.ToString())]];
+    }
 
-    private static bool SameContent(string[][] a, string[][] b) =>
-        a.Length == b.Length && a.Zip(b).All(x => x.First.AsSpan().SequenceEqual(x.Second));
+    private static bool SameContent(string[][] a, string[][] b)
+    {
+        return a.Length == b.Length && a.Zip(b).All(x => x.First.AsSpan().SequenceEqual(x.Second));
+    }
 
     /// <summary>Writes pending changes and saves the ROM to the given output path.</summary>
     public void Save(string outputPath)

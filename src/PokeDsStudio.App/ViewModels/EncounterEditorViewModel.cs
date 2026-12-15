@@ -29,14 +29,55 @@ public partial class EncounterEditorViewModel : ObservableObject
     public ObservableCollection<string> Seasons { get; } = [];
     public IReadOnlyList<string> SpeciesNames { get; }
     public PokemonSprites Sprites { get; }
-    public int Generation => _project.Game.Generation;
+
+    public int Generation
+    {
+        get
+        {
+            return _project.Game.Generation;
+        }
+    }
 
     /// <summary>Gen 5 encodes a form together with the species.</summary>
-    public bool HasForms => Generation == 5;
-    public bool HasSeasons => Seasons.Count > 1;
-    public string SeasonLabel => Selected?.GrottoIndex is not null ? "Version" : "Saison";
-    public bool HasSelection => Selected is not null;
-    public bool HasNoVisibleSection => Selected is not null && Sections.Count == 0;
+    public bool HasForms
+    {
+        get
+        {
+            return Generation == 5;
+        }
+    }
+
+    public bool HasSeasons
+    {
+        get
+        {
+            return Seasons.Count > 1;
+        }
+    }
+
+    public string SeasonLabel
+    {
+        get
+        {
+            return Selected?.GrottoIndex is not null ? "Version" : "Saison";
+        }
+    }
+
+    public bool HasSelection
+    {
+        get
+        {
+            return Selected is not null;
+        }
+    }
+
+    public bool HasNoVisibleSection
+    {
+        get
+        {
+            return Selected is not null && Sections.Count == 0;
+        }
+    }
 
     public EncounterEditorViewModel(RomProject project, PokemonSprites sprites)
     {
@@ -58,8 +99,10 @@ public partial class EncounterEditorViewModel : ObservableObject
         Selected = Zones.FirstOrDefault(z => z.HasEncounters) ?? Zones.FirstOrDefault();
     }
 
-    internal string SpeciesName(int species) =>
-        species >= 0 && species < _project.PokemonNames.Count ? _project.PokemonNames[species] : $"#{species}";
+    internal string SpeciesName(int species)
+    {
+        return species >= 0 && species < _project.PokemonNames.Count ? _project.PokemonNames[species] : $"#{species}";
+    }
 
     internal Bitmap? GetSprite(int species)
     {
@@ -87,12 +130,17 @@ public partial class EncounterEditorViewModel : ObservableObject
 
     partial void OnFilterChanged(string value)
     {
-        var keep = Selected;
+        EncounterZoneViewModel? keep = Selected;
         Zones.Clear();
-        foreach (var z in _all.Where(z => z.Matches(value)))
+        foreach (EncounterZoneViewModel z in _all.Where(z => z.Matches(value)))
+        {
             Zones.Add(z);
+        }
+
         if (keep is not null && Zones.Contains(keep))
+        {
             Selected = keep;
+        }
     }
 
     partial void OnSelectedChanged(EncounterZoneViewModel? value)
@@ -100,8 +148,13 @@ public partial class EncounterEditorViewModel : ObservableObject
         int season = SelectedSeasonIndex;
         Seasons.Clear();
         if (value is not null)
-            foreach (var t in value.Zone.Tables)
+        {
+            foreach (EncounterTable t in value.Zone.Tables)
+            {
                 Seasons.Add(t.Name);
+            }
+        }
+
         OnPropertyChanged(nameof(HasSeasons));
         OnPropertyChanged(nameof(SeasonLabel));
         OnPropertyChanged(nameof(HasSelection));
@@ -110,9 +163,15 @@ public partial class EncounterEditorViewModel : ObservableObject
         RebuildSections();
     }
 
-    partial void OnSelectedSeasonIndexChanged(int value) => RebuildSections();
+    partial void OnSelectedSeasonIndexChanged(int value)
+    {
+        RebuildSections();
+    }
 
-    partial void OnShowEmptySectionsChanged(bool value) => RebuildSections();
+    partial void OnShowEmptySectionsChanged(bool value)
+    {
+        RebuildSections();
+    }
 
     private void RebuildSections()
     {
@@ -133,9 +192,18 @@ public partial class EncounterEditorViewModel : ObservableObject
         OnPropertyChanged(nameof(HasNoVisibleSection));
     }
 
-    public int ModifiedCount => _all.Count(z => z.IsModified);
+    public int ModifiedCount
+    {
+        get
+        {
+            return _all.Count(z => z.IsModified);
+        }
+    }
 
-    internal void NotifyModified() => OnPropertyChanged(nameof(ModifiedCount));
+    internal void NotifyModified()
+    {
+        OnPropertyChanged(nameof(ModifiedCount));
+    }
 
     /// <summary>Writes the modified zones into the project (the ROM is only written on save).</summary>
     public void ApplyChanges()
@@ -169,12 +237,27 @@ public partial class EncounterZoneViewModel : ObservableObject
 
     /// <summary>Hidden Grotto index (B2W2), null for an ordinary zone.</summary>
     public int? GrottoIndex { get; }
-    public string Number => GrottoIndex is null ? $"n°{Zone.Index}" : "N2/B2";
+
+    public string Number
+    {
+        get
+        {
+            return GrottoIndex is null ? $"n°{Zone.Index}" : "N2/B2";
+        }
+    }
+
     public bool HasEncounters { get; }
 
     /// <summary>Summary shown in the list: main species of the first table.</summary>
     public string Summary { get; }
-    public double ListOpacity => HasEncounters ? 1.0 : 0.5;
+
+    public double ListOpacity
+    {
+        get
+        {
+            return HasEncounters ? 1.0 : 0.5;
+        }
+    }
 
     [ObservableProperty] private bool _isModified;
 
@@ -231,10 +314,39 @@ public partial class EncounterSectionViewModel : ObservableObject
     private readonly EncounterZoneViewModel _zone;
 
     public EncounterSection Section { get; }
-    public string Name => Section.Name;
-    public string? Note => Section.Note;
-    public bool HasNote => !string.IsNullOrEmpty(Section.Note);
-    public bool HasRate => Section.Rate is not null;
+
+    public string Name
+    {
+        get
+        {
+            return Section.Name;
+        }
+    }
+
+    public string? Note
+    {
+        get
+        {
+            return Section.Note;
+        }
+    }
+
+    public bool HasNote
+    {
+        get
+        {
+            return !string.IsNullOrEmpty(Section.Note);
+        }
+    }
+
+    public bool HasRate
+    {
+        get
+        {
+            return Section.Rate is not null;
+        }
+    }
+
     public List<EncounterSlotViewModel> Slots { get; }
 
     public EncounterSectionViewModel(EncounterEditorViewModel owner, EncounterZoneViewModel zone, EncounterSection section)
@@ -247,7 +359,10 @@ public partial class EncounterSectionViewModel : ObservableObject
     /// <summary>Encounter rate of the method (0 = disabled).</summary>
     public int Rate
     {
-        get => Section.Rate ?? 0;
+        get
+        {
+            return Section.Rate ?? 0;
+        }
         set
         {
             value = Math.Clamp(value, 0, 255);
@@ -270,11 +385,46 @@ public partial class EncounterSlotViewModel : ObservableObject
 
     public EncounterSlot Slot { get; }
     public string Number { get; }
-    public bool HasLevels => Slot.HasLevels;
-    public bool HasLevelRange => Slot.HasLevels && Slot.HasLevelRange;
-    public bool HasForm => _owner.HasForms;
-    public string PercentText => Slot.Percent > 0 ? $"{Slot.Percent} %" : "—";
-    public string LevelLabel => HasLevelRange ? "Niv. min" : "Niveau";
+
+    public bool HasLevels
+    {
+        get
+        {
+            return Slot.HasLevels;
+        }
+    }
+
+    public bool HasLevelRange
+    {
+        get
+        {
+            return Slot.HasLevels && Slot.HasLevelRange;
+        }
+    }
+
+    public bool HasForm
+    {
+        get
+        {
+            return _owner.HasForms;
+        }
+    }
+
+    public string PercentText
+    {
+        get
+        {
+            return Slot.Percent > 0 ? $"{Slot.Percent} %" : "—";
+        }
+    }
+
+    public string LevelLabel
+    {
+        get
+        {
+            return HasLevelRange ? "Niv. min" : "Niveau";
+        }
+    }
 
     public EncounterSlotViewModel(EncounterEditorViewModel owner, EncounterZoneViewModel zone, EncounterSlot slot, int number)
     {
@@ -284,12 +434,21 @@ public partial class EncounterSlotViewModel : ObservableObject
         Number = $"#{number}";
     }
 
-    public Bitmap? Sprite => _owner.GetSprite(Slot.Species);
+    public Bitmap? Sprite
+    {
+        get
+        {
+            return _owner.GetSprite(Slot.Species);
+        }
+    }
 
     /// <summary>Index in the species list (bound to the ComboBox SelectedIndex).</summary>
     public int SpeciesIndex
     {
-        get => Slot.Species < _owner.SpeciesNames.Count ? Slot.Species : -1;
+        get
+        {
+            return Slot.Species < _owner.SpeciesNames.Count ? Slot.Species : -1;
+        }
         set
         {
             // -1: the ComboBox is cleared (list reloaded); this is not a user choice.
@@ -307,7 +466,10 @@ public partial class EncounterSlotViewModel : ObservableObject
 
     public int Form
     {
-        get => Slot.Form;
+        get
+        {
+            return Slot.Form;
+        }
         set
         {
             value = Math.Clamp(value, 0, 31);
@@ -324,7 +486,10 @@ public partial class EncounterSlotViewModel : ObservableObject
 
     public int MinLevel
     {
-        get => Slot.MinLevel;
+        get
+        {
+            return Slot.MinLevel;
+        }
         set
         {
             value = Math.Clamp(value, 0, 100);
@@ -347,7 +512,10 @@ public partial class EncounterSlotViewModel : ObservableObject
 
     public int MaxLevel
     {
-        get => Slot.MaxLevel;
+        get
+        {
+            return Slot.MaxLevel;
+        }
         set
         {
             value = Math.Clamp(value, 0, 100);

@@ -97,12 +97,21 @@ public sealed class InGameTrade
     }
 
     /// <summary>Nature number from 0 to 24: derived from the personality value in Gen 4, stored in Gen 5.</summary>
-    public int EffectiveNature => Generation == 4 ? (int)(Pid % 25) : Nature;
+    public int EffectiveNature
+    {
+        get
+        {
+            return Generation == 4 ? (int)(Pid % 25) : Nature;
+        }
+    }
 
     /// <summary>True if the length is a valid trade record size for the generation.</summary>
-    public static bool IsValidSize(int generation, int length) => generation == 4
-        ? length is SizeGen4 or SizeHgss
-        : length == SizeGen5;
+    public static bool IsValidSize(int generation, int length)
+    {
+        return generation == 4
+            ? length is SizeGen4 or SizeHgss
+            : length == SizeGen5;
+    }
 
     /// <summary>
     /// Parses a trade record, and throws InvalidDataException if its size is wrong for the generation.
@@ -116,7 +125,11 @@ public sealed class InGameTrade
 
         byte[] raw = d.ToArray();
         var t = new InGameTrade(generation, index, raw);
-        int U(int o) => (int)BinaryPrimitives.ReadUInt32LittleEndian(raw.AsSpan(o));
+        int U(int o)
+        {
+            return (int)BinaryPrimitives.ReadUInt32LittleEndian(raw.AsSpan(o));
+        }
+
         if (generation == 4)
         {
             t.GivenSpecies = U(0x00);
@@ -163,7 +176,11 @@ public sealed class InGameTrade
     public byte[] Write()
     {
         byte[] d = (byte[])_raw.Clone();
-        void W(int o, int v) => BinaryPrimitives.WriteUInt32LittleEndian(d.AsSpan(o), (uint)v);
+        void W(int o, int v)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(d.AsSpan(o), (uint)v);
+        }
+
         if (Generation == 4)
         {
             W(0x00, GivenSpecies);

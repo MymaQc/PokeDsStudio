@@ -23,15 +23,24 @@ public enum ValidationSeverity
 public sealed record ValidationIssue(ValidationSeverity Severity, string Module, string Message)
 {
     /// <summary>Symbol representing the severity of the issue.</summary>
-    public string Icon => Severity switch
+    public string Icon
     {
-        ValidationSeverity.Error => "⛔",
-        ValidationSeverity.Warning => "⚠",
-        _ => "ℹ",
-    };
+        get
+        {
+            return Severity switch
+            {
+                ValidationSeverity.Error => "⛔",
+                ValidationSeverity.Warning => "⚠",
+                _ => "ℹ",
+            };
+        }
+    }
 
     /// <inheritdoc />
-    public override string ToString() => $"{Icon} {Module} : {Message}";
+    public override string ToString()
+    {
+        return $"{Icon} {Module} : {Message}";
+    }
 }
 
 /// <summary>
@@ -53,8 +62,15 @@ public static class RomValidator
         var issues = new List<ValidationIssue>();
         int species = GameFiles.SpeciesCount(p.Game);
         int moves = p.Game.Generation == 4 ? 467 : 559;
-        string Name(int s) => s >= 0 && s < p.PokemonNames.Count ? p.PokemonNames[s] : $"#{s}";
-        bool ValidSpecies(int s) => s >= 1 && s <= species;
+        string Name(int s)
+        {
+            return s >= 0 && s < p.PokemonNames.Count ? p.PokemonNames[s] : $"#{s}";
+        }
+
+        bool ValidSpecies(int s)
+        {
+            return s >= 1 && s <= species;
+        }
 
         void Run(string module, Action check)
         {
@@ -63,7 +79,7 @@ public static class RomValidator
                 check();
             }
             catch (Exception ex) when (ex is NotSupportedException or InvalidDataException or KeyNotFoundException
-                                       or FileNotFoundException or IndexOutOfRangeException or ArgumentException)
+                or FileNotFoundException or IndexOutOfRangeException or ArgumentException)
             {
                 issues.Add(new(ValidationSeverity.Info, module, $"vérification impossible ({ex.Message})."));
             }

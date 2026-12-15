@@ -26,9 +26,18 @@ public sealed class TrainerSprites
     private bool _isTableLoaded;
 
     /// <summary>Creates a trainer sprite reader for a project.</summary>
-    public TrainerSprites(RomProject project) => _project = project;
+    public TrainerSprites(RomProject project)
+    {
+        _project = project;
+    }
 
-    private string Path => TrainerSpriteEditor.PathsOf(_project, isBack: false)[0];
+    private string Path
+    {
+        get
+        {
+            return TrainerSpriteEditor.PathsOf(_project, isBack: false)[0];
+        }
+    }
 
     /// <summary>Files per sprite, based on the archive contents.</summary>
     private int PerSprite
@@ -47,7 +56,13 @@ public sealed class TrainerSprites
     private int _perSprite = -1;
 
     /// <summary>True if the sprite archive exists in this ROM.</summary>
-    public bool IsSupported => _project.Rom.FileExists(Path);
+    public bool IsSupported
+    {
+        get
+        {
+            return _project.Rom.FileExists(Path);
+        }
+    }
 
     /// <summary>To call when a sprite has been replaced in the ROM.</summary>
     public void Invalidate()
@@ -70,7 +85,13 @@ public sealed class TrainerSprites
     }
 
     /// <summary>Number of sprites in the archive (some may be empty).</summary>
-    public int Count => Archive is { } a && PerSprite > 0 ? a.Count / PerSprite : 0;
+    public int Count
+    {
+        get
+        {
+            return Archive is { } a && PerSprite > 0 ? a.Count / PerSprite : 0;
+        }
+    }
 
     /// <summary>Sprite no. used by a trainer class (or -1 if unknown).</summary>
     public int SpriteIndexOf(int classId)
@@ -246,5 +267,8 @@ public sealed class TrainerSprites
         return [.. head, .. arm9.AsSpan(compLen)];
     }
 
-    private static byte[] Unpack(byte[] data) => Lz.LooksCompressed(data) ? Lz.Decompress(data) : data;
+    private static byte[] Unpack(byte[] data)
+    {
+        return Lz.LooksCompressed(data) ? Lz.Decompress(data) : data;
+    }
 }

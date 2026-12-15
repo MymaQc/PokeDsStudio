@@ -15,7 +15,13 @@ namespace PokeDsStudio.Core.Sound;
 public sealed record SoundSequence(int Id, string? Name, int FileId, int Bank, int Volume, int Player)
 {
     /// <summary>Name of the sequence, or a generic label built from its number if the archive has no name.</summary>
-    public string DisplayName => Name ?? $"Séquence {Id}";
+    public string DisplayName
+    {
+        get
+        {
+            return Name ?? $"Séquence {Id}";
+        }
+    }
 }
 
 /// <summary>
@@ -94,7 +100,10 @@ public sealed class SdatInfo
     }
 
     /// <summary>Loads the sound archive of the ROM of a project, or returns null if none is found.</summary>
-    public static SdatInfo? Load(RomProject project) => Load(project.Rom);
+    public static SdatInfo? Load(RomProject project)
+    {
+        return Load(project.Rom);
+    }
 
     /// <summary>
     /// Parses SDAT archive bytes into a sequence list, and throws InvalidDataException if the data is not a valid SDAT.
@@ -169,10 +178,16 @@ public sealed class SdatInfo
     }
 
     /// <summary>Returns the sequence with the given number, or null if the number is out of range.</summary>
-    public SoundSequence? Get(int id) => id >= 0 && id < Sequences.Count ? Sequences[id] : null;
+    public SoundSequence? Get(int id)
+    {
+        return id >= 0 && id < Sequences.Count ? Sequences[id] : null;
+    }
 
     /// <summary>Readable name of a sequence ("SEQ_TOWN01_D" or "Séquence 1004").</summary>
-    public string Name(int id) => Get(id)?.Name ?? $"Séquence {id}";
+    public string Name(int id)
+    {
+        return Get(id)?.Name ?? $"Séquence {id}";
+    }
 
     /// <summary>End of the music range: "SEQ_BGM_END" if it exists, otherwise the first sound effect
     /// (SEQ_SE_).</summary>
@@ -193,8 +208,10 @@ public sealed class SdatInfo
     }
 
     /// <summary>Fanfare or jingle (SEQ_ME_*, player 2 in Gen 4): played once, never looped.</summary>
-    public bool IsFanfare(int id) =>
-        Get(id) is { } s && (s.Player == 2 || s.Name is { } n && n.StartsWith("SEQ_ME_", StringComparison.Ordinal));
+    public bool IsFanfare(int id)
+    {
+        return Get(id) is { } s && (s.Player == 2 || s.Name is { } n && n.StartsWith("SEQ_ME_", StringComparison.Ordinal));
+    }
 
     /// <summary>Music offered in the editor: the music range, without fanfares or end markers.</summary>
     public IReadOnlyList<int> BgmTracks()
@@ -212,6 +229,13 @@ public sealed class SdatInfo
         return result;
     }
 
-    private static uint U32(byte[] d, int o) => o + 4 <= d.Length ? BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(o)) : 0;
-    private static int U16(byte[] d, int o) => o + 2 <= d.Length ? BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(o)) : 0;
+    private static uint U32(byte[] d, int o)
+    {
+        return o + 4 <= d.Length ? BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(o)) : 0;
+    }
+
+    private static int U16(byte[] d, int o)
+    {
+        return o + 2 <= d.Length ? BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(o)) : 0;
+    }
 }

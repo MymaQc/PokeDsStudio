@@ -21,15 +21,27 @@ public sealed class DifficultyChart : Control
 
     public IReadOnlyList<CurveSegment>? Current
     {
-        get => GetValue(CurrentProperty);
-        set => SetValue(CurrentProperty, value);
+        get
+        {
+            return GetValue(CurrentProperty);
+        }
+        set
+        {
+            SetValue(CurrentProperty, value);
+        }
     }
 
     /// <summary>Levels after adjustment (null = no preview).</summary>
     public IReadOnlyList<CurveSegment>? Preview
     {
-        get => GetValue(PreviewProperty);
-        set => SetValue(PreviewProperty, value);
+        get
+        {
+            return GetValue(PreviewProperty);
+        }
+        set
+        {
+            SetValue(PreviewProperty, value);
+        }
     }
 
     private const double Left = 34;
@@ -38,12 +50,25 @@ public sealed class DifficultyChart : Control
     private const double Bottom = 24;
     private int _hover = -1;
 
-    static DifficultyChart() => AffectsRender<DifficultyChart>(CurrentProperty, PreviewProperty);
+    static DifficultyChart()
+    {
+        AffectsRender<DifficultyChart>(CurrentProperty, PreviewProperty);
+    }
 
-    public DifficultyChart() => ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+    public DifficultyChart()
+    {
+        ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+    }
 
-    private double X(int i, int count) => Left + (Bounds.Width - Left - Right) * (count <= 1 ? 0.5 : i / (double)(count - 1));
-    private double Y(double level) => Top + (Bounds.Height - Top - Bottom) * (1 - level / 100);
+    private double X(int i, int count)
+    {
+        return Left + (Bounds.Width - Left - Right) * (count <= 1 ? 0.5 : i / (double)(count - 1));
+    }
+
+    private double Y(double level)
+    {
+        return Top + (Bounds.Height - Top - Bottom) * (1 - level / 100);
+    }
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
@@ -186,13 +211,20 @@ public sealed class DifficultyChart : Control
             }
         }
 
-        static string Level(double now, double? after, string format) =>
-            now <= 0 ? "—" : after is { } a && Math.Abs(a - now) > 0.04 ? $"{now.ToString(format)} → {a.ToString(format)}" : now.ToString(format);
+        static string Level(double now, double? after, string format)
+        {
+            return now <= 0 ? "—" : after is { } a && Math.Abs(a - now) > 0.04 ? $"{now.ToString(format)} → {a.ToString(format)}" : now.ToString(format);
+        }
     }
 
-    private static SolidColorBrush Brush(string color) => new(Color.Parse(color));
+    private static SolidColorBrush Brush(string color)
+    {
+        return new(Color.Parse(color));
+    }
 
-    private static FormattedText Text(string s, IBrush brush, bool isBold = false) =>
-        new(s, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+    private static FormattedText Text(string s, IBrush brush, bool isBold = false)
+    {
+        return new(s, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
             new Typeface(FontFamily.Default, FontStyle.Normal, isBold ? FontWeight.SemiBold : FontWeight.Normal), 12, brush);
+    }
 }

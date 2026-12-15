@@ -35,29 +35,44 @@ public sealed class OverlayEntry
     /// <summary>True if the overlay file is compressed.</summary>
     public bool IsCompressed
     {
-        get => (CompressedField & 0x0100_0000) != 0;
-        set => CompressedField = value ? CompressedField | 0x0100_0000 : CompressedField & ~0x0100_0000u;
+        get
+        {
+            return (CompressedField & 0x0100_0000) != 0;
+        }
+        set
+        {
+            CompressedField = value ? CompressedField | 0x0100_0000 : CompressedField & ~0x0100_0000u;
+        }
     }
 
     /// <summary>Compressed size in bytes, stored in the 24 low bits of the compression field.</summary>
     public uint CompressedSize
     {
-        get => CompressedField & 0xFFFFFF;
-        set => CompressedField = (CompressedField & 0xFF00_0000) | (value & 0xFFFFFF);
+        get
+        {
+            return CompressedField & 0xFFFFFF;
+        }
+        set
+        {
+            CompressedField = (CompressedField & 0xFF00_0000) | (value & 0xFFFFFF);
+        }
     }
 
     /// <summary>Reads an overlay entry from a 32-byte table record.</summary>
-    public static OverlayEntry Read(ReadOnlySpan<byte> s) => new()
+    public static OverlayEntry Read(ReadOnlySpan<byte> s)
     {
-        Id = BinaryPrimitives.ReadUInt32LittleEndian(s),
-        RamAddress = BinaryPrimitives.ReadUInt32LittleEndian(s[4..]),
-        RamSize = BinaryPrimitives.ReadUInt32LittleEndian(s[8..]),
-        BssSize = BinaryPrimitives.ReadUInt32LittleEndian(s[12..]),
-        StaticInitStart = BinaryPrimitives.ReadUInt32LittleEndian(s[16..]),
-        StaticInitEnd = BinaryPrimitives.ReadUInt32LittleEndian(s[20..]),
-        FileId = BinaryPrimitives.ReadUInt32LittleEndian(s[24..]),
-        CompressedField = BinaryPrimitives.ReadUInt32LittleEndian(s[28..]),
-    };
+        return new()
+        {
+            Id = BinaryPrimitives.ReadUInt32LittleEndian(s),
+            RamAddress = BinaryPrimitives.ReadUInt32LittleEndian(s[4..]),
+            RamSize = BinaryPrimitives.ReadUInt32LittleEndian(s[8..]),
+            BssSize = BinaryPrimitives.ReadUInt32LittleEndian(s[12..]),
+            StaticInitStart = BinaryPrimitives.ReadUInt32LittleEndian(s[16..]),
+            StaticInitEnd = BinaryPrimitives.ReadUInt32LittleEndian(s[20..]),
+            FileId = BinaryPrimitives.ReadUInt32LittleEndian(s[24..]),
+            CompressedField = BinaryPrimitives.ReadUInt32LittleEndian(s[28..]),
+        };
+    }
 
     /// <summary>Writes the entry into a 32-byte table record.</summary>
     public void Write(Span<byte> s)

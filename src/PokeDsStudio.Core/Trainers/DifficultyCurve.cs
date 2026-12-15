@@ -14,7 +14,10 @@ namespace PokeDsStudio.Core.Trainers;
 public sealed record CurveSegment(int Badges, double AverageLevel, int MaxLevel, int TrainerCount, int BossLevel)
 {
     /// <summary>Returns the display label of the stage, given the total number of stages.</summary>
-    public string Label(int count) => Badges == count - 1 ? "Ligue et après" : Badges == 0 ? "0 badge" : $"{Badges} badge{(Badges > 1 ? "s" : "")}";
+    public string Label(int count)
+    {
+        return Badges == count - 1 ? "Ligue et après" : Badges == 0 ? "0 badge" : $"{Badges} badge{(Badges > 1 ? "s" : "")}";
+    }
 }
 
 /// <summary>
@@ -81,7 +84,11 @@ public static class DifficultyCurve
         for (int s = 0; s < count; s++)
         {
             int seg = s;
-            int Scaled(int level) => ScaleLevel(level, Factor(seg, count, startPercent, endPercent));
+            int Scaled(int level)
+            {
+                return ScaleLevel(level, Factor(seg, count, startPercent, endPercent));
+            }
+
             var regular = Enumerable.Range(0, trainers.Count).Where(i => segments[i] == seg && !bossSet.Contains(trainers[i].Index)).ToList();
             var levels = regular.SelectMany(i => trainers[i].Team.Select(m => Scaled(m.Level))).ToList();
             int boss = groups[s].Where(t => t < trainers.Count && segments[t] >= 0).SelectMany(t => trainers[t].Team).Select(m => Scaled(m.Level)).DefaultIfEmpty(0).Max();
@@ -133,11 +140,16 @@ public static class DifficultyCurve
     /// <summary>
     /// Returns the level multiplier of a stage, interpolated linearly between the start and end percentages.
     /// </summary>
-    public static double Factor(int segment, int count, int startPercent, int endPercent) =>
-        (startPercent + (endPercent - startPercent) * (count <= 1 ? 0.0 : segment / (double)(count - 1))) / 100.0;
+    public static double Factor(int segment, int count, int startPercent, int endPercent)
+    {
+        return (startPercent + (endPercent - startPercent) * (count <= 1 ? 0.0 : segment / (double)(count - 1))) / 100.0;
+    }
 
     /// <summary>Multiplies a level by a factor and returns it rounded and limited to 1 to 100.</summary>
-    public static int ScaleLevel(int level, double factor) => Math.Clamp((int)Math.Round(level * factor), 1, 100);
+    public static int ScaleLevel(int level, double factor)
+    {
+        return Math.Clamp((int)Math.Round(level * factor), 1, 100);
+    }
 
     /// <summary>Gym Leaders of each tier and the level cap of each tier (ascending).</summary>
     internal static (int[][] Groups, int[] Thresholds) Bosses(RomProject p, IReadOnlyList<Trainer> trainers)

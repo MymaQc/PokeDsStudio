@@ -53,7 +53,11 @@ internal static class MovesetOptions
     /// </summary>
     public static bool ReorderDamaging(List<LearnsetEntry> entries, IReadOnlyList<int> powers)
     {
-        int Power(int move) => move >= 0 && move < powers.Count ? powers[move] : 0;
+        int Power(int move)
+        {
+            return move >= 0 && move < powers.Count ? powers[move] : 0;
+        }
+
         var slots = Enumerable.Range(0, entries.Count).Where(i => Power(entries[i].Move) > 1).ToList();
         var sorted = slots.Select(i => entries[i].Move).OrderBy(Power).ToList(); // stable sort
         bool hasChanged = false;
@@ -142,8 +146,18 @@ internal sealed class TimeBasedEvolutionsStep : IRandomizerStep
     internal const int MoonStone = 81;
     private static readonly int[] s_otherStones = [107, 108, 109, 82, 83, 84, 85];
 
-    public string Name => "Évolutions sans moment de la journée";
-    public bool IsEnabled(RandomizerSettings s) => s.ShouldRemoveTimeBasedEvolutions;
+    public string Name
+    {
+        get
+        {
+            return "Évolutions sans moment de la journée";
+        }
+    }
+
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.ShouldRemoveTimeBasedEvolutions;
+    }
 
     public void Apply(RandomizerContext ctx)
     {
@@ -165,7 +179,10 @@ internal sealed class TimeBasedEvolutionsStep : IRandomizerStep
                 ctx.Log.Line($"{ctx.SpeciesName(set.Index),-12} → {ctx.SpeciesName(evo.Target)} : {before} ⇒ {after}");
             }
 
-            string ItemName(int item) => ctx.Project.ItemNames.ElementAtOrDefault(item) ?? $"objet {item}";
+            string ItemName(int item)
+            {
+                return ctx.Project.ItemNames.ElementAtOrDefault(item) ?? $"objet {item}";
+            }
 
             // 1) Friendship day / night.
             var day = set.Evolutions.Where(e => set.MethodOf(e) == EvolutionMethod.FriendshipDay).ToList();
@@ -248,10 +265,23 @@ internal sealed class TimeBasedEvolutionsStep : IRandomizerStep
 /// </summary>
 internal sealed class EasierEvolutionsStep : IRandomizerStep
 {
-    public string Name => "Évolutions plus faciles";
-    public bool IsEnabled(RandomizerSettings s) => s.EvolutionsMaxLevel > 0;
+    public string Name
+    {
+        get
+        {
+            return "Évolutions plus faciles";
+        }
+    }
 
-    public static int IntermediateCap(int maxLevel) => (int)Math.Ceiling(maxLevel * 0.75);
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.EvolutionsMaxLevel > 0;
+    }
+
+    public static int IntermediateCap(int maxLevel)
+    {
+        return (int)Math.Ceiling(maxLevel * 0.75);
+    }
 
     public void Apply(RandomizerContext ctx)
     {
@@ -265,7 +295,11 @@ internal sealed class EasierEvolutionsStep : IRandomizerStep
         int intermediate = IntermediateCap(max);
         ctx.Log.Line($"Niveau maximum : {max} ({intermediate} pour un stade intermédiaire).");
         List<EvolutionSet> sets = ctx.Project.LoadEvolutions();
-        bool Evolves(int species) => species >= 1 && species < sets.Count && sets[species].Evolutions.Any(e => e.Target > 0);
+        bool Evolves(int species)
+        {
+            return species >= 1 && species < sets.Count && sets[species].Evolutions.Any(e => e.Target > 0);
+        }
+
         var changed = new List<EvolutionSet>();
         foreach (EvolutionSet set in sets.Where(e => e.Index >= 1))
         {
@@ -309,8 +343,18 @@ internal sealed class EasierEvolutionsStep : IRandomizerStep
 /// </summary>
 internal sealed class MetronomeTrainersStep : IRandomizerStep
 {
-    public string Name => "Dresseurs : Métronome seul";
-    public bool IsEnabled(RandomizerSettings s) => s.Movesets == MovesetsMode.MetronomeOnly;
+    public string Name
+    {
+        get
+        {
+            return "Dresseurs : Métronome seul";
+        }
+    }
+
+    public bool IsEnabled(RandomizerSettings s)
+    {
+        return s.Movesets == MovesetsMode.MetronomeOnly;
+    }
 
     public void Apply(RandomizerContext ctx)
     {

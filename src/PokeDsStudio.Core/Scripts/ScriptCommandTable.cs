@@ -36,59 +36,63 @@ public sealed class ScriptCommandTable
     private ScriptCommandTable(int generation, string resource)
     {
         Generation = generation;
-        using Stream stream = typeof(ScriptCommandTable).Assembly.GetManifestResourceStream($"PokeDsStudio.Core.Resources.{resource}")
-            ?? throw new InvalidOperationException($"Table de commandes de script introuvable : {resource}");
-        using var reader = new StreamReader(stream, Encoding.UTF8);
-        while (reader.ReadLine() is { } line)
+        using (Stream stream = typeof(ScriptCommandTable).Assembly.GetManifestResourceStream($"PokeDsStudio.Core.Resources.{resource}")
+            ?? throw new InvalidOperationException($"Table de commandes de script introuvable : {resource}"))
         {
-            if (line.Length < 4 || line[0] == '#')
+            using (var reader = new StreamReader(stream, Encoding.UTF8))
             {
-                continue;
-            }
-
-            string[] parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            ushort op = ushort.Parse(parts[0], NumberStyles.HexNumber);
-            if (parts.Length > 1 && parts[1].StartsWith('*'))
-            {
-                var byValue = new Dictionary<int, int[]>();
-                foreach (string p in parts.Skip(2))
+                while (reader.ReadLine() is { } line)
                 {
-                    string[] kv = p.Split('=');
-                    byValue[int.Parse(kv[0])] = kv[1].Length == 0 ? [] : kv[1].Split(',').Select(int.Parse).ToArray();
+                    if (line.Length < 4 || line[0] == '#')
+                    {
+                        continue;
+                    }
+
+                    string[] parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    ushort op = ushort.Parse(parts[0], NumberStyles.HexNumber);
+                    if (parts.Length > 1 && parts[1].StartsWith('*'))
+                    {
+                        var byValue = new Dictionary<int, int[]>();
+                        foreach (string p in parts.Skip(2))
+                        {
+                            string[] kv = p.Split('=');
+                            byValue[int.Parse(kv[0])] = kv[1].Length == 0 ? [] : kv[1].Split(',').Select(int.Parse).ToArray();
+                        }
+
+                        _variable[op] = (int.Parse(parts[1][1..]), byValue);
+                    }
+                    else
+                    {
+                        _fixed[op] = parts.Skip(1).Select(int.Parse).ToArray();
+                    }
                 }
 
-                _variable[op] = (int.Parse(parts[1][1..]), byValue);
-            }
-            else
-            {
-                _fixed[op] = parts.Skip(1).Select(int.Parse).ToArray();
+                // Control commands: (role, index of the parameter holding the s32 relative address).
+                _flow = generation == 4
+                    ? new()
+                    {
+                        [0x02] = (ScriptFlow.End, -1),     // End
+                        [0x1B] = (ScriptFlow.End, -1),     // Return
+                        [0x16] = (ScriptFlow.Jump, 0),     // Jump
+                        [0x1A] = (ScriptFlow.Branch, 0),   // Call
+                        [0x17] = (ScriptFlow.Branch, 1),   // JumpIfObjId
+                        [0x18] = (ScriptFlow.Branch, 1),   // JumpIfBgId
+                        [0x19] = (ScriptFlow.Branch, 1),   // JumpIfPlayerDir
+                        [0x1C] = (ScriptFlow.Branch, 1),   // JumpIf
+                        [0x1D] = (ScriptFlow.Branch, 1),   // CallIf
+                        [0x5E] = (ScriptFlow.Movement, 1), // ApplyMovement
+                    }
+                    : new()
+                    {
+                        [0x02] = (ScriptFlow.End, -1),     // End
+                        [0x05] = (ScriptFlow.End, -1),     // Return
+                        [0x1E] = (ScriptFlow.Jump, 0),     // Jump
+                        [0x04] = (ScriptFlow.Branch, 0),   // Call
+                        [0x1F] = (ScriptFlow.Branch, 1),   // If (conditional jump)
+                        [0x64] = (ScriptFlow.Movement, 1), // ApplyMovement
+                    };
             }
         }
-
-        // Control commands: (role, index of the parameter holding the s32 relative address).
-        _flow = generation == 4
-            ? new()
-            {
-                [0x02] = (ScriptFlow.End, -1),     // End
-                [0x1B] = (ScriptFlow.End, -1),     // Return
-                [0x16] = (ScriptFlow.Jump, 0),     // Jump
-                [0x1A] = (ScriptFlow.Branch, 0),   // Call
-                [0x17] = (ScriptFlow.Branch, 1),   // JumpIfObjId
-                [0x18] = (ScriptFlow.Branch, 1),   // JumpIfBgId
-                [0x19] = (ScriptFlow.Branch, 1),   // JumpIfPlayerDir
-                [0x1C] = (ScriptFlow.Branch, 1),   // JumpIf
-                [0x1D] = (ScriptFlow.Branch, 1),   // CallIf
-                [0x5E] = (ScriptFlow.Movement, 1), // ApplyMovement
-            }
-            : new()
-            {
-                [0x02] = (ScriptFlow.End, -1),     // End
-                [0x05] = (ScriptFlow.End, -1),     // Return
-                [0x1E] = (ScriptFlow.Jump, 0),     // Jump
-                [0x04] = (ScriptFlow.Branch, 0),   // Call
-                [0x1F] = (ScriptFlow.Branch, 1),   // If (conditional jump)
-                [0x64] = (ScriptFlow.Movement, 1), // ApplyMovement
-            };
     }
 
     private static readonly Dictionary<GameFamily, ScriptCommandTable> s_cache = [];
@@ -121,8 +125,10 @@ public sealed class ScriptCommandTable
     /// Returns the control-flow kind of an opcode and the index of its target parameter, or Normal and -1 if it has
     /// none.
     /// </summary>
-    public (ScriptFlow Flow, int TargetParam) FlowOf(ushort opcode) =>
-        _flow.TryGetValue(opcode, out (ScriptFlow Flow, int TargetParam) f) ? f : (ScriptFlow.Normal, -1);
+    public (ScriptFlow Flow, int TargetParam) FlowOf(ushort opcode)
+    {
+        return _flow.TryGetValue(opcode, out (ScriptFlow Flow, int TargetParam) f) ? f : (ScriptFlow.Normal, -1);
+    }
 
     /// <summary>
     /// Parameter sizes of the command read at <paramref name="paramStart"/> (right after the opcode),
