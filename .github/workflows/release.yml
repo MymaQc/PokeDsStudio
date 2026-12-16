@@ -1,0 +1,37 @@
+name: Release
+
+# Pushing a tag such as v0.1.0 builds the Windows executables and publishes them in the GitHub releases.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Check that the tag matches the version of the project
+        shell: pwsh
+        run: |
+          [xml]$props = Get-Content Directory.Build.props
+          $version = "$($props.Project.PropertyGroup.Version)".Trim()
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME, but the project is at version $version." }
+      - name: Run the tests that need no ROM
+        run: dotnet test -nologo
+      - name: Build the executables
+        shell: pwsh
+        run: ./tools/publish.ps1
+      - name: Publish the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = Get-Item dist/*.zip
+          "$((Get-FileHash $zip -Algorithm SHA256).Hash.ToLower())  $($zip.Name)" | Out-File "dist/$($zip.Name).sha256" -Encoding ascii
+          gh release create $env:GITHUB_REF_NAME $zip.FullName "$($zip.FullName).sha256" --title "PokeDsStudio $env:GITHUB_REF_NAME" --notes-file docs/RELEASE_NOTES.md

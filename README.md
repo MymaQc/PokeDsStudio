@@ -12,6 +12,13 @@ modified. No game data is included: sprites, texts and stats are all read from y
 
 > The user interface and the command-line messages are currently in French only. Tab and menu names are quoted below as they appear in the program.
 
+## Download
+
+Get the latest `PokeDsStudio-<version>-win-x64.zip` from the
+[releases](https://github.com/MymaQc/PokeDsStudio/releases/latest), unzip it and start `PokeDsStudio.exe`. Nothing has
+to be installed (64-bit Windows 10 or 11). The program is not signed: if Windows SmartScreen shows a warning, choose
+"More info", then "Run anyway". You can check the download with the `.sha256` file published next to it.
+
 ## Features
 
 - **Pokémon**: stats, types, Abilities, held items, evolutions, level-up and Egg moves, sprites and icons (PNG
@@ -32,7 +39,7 @@ modified. No game data is included: sprites, texts and stats are all read from y
   signposts, and create a two-way passage between two maps.
 - **Areas** ("Zones" tab): weather (yearly calendar in Gen 5), battle background, displayed location, location names,
   and the level gap of Easy and Challenge Mode (B2W2).
-- **Special places** ("Lieux spéciaux" tab, DP and HGSS): Headbutt trees, Safari Zone, Bug-Catching Contest, Pokéwalker,
+- **Special places** ("Lieux spéciaux" tab, Gen 4): Headbutt trees, Safari Zone, Bug-Catching Contest, Pokéwalker,
   Pokéathlon shop, Underground, Game Corner prizes, fossils, Berries and Berry trees, Apricorns and Kurt's Poké Balls.
 - **Files** ("Fichiers" tab): browse the NitroFS and NARC archives, with search, hex or image preview, extraction and
   undoable replacement of a file.
@@ -89,9 +96,12 @@ caps** by badge: a Pokémon at the cap no longer gains experience and Rare Candi
 - Special places: Berry trees in Diamond/Pearl/Platinum only change in a new save file.
 - Diamond/Pearl: the starter mask accessories keep their original names when the starters change.
 
-## Running a published build
+## Publishing a build
 
-`tools/publish.ps1` creates `dist/PokeDsStudio-<version>-<runtime>` and a `.zip` archive next to it. Both programs are
+Pushing a tag `v<version>` (the version of `Directory.Build.props`) makes GitHub Actions build the Windows archive and
+publish it in the releases, with the text of [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md).
+
+To build it yourself, `tools/publish.ps1` creates `dist/PokeDsStudio-<version>-<runtime>` and a `.zip` archive next to it. Both programs are
 self-contained, so .NET does not need to be installed:
 
 - `PokeDsStudio.exe`: the application;
