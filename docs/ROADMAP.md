@@ -136,7 +136,7 @@ Every option is **reproducible** from a seed and a settings file that can be sha
 - ✅ **Comparison** between the original ROM and the project (Markdown export)
 - ✅ **Validation** before export: out-of-range values, broken or looping evolutions, names that are too long, Pokémon that cannot be obtained… · ✅ dialogue lines too wide for the text box
 - ✅ **Text preview** with the game font (Gen 4: 216 px per line, Gen 5: 240 px)
-- 💡 **Scripts/plugins**: automate changes in C# (or Lua)
+- ✅ **C# scripts**: automate changes ("Automatisation" tab and `pokeds run`), see [AUTOMATION.md](AUTOMATION.md)
 - ✅ **Sharing** of settings: `PDS1-…` code (seed and options) and JSON file
 - ✅ Direct start of the emulator after export (F5, test ROM in %TEMP%)
 

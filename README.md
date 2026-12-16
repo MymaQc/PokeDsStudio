@@ -77,6 +77,8 @@ caps** by badge: a Pokémon at the cap no longer gains experience and Rare Candi
   undo/redo history. A project can be randomized without losing its manual changes.
 - **Apply a project to another version of the game** (File menu): another language, or the twin version (Diamond → Pearl).
   Data is matched by what it is and code by its surroundings; a report lists what must be redone by hand.
+- **C# scripts** ("Automatisation" tab): automate changes with a few lines of C#, with examples, located errors and undo.
+  See [docs/AUTOMATION.md](docs/AUTOMATION.md). A script has access to your computer: only run those you trust.
 - **One-click test** ("▶ Tester" button or F5): builds a test ROM and opens it in the emulator of your choice.
 - **Comparison** with the original ROM: everything that changed, by category, with Markdown export.
 - **Checks before export**: invalid values, broken evolutions, names that are too long, Pokémon that cannot be
@@ -138,13 +140,14 @@ dotnet run --project src/PokeDsStudio.Cli -- info my_rom.nds     # command line
 ```
 
 ```
-src/PokeDsStudio.Nds    Nintendo DS formats: ROM, NitroFS, NARC, LZ10/LZ11/BLZ, NCGR/NCLR
-src/PokeDsStudio.Core   Pokémon logic: game detection, texts, stats, sprites, randomizer…
-src/PokeDsStudio.App    Graphical interface (Avalonia)
-src/PokeDsStudio.Cli    "pokeds" command-line tool
-tests/                  Tests (xUnit)
-tools/Screenshots       Captures the UI tabs without opening a window (Avalonia headless)
-tools/emu.ps1           Drives melonDS in the background
+src/PokeDsStudio.Nds         Nintendo DS formats: ROM, NitroFS, NARC, LZ10/LZ11/BLZ, NCGR/NCLR
+src/PokeDsStudio.Core        Pokémon logic: game detection, texts, stats, sprites, randomizer…
+src/PokeDsStudio.Automation  C# scripts: compiler, members given to the scripts, examples
+src/PokeDsStudio.App         Graphical interface (Avalonia)
+src/PokeDsStudio.Cli         "pokeds" command-line tool
+tests/                       Tests (xUnit)
+tools/Screenshots            Captures the UI tabs without opening a window (Avalonia headless)
+tools/emu.ps1                Drives melonDS in the background
 docs/ROADMAP.md         Full roadmap
 ```
 
@@ -209,6 +212,7 @@ pokeds rebuild <rom.nds> <output.nds>        Rebuilds the ROM without any change
 pokeds validate <rom.nds|project.pdsproj>    Checks the data (exit code 3 if there are errors)
 pokeds report   <rom.nds|project.pdsproj> <output.html>                Illustrated HTML report
 pokeds project-build <project.pdsproj> <output.nds> [source-rom.nds]   Builds the ROM of a project
+pokeds run <script.csx> <rom.nds|project.pdsproj> <output.nds|output.pdsproj> [arguments…]   Runs a C# script
 pokeds transfer <project.pdsproj> <rom.nds> <output.nds|output.pdsproj> [--no-texts]
                                              Applies a project to another version of the game (exit code 3 if
                                              something must be redone by hand)

@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using PokeDsStudio.Automation;
 using PokeDsStudio.Core;
 using PokeDsStudio.Core.Battle;
 using PokeDsStudio.Core.Games;
@@ -39,6 +40,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private SpecialPlacesViewModel? _specialPlaces;
     [ObservableProperty] private MapEditorViewModel? _mapEditor;
     [ObservableProperty] private ScriptEditorViewModel? _scriptEditor;
+    [ObservableProperty] private AutomationViewModel? _automation;
 
     /// <summary>Asks the window to show the tab with this title (navigation between tabs).</summary>
     public event Action<string>? TabRequested;
@@ -711,6 +713,70 @@ public partial class MainWindowViewModel : ObservableObject
 
             Status = $"{label} (Ctrl+Z pour annuler).";
         }, "Échec du remplacement");
+    }
+
+    // ------------------------------------------------------------------ C# scripts
+
+    /// <summary>Called when the Automatisation tab is opened: the list of scripts is only read then.</summary>
+    public void ActivateAutomation()
+    {
+        if (Automation is null)
+        {
+            Automation = new AutomationViewModel(RunScriptAsync);
+        }
+        else if (!Automation.IsRunning)
+        {
+            Automation.Refresh();
+        }
+    }
+
+    /// <summary>
+    /// Runs a script on a copy of the project: it replaces the project (one history point) only if the script ends
+    /// without an error. A script that does not answer to "Arrêter" is left behind with its copy.
+    /// </summary>
+    private async Task RunScriptAsync(AutomationScript script, AutomationContextFactory context)
+    {
+        if (Project is not { } project || _history is not { } history)
+        {
+            throw new InvalidOperationException("Ouvrez d'abord une ROM ou un projet.");
+        }
+
+        if (IsBusy)
+        {
+            throw new InvalidOperationException("Une autre opération est en cours.");
+        }
+
+        await CheckpointAsync("Modifications");
+        IsBusy = true;
+        Status = $"Script « {context.Name} »…";
+        try
+        {
+            RomProject copy = await Task.Run(() => history.GoTo(history.Index));
+            Task run = Task.Factory.StartNew(() => script.RunAsync(context.Create(copy)).GetAwaiter().GetResult(),
+                CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            await run.WaitAsync(context.Stop);
+            List<DiffGroup> changes = await Task.Run(() =>
+            {
+                history.Commit(copy, $"Script « {context.Name} »");
+                return RomDiff.Compare(project, copy);
+            });
+            await LoadEditorsAsync(copy, isNewSource: false);
+            RefreshHistory();
+            string summary = changes.Count == 0
+                ? "Le script n'a rien changé."
+                : "Modifié : " + string.Join(", ", changes.Select(g => $"{g.Name} ({g.Entries.Count})")) + " (Ctrl+Z pour annuler).";
+            context.Output(summary);
+            Status = $"Script « {context.Name} » terminé. {summary}";
+        }
+        catch (Exception)
+        {
+            Status = $"Script « {context.Name} » interrompu : le projet n'a pas changé.";
+            throw;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     // ------------------------------------------------------------------ Project randomization

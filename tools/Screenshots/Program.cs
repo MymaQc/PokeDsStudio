@@ -25,6 +25,17 @@ if (args.Length < 2)
 
 string rom = args[0];
 string outDir = args[1];
+
+// The preferences and the scripts of the user are neither read nor changed.
+string sandbox = Path.Combine(Path.GetTempPath(), "PokeDsStudio-checks");
+if (Directory.Exists(sandbox))
+{
+    Directory.Delete(sandbox, recursive: true);
+}
+
+Directory.CreateDirectory(sandbox);
+Environment.SetEnvironmentVariable("POKEDS_PREFERENCES", Path.Combine(sandbox, "preferences.json"));
+Environment.SetEnvironmentVariable("POKEDS_SCRIPTS_DIR", Path.Combine(sandbox, "scripts"));
 int width = args.Length > 2 ? int.Parse(args[2]) : 1280;
 int height = args.Length > 3 ? int.Parse(args[3]) : 800;
 Directory.CreateDirectory(outDir);
@@ -772,6 +783,7 @@ internal static class Scenario
         // Scripts: new event from a template, commands added, moved and deleted, then undo.
         ScriptScenario(vm, window, outDir, SelectTab, wait, pump, Check);
         TransferScenario(vm, outDir, wait, Check);
+        AutomationScenario(vm, window, outDir, SelectTab, wait, pump, Check);
 
         // File explorer: replace an archive file (Pikachu's stats), see the effect, then undo.
         SelectTab("Fichiers");
@@ -818,6 +830,82 @@ internal static class Scenario
 
         Console.WriteLine(failures == 0 ? "SCENARIO PASSED" : $"SCENARIO: {failures} failure(s)");
         return failures == 0 ? 0 : 1;
+    }
+
+    /// <summary>"Automatisation" tab: example, script of the user, compilation error, failure, endless script and
+    /// undo.</summary>
+    private static void AutomationScenario(MainWindowViewModel vm, MainWindow window, string outDir, Action<string> selectTab,
+        Action<Task> wait, Action<int> pump, Action<bool, string> check)
+    {
+        string folder = AutomationViewModel.Folder;
+        selectTab("Automatisation");
+        AutomationViewModel tab = vm.Automation!;
+        check(tab.Entries.Count(e => e.IsExample) >= 5 && tab.IsReadOnly, $"automation: {tab.Entries.Count} script(s)");
+
+        tab.SelectedEntry = tab.Entries.First(e => e.Name == "Niveaux des dresseurs");
+        tab.Arguments = "150";
+        PokeDsStudio.Core.Trainers.Trainer before = Trainers().First(t => t.Team.Count > 0 && t.Team[0].Level is > 1 and < 60);
+        wait(tab.RunCommand.ExecuteAsync(null));
+        pump(300);
+        check(Trainers()[before.Index].Team[0].Level == before.Team[0].Level * 150 / 100, $"automation: {vm.Status}");
+        check(tab.Output.Contains("Modifié : Dresseurs") && vm.HistoryLabels[^1].StartsWith("Script", StringComparison.Ordinal), $"automation: output ({tab.Output.Split('\n')[^1]})");
+        window.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "scenario-automation.png"));
+
+        tab.NewCommand.Execute(null);
+        string path = tab.SelectedEntry!.Path!;
+        check(!tab.IsReadOnly && File.Exists(path) && path.StartsWith(folder, StringComparison.Ordinal), $"automation: created ({tab.Message})");
+        tab.Code = "Print(1);\nPrnt(2);";
+        wait(tab.RunCommand.ExecuteAsync(null));
+        check(tab.Problems is [{ Line: 2, IsError: true }], $"automation: error located ({tab.Message})");
+        window.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "scenario-automation-error.png"));
+        check(File.ReadAllText(path) == tab.Code, "automation: saved before the run");
+
+        int points = vm.HistoryLabels.Count;
+        tab.Code = "var t = Project.LoadTrainers(); t[5].Team.Clear(); Project.SaveTrainers(t);\nthrow new Exception(\"Raté.\");";
+        wait(tab.RunCommand.ExecuteAsync(null));
+        check(tab.Message.Contains("ligne 2") && vm.HistoryLabels.Count == points && Trainers()[5].Team.Count > 0, $"automation: failure without effect ({tab.Message})");
+
+        tab.Code = "while (true) { System.Threading.Thread.Sleep(10); }";
+        Task endless = tab.RunCommand.ExecuteAsync(null);
+        pump(1500);
+        check(tab.IsRunning && vm.IsBusy, "automation: running");
+        tab.StopCommand.Execute(null);
+        wait(endless);
+        check(!tab.IsRunning && !vm.IsBusy && vm.HistoryLabels.Count == points, $"automation: stopped ({tab.Message})");
+
+        tab.Name = "Mon essai";
+        tab.RenameCommand.Execute(null);
+        check(tab.SelectedEntry?.Name == "Mon essai" && File.Exists(tab.SelectedEntry.Path) && !File.Exists(path), $"automation: renamed ({tab.Message})");
+
+        // A file from elsewhere is only run once accepted.
+        File.WriteAllText(Path.Combine(folder, "Reçu.csx"), "Print(\"lancé\");");
+        tab.Refresh();
+        tab.SelectedEntry = tab.Entries.First(e => e.Name == "Reçu");
+        int questions = 0;
+        bool isAccepted = false;
+        tab.ConfirmUntrusted = _ =>
+        {
+            questions++;
+            return Task.FromResult(isAccepted);
+        };
+        wait(tab.RunCommand.ExecuteAsync(null));
+        bool isRefused = !tab.Output.Contains("lancé");
+        isAccepted = true;
+        wait(tab.RunCommand.ExecuteAsync(null));
+        wait(tab.RunCommand.ExecuteAsync(null));
+        check(isRefused && tab.Output.Contains("lancé") && questions == 2, $"automation: confirmation of unknown scripts ({questions} questions)");
+
+        tab.Delete();
+        tab.SelectedEntry = tab.Entries.First(e => e.Name == "Mon essai");
+        tab.Delete();
+        check(tab.Entries.All(e => e.IsExample), "automation: deleted");
+        wait(vm.UndoAsync());
+        check(Trainers()[before.Index].Team[0].Level == before.Team[0].Level, "automation: undone");
+
+        List<PokeDsStudio.Core.Trainers.Trainer> Trainers()
+        {
+            return PokeDsStudio.Core.Trainers.TrainerData.LoadTrainers(vm.Project!);
+        }
     }
 
     /// <summary>A project made on another copy of the game is applied to the open ROM, shown by the tabs, then

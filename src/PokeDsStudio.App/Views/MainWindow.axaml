@@ -253,6 +253,9 @@
       <TabItem Header="Fichiers" IsEnabled="{Binding FileExplorer, Converter={x:Static ObjectConverters.IsNotNull}}">
         <views:FileExplorerView DataContext="{Binding FileExplorer}" />
       </TabItem>
+      <TabItem Header="Automatisation" IsEnabled="{Binding IsRomLoaded}">
+        <views:AutomationView DataContext="{Binding Automation}" />
+      </TabItem>
     </TabControl>
   </DockPanel>
 </Window>

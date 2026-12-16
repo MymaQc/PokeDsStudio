@@ -22,14 +22,21 @@ public sealed class Preferences
     /// <summary>Emulator launched by "Tester dans l'émulateur" (melonDS, DeSmuME…), chosen by the user.</summary>
     public string? EmulatorPath { get; set; }
 
+    /// <summary>Fingerprints of the C# scripts written here or accepted by the user: they run without a
+    /// question.</summary>
+    public List<string> TrustedScripts { get; set; } = [];
+
     private static readonly JsonSerializerOptions s_json = new()
     {
         WriteIndented = true,
         Converters = { new JsonStringEnumConverter() },
     };
 
-    public static string FilePath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PokeDsStudio", "preferences.json");
+    /// <summary>Preferences file (POKEDS_PREFERENCES replaces it, so that the automatic checks do not touch the one of
+    /// the user).</summary>
+    public static string FilePath { get; } = Environment.GetEnvironmentVariable("POKEDS_PREFERENCES") is { Length: > 0 } forced
+        ? forced
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PokeDsStudio", "preferences.json");
 
     public static Preferences Current { get; } = Load();
 

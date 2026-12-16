@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using PokeDsStudio.Automation;
 using PokeDsStudio.Core;
 using PokeDsStudio.Core.Games;
 using PokeDsStudio.Core.Pokemon;
@@ -41,6 +42,7 @@ try
         "report" when args.Length >= 3 => Report(args[1], args[2]),
         "project-build" when args.Length >= 3 => ProjectBuild(args[1], args[2], args.Length > 3 ? args[3] : null),
         "transfer" when args.Length >= 4 => Transfer(args[1], args[2], args[3], !args.Contains("--no-texts")),
+        "run" when args.Length >= 4 => await RunScriptAsync(args[1], args[2], args[3], args[4..]),
         _ => PrintUsage(),
     };
 }
@@ -69,6 +71,9 @@ static int PrintUsage()
 
           pokeds transfer <projet.pdsproj> <rom.nds> <sortie.nds|sortie.pdsproj> [--no-texts]
                                                     Applique un projet à une autre version du jeu (langue, version jumelle)
+
+          pokeds run <script.csx> <rom.nds|projet.pdsproj> <sortie.nds|sortie.pdsproj> [arguments…]
+                                                    Exécute un script C# (n'exécutez que des scripts de confiance)
 
           pokeds randomize <rom.nds> <sortie.nds> [--settings réglages.json | --code PDS1-… | --preset Nom] [--seed N] [--count N]
                                                     Randomise (journal écrit à côté : sortie.log.md)
@@ -471,6 +476,48 @@ static int Report(string path, string output)
     return 0;
 }
 
+static async Task<int> RunScriptAsync(string scriptPath, string input, string output, string[] arguments)
+{
+    string name = Path.GetFileName(scriptPath);
+    (AutomationScript? script, IReadOnlyList<ScriptProblem> problems) = AutomationScript.Compile(File.ReadAllText(scriptPath), name);
+    foreach (ScriptProblem problem in problems)
+    {
+        Console.Error.WriteLine(problem);
+    }
+
+    if (script is null)
+    {
+        return 2;
+    }
+
+    RomProject project = OpenAny(input);
+    try
+    {
+        await script.RunAsync(new AutomationContext(project, Console.WriteLine, arguments));
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine($"{name}{(script.LineOf(ex) is { } line ? $", ligne {line}" : "")} : {ex.Message}");
+        return 2;
+    }
+
+    SaveAny(project, output);
+    Console.WriteLine($"Script exécuté sur {project.Game.DisplayName} : {output}");
+    return 0;
+}
+
+static void SaveAny(RomProject project, string output)
+{
+    if (output.EndsWith(ProjectFile.Extension, StringComparison.OrdinalIgnoreCase))
+    {
+        ProjectFile.Save(output, project);
+    }
+    else
+    {
+        project.Save(output);
+    }
+}
+
 static int Transfer(string projectPath, string target, string output, bool shouldTransferTexts)
 {
     (RomProject source, _) = ProjectFile.Open(projectPath);
@@ -480,15 +527,7 @@ static int Transfer(string projectPath, string target, string output, bool shoul
         Console.WriteLine(line);
     }
 
-    if (output.EndsWith(ProjectFile.Extension, StringComparison.OrdinalIgnoreCase))
-    {
-        ProjectFile.Save(output, project);
-    }
-    else
-    {
-        project.Save(output);
-    }
-
+    SaveAny(project, output);
     Console.WriteLine($"{report.AppliedCount} changement(s) appliqué(s) à {project.Game.DisplayName}, {report.SkippedCount} à refaire à la main : {output}");
     return report.SkippedCount > 0 ? 3 : 0;
 }

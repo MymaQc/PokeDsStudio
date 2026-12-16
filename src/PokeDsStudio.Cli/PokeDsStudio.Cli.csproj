@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\PokeDsStudio.Core\PokeDsStudio.Core.csproj" />
+    <ProjectReference Include="..\PokeDsStudio.Automation\PokeDsStudio.Automation.csproj" />
   </ItemGroup>
 </Project>

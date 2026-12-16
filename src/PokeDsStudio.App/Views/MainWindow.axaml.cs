@@ -115,6 +115,11 @@ public partial class MainWindow : Window
             vm.ActivateScripts();
         }
 
+        if (e.AddedItems.Count > 0 && e.AddedItems[0] is TabItem { Header: "Automatisation" })
+        {
+            vm.ActivateAutomation();
+        }
+
         // The Comparison tab updates each time it is opened.
         if (e.AddedItems.Count > 0 && e.AddedItems[0] is TabItem { Header: "Comparaison" } && vm.Comparison is { } comparison)
         {

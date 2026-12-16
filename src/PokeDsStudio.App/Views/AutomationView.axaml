@@ -1,0 +1,78 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PokeDsStudio.App.ViewModels"
+             xmlns:auto="using:PokeDsStudio.Automation"
+             x:Class="PokeDsStudio.App.Views.AutomationView"
+             x:DataType="vm:AutomationViewModel">
+  <UserControl.Styles>
+    <Style Selector="ListBox.compact ListBoxItem">
+      <Setter Property="Padding" Value="8,4" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="TextBox.code">
+      <Setter Property="FontFamily" Value="Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="AcceptsReturn" Value="True" />
+      <Setter Property="VerticalContentAlignment" Value="Top" />
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+      <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+    </Style>
+  </UserControl.Styles>
+  <Grid ColumnDefinitions="250,*" Margin="12">
+    <DockPanel Margin="0,0,12,0">
+      <WrapPanel DockPanel.Dock="Top" ItemSpacing="6" LineSpacing="6" Margin="0,0,0,8">
+        <Button Content="Nouveau" Command="{Binding NewCommand}" />
+        <Button Content="Dupliquer" Command="{Binding DuplicateCommand}" ToolTip.Tip="Copie le script affiché, par exemple pour adapter un exemple" />
+        <Button Content="Ouvrir le dossier" Click="OnOpenFolder" ToolTip.Tip="Pour ajouter ou partager des fichiers .csx" />
+      </WrapPanel>
+      <Border DockPanel.Dock="Bottom" CornerRadius="6" Padding="10,8" Margin="0,8,0,0" Background="#33E0A030">
+        <TextBlock FontSize="12" TextWrapping="Wrap"
+                   Text="Un script C# est un vrai programme : il a accès à votre ordinateur, pas seulement au jeu. N'exécutez que des scripts de confiance." />
+      </Border>
+      <ListBox x:Name="ScriptList" Classes="compact" ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}" IsEnabled="{Binding !IsRunning}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:AutomationEntry">
+            <StackPanel>
+              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Classes="muted" FontSize="11" Text="{Binding Details}" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <Grid Grid.Column="1" RowDefinitions="Auto,3*,Auto,Auto,2*">
+      <StackPanel Spacing="8" Margin="0,0,0,8">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" IsVisible="{Binding !IsReadOnly}">
+          <TextBox Text="{Binding Name}" Watermark="Nom du script" />
+          <Button Grid.Column="1" Content="Renommer" Command="{Binding RenameCommand}" />
+          <Button Grid.Column="2" Content="Supprimer" Click="OnDeleteAsync" />
+        </Grid>
+        <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding IsReadOnly}"
+                   Text="Exemple en lecture seule : exécutez-le tel quel, ou dupliquez-le pour l'adapter." />
+      </StackPanel>
+      <TextBox x:Name="CodeBox" Grid.Row="1" Classes="code" AcceptsTab="True" TextWrapping="NoWrap" Text="{Binding Code}" IsReadOnly="{Binding IsReadOnly}" />
+      <ListBox x:Name="ProblemList" Grid.Row="2" Classes="compact" MaxHeight="120" Margin="0,6,0,0" ItemsSource="{Binding Problems}"
+               IsVisible="{Binding Problems.Count}" SelectionChanged="OnProblemSelected">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="auto:ScriptProblem">
+            <TextBlock Foreground="#E05050" TextWrapping="Wrap" Text="{Binding}" />
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6" Margin="0,8">
+        <TextBox Text="{Binding Arguments}" Watermark="Arguments, par exemple : 120 &quot;Mr. Mime&quot;" />
+        <Button Grid.Column="1" Content="Vérifier" Command="{Binding CheckCommand}" IsEnabled="{Binding !IsRunning}"
+                ToolTip.Tip="Cherche les erreurs sans exécuter le script" />
+        <Button Grid.Column="2" Classes="accent" Content="Exécuter" Command="{Binding RunCommand}" IsEnabled="{Binding !IsRunning}"
+                ToolTip.Tip="Le script travaille sur une copie : en cas d'erreur, le projet ne change pas. Ctrl+Z pour annuler ensuite." />
+        <Button Grid.Column="3" Content="Arrêter" Command="{Binding StopCommand}" IsEnabled="{Binding IsRunning}" />
+      </Grid>
+      <DockPanel Grid.Row="4">
+        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,6" Text="{Binding Message}"
+                   IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBox x:Name="OutputBox" Classes="code" IsReadOnly="True" Text="{Binding Output}" Watermark="Résultat du script" />
+      </DockPanel>
+    </Grid>
+  </Grid>
+</UserControl>

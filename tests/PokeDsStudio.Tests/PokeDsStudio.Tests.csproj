@@ -23,5 +23,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\PokeDsStudio.Nds\PokeDsStudio.Nds.csproj" />
     <ProjectReference Include="..\..\src\PokeDsStudio.Core\PokeDsStudio.Core.csproj" />
+    <ProjectReference Include="..\..\src\PokeDsStudio.Automation\PokeDsStudio.Automation.csproj" />
   </ItemGroup>
 </Project>

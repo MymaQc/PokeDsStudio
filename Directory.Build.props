@@ -12,6 +12,8 @@
     <AnalysisLevel>10.0</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Translations of the packages (C# compiler messages): French only. -->
+    <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
     <Authors>PokeDsStudio</Authors>
     <Product>PokeDsStudio</Product>
     <Version>0.1.0</Version>
