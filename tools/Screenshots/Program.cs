@@ -638,6 +638,20 @@ internal static class Scenario
             RgbaImage front = new PokeDsStudio.Core.Trainers.TrainerSprites(vm.Project!).GetFront(look.Selected.Data.Class)!;
             Check(front.Pixels.SequenceEqual(source.GetPicture(false, other)!.Pixels), "trainer sprite saved in the project");
             wait(look.LoadProgressionAsync());
+            look.IsRematchFilterOn = true;
+            TrainerEntryViewModel? rematch = look.Entries.LastOrDefault(t => t.PlaceText.StartsWith("Lieu"));
+            look.Selected = rematch;
+            pump(200);
+            window.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "scenario-rematch.png"));
+            Check(rematch is { HasOtherTeams: true }, $"{look.RematchLabel}: {rematch?.Display} {rematch?.Summary}");
+            if (rematch is not null)
+            {
+                rematch.CurrentTeam = rematch.OtherTeams[0];
+                Check(look.Selected == rematch.OtherTeams[0].Trainer && !look.IsRematchFilterOn, $"first team of the same trainer: {look.Selected?.Summary}");
+            }
+
+            look.IsRematchFilterOn = false;
+            look.Selected = look.Entries.First(t => t.Data.Team.Count > 0);
             look.Selected.Team[0].Level = 100;
             int early = look.Selected.Data.Index;
             Check(look.Entries.Any(t => t.HasAlert), $"progression warning: {look.AlertLabel}, trainer {early}");

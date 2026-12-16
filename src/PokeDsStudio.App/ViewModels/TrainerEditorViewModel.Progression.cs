@@ -54,7 +54,7 @@ public partial class TrainerEditorViewModel
     internal int SegmentCount { get; private set; } = 9;
 
     /// <summary>
-    /// Reads each trainer's point in the adventure once from the original ROM, without blocking the UI or keeping
+    /// Reads each trainer's point in the adventure and the places of the battles once from the original ROM, without blocking the UI or keeping
     /// the ROM in memory. Called when the tab is opened.
     /// </summary>
     public Task LoadProgressionAsync()
@@ -67,9 +67,14 @@ public partial class TrainerEditorViewModel
         try
         {
             string source = _project.SourcePath;
-            _moments = await Task.Run(() => ProgressionCheck.MomentsOf(RomProject.Open(source)));
+            (_moments, TrainerTeams teams) = await Task.Run(() =>
+            {
+                var original = RomProject.Open(source);
+                return (ProgressionCheck.MomentsOf(original), new TrainerTeams(original));
+            });
             SegmentCount = LevelCaps.CapCount(_project);
             RefreshAlerts();
+            SetTeams(teams);
         }
         catch (Exception)
         {

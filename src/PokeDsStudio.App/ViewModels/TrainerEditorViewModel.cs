@@ -119,7 +119,8 @@ public partial class TrainerEditorViewModel : ObservableObject
     {
         TrainerEntryViewModel? selected = Selected; // clearing the list clears the selection
         Entries.Clear();
-        foreach (TrainerEntryViewModel e in _all.Where(e => e.Matches(value) && (!IsAlertFilterOn || e.HasAlert)))
+        foreach (TrainerEntryViewModel e in _all.Where(e => e.Matches(value) && (!IsAlertFilterOn || e.HasAlert)
+            && (!IsRematchFilterOn || e.IsRematch)))
         {
             Entries.Add(e);
         }
@@ -222,6 +223,7 @@ public partial class TrainerEntryViewModel : ObservableObject
             OnPropertyChanged(property);
         }
 
+        RefreshSummary();
         _owner.NotifyModified();
     }
 

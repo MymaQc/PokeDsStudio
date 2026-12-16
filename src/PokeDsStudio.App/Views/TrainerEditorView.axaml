@@ -15,6 +15,8 @@
                       ToolTip.Tip="Graphique des niveaux des dresseurs au fil de l'aventure, avec ajustement progressif." />
         <CheckBox Content="{Binding AlertLabel}" IsChecked="{Binding IsAlertFilterOn}" IsVisible="{Binding HasAlerts}"
                   ToolTip.Tip="N'affiche que les dresseurs trop forts ou trop faibles pour leur moment de l'aventure." />
+        <CheckBox Content="{Binding RematchLabel}" IsChecked="{Binding IsRematchFilterOn}" IsVisible="{Binding HasRematches}"
+                  ToolTip.Tip="N'affiche que les équipes plus fortes d'un personnage déjà rencontré : revanches, 2e passage à la Ligue, combats d'après-Ligue." />
       </StackPanel>
       <ListBox ItemsSource="{Binding Entries}" SelectedItem="{Binding Selected}">
         <ListBox.ItemTemplate>
@@ -23,7 +25,10 @@
               <Image RenderOptions.BitmapInterpolationMode="None" Width="40" Height="40" Source="{Binding Sprite}" />
               <TextBlock VerticalAlignment="Center" Classes="muted" Text="{Binding Number}" Width="44" />
               <TextBlock VerticalAlignment="Center" Text="⚠" Foreground="#E0A030" IsVisible="{Binding HasAlert}" ToolTip.Tip="{Binding AlertText}" />
-              <TextBlock VerticalAlignment="Center" Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="muted" FontSize="11" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
             </StackPanel>
           </DataTemplate>
         </ListBox.ItemTemplate>
@@ -107,6 +112,13 @@
                     <TextBlock Classes="muted" Text="{Binding Number}" />
                     <TextBlock Classes="h1" FontSize="30" Text="{Binding Display}" />
                     <TextBlock TextWrapping="Wrap" Foreground="#E0A030" Text="{Binding AlertText, StringFormat='⚠ {0}'}" IsVisible="{Binding HasAlert}" />
+                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding PlaceText}"
+                               IsVisible="{Binding PlaceText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasOtherTeams}">
+                      <TextBlock Width="102" VerticalAlignment="Center" Text="Ses équipes" />
+                      <ComboBox MinWidth="300" ItemsSource="{Binding OtherTeams}" SelectedItem="{Binding CurrentTeam}"
+                                ToolTip.Tip="Les autres équipes du même personnage : revanche, 2e passage à la Ligue, autre starter ou autre difficulté." />
+                    </StackPanel>
                     <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8" MaxWidth="520" HorizontalAlignment="Left">
                       <TextBlock VerticalAlignment="Center" Text="Classe" />
                       <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"

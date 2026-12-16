@@ -24,7 +24,8 @@ to be installed (64-bit Windows 10 or 11). The program is not signed: if Windows
 - **Pokémon**: stats, types, Abilities, held items, evolutions, level-up and Egg moves, sprites and icons (PNG
   import/export, animated preview in Gen 5), Pokédex data (height, weight, category, description), and a side-by-side
   comparison of up to 3 Pokémon.
-- **Trainers**: teams, items, AI (overall skill and behaviors, for one trainer, a class or everyone), difficulty curve, front and back sprites as PNG, and a warning when a trainer is too
+- **Trainers**: teams, items, AI (overall skill and behaviors, for one trainer, a class or everyone), place of the battle, rematches and
+  later teams of the same character (Pokémon League, Dojo…), difficulty curve, front and back sprites as PNG, and a warning when a trainer is too
   strong or too weak for that point of the adventure.
 - **World**: wild encounters (by named area, with seasons in Gen 5), static and gift Pokémon, gift Eggs, roaming
   Pokémon, in-game trades, move tutors, items on the ground, hidden items, Pickup items and shops.

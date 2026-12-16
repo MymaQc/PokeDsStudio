@@ -161,14 +161,14 @@ Systems found in the game files that go beyond what UPR ZX offers.
 - ✅ **Pokéwalker**: courses, Pokémon and items (cannot be tested in the emulator)
 - ✅ **Headbutt trees**, **Bug-Catching Contest**, **Safari Zone** (decorations and Pokémon), checked in game on HeartGold
 - ✅ **Pokéathlon** shop (checked in game on HeartGold) · ✅ **Apricorns** and Kurt's Poké Balls (automated tests)
-- 💡 Gym Leader **rematches** and Red's team
+- ✅ Gym Leader **rematches** (Dojo), second visit to the League and Red's team: ordinary trainers, now with their place and a filter
 
 ### Gen 5 only (BW, B2W2)
 - ✅ **Seasons**: wild encounters by season
 - ✅ **Hidden Grottoes** (B2W2, randomizer and comparison) and **rustling grass, rippling water and shadows**
 - ✅ **Challenge Mode / Easy Mode** (B2W2): available from the start or forced, adjustable level gap by area (checked in game on Black 2)
 - ✅ **Pokémon World Tournament**, **Black Tower / White Treehollow** (B2W2) and **Battle Subway**: Pokémon sets (automated tests) · 💡 **Join Avenue**, **Pokémon Musical**, **Medals**
-- 💡 **Rematch trainers** and post-League teams
+- ✅ **Rematch trainers** and post-League teams (ordinary trainers, same filter)
 - ✅ **Animated sprites**: preview of the battle animation of Pokémon and trainers
 
 ### Cross-cutting tools
