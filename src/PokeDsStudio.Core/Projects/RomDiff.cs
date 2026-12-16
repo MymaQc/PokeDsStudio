@@ -519,7 +519,7 @@ public static class RomDiff
             Field(ch, "Type de combat", old.BattleType, t.BattleType);
             Field(ch, "Objets", string.Join(", ", old.Items.Where(x => x != 0).Select(x => n.Item(x))),
                 string.Join(", ", t.Items.Where(x => x != 0).Select(x => n.Item(x))));
-            Field(ch, "IA", old.AiFlags, t.AiFlags, v => $"0x{v:X}");
+            Field(ch, "IA", old.AiFlags, t.AiFlags, v => TrainerAi.Describe(v, n.Generation));
             for (int k = 0; k < Math.Max(old.Team.Count, t.Team.Count); k++)
             {
                 string a = k < old.Team.Count ? Mon(old.Team[k]) : "(vide)";

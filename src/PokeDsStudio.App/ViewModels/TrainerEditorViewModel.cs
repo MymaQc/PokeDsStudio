@@ -90,6 +90,31 @@ public partial class TrainerEditorViewModel : ObservableObject
         _areNamesModified = true;
     }
 
+    public IReadOnlyList<TrainerAiLevel> AiLevels
+    {
+        get
+        {
+            return TrainerAi.Levels;
+        }
+    }
+
+    /// <summary>Result of the last copy of an AI to other trainers.</summary>
+    [ObservableProperty] private string _aiMessage = "";
+
+    internal void CopyAi(TrainerEntryViewModel source, bool isClassOnly)
+    {
+        // Each trainer keeps its own double battle bit.
+        uint flags = source.Data.AiFlags & ~TrainerAi.DoubleFlag;
+        int count = _all.Count(e => e != source && TrainerAi.CanChange(e.Data) && (!isClassOnly || e.Data.Class == source.Data.Class)
+            && e.ReplaceAi(flags | (e.Data.AiFlags & TrainerAi.DoubleFlag)));
+        if (count > 0)
+        {
+            NotifyModified();
+        }
+
+        AiMessage = count == 0 ? "Tous ces Dresseurs ont déjà cette IA." : $"{count} autre(s) Dresseur(s) modifié(s).";
+    }
+
     partial void OnFilterChanged(string value)
     {
         TrainerEntryViewModel? selected = Selected; // clearing the list clears the selection
@@ -138,6 +163,7 @@ public partial class TrainerEditorViewModel : ObservableObject
 public partial class TrainerEntryViewModel : ObservableObject
 {
     private readonly TrainerEditorViewModel _owner;
+    private IReadOnlyList<TrainerAiFlagViewModel>? _aiFlags;
     private ObservableCollection<TrainerPokemonViewModel>? _team;
     private Bitmap? _sprite;
     private int _spriteClass = -1;
@@ -357,24 +383,70 @@ public partial class TrainerEntryViewModel : ObservableObject
         }
     }
 
-    /// <summary>AI flags (bit field: 1 = basic, 2 = evaluates moves, 4 = expert…).</summary>
-    public decimal AiFlags
+    /// <summary>Overall skill of the AI; null = the trainer has a combination of its own.</summary>
+    public TrainerAiLevel? AiLevel
     {
         get
         {
-            return Data.AiFlags;
+            return TrainerAi.LevelOf(Data.AiFlags);
         }
         set
         {
-            uint v = (uint)Math.Clamp(value, 0, uint.MaxValue);
-            if (v == Data.AiFlags)
+            if (value is not null)
             {
-                return;
+                SetAi((Data.AiFlags & ~TrainerAi.LevelMask) | value.Flags);
             }
-
-            Data.AiFlags = v;
-            Changed(nameof(AiFlags));
         }
+    }
+
+    /// <summary>Behaviors of the AI, one by one.</summary>
+    public IReadOnlyList<TrainerAiFlagViewModel> AiFlags
+    {
+        get
+        {
+            return _aiFlags ??= [.. TrainerAi.Flags(Data.Generation).Select(f => new TrainerAiFlagViewModel(this, f))];
+        }
+    }
+
+    internal void SetAi(uint flags)
+    {
+        if (ReplaceAi(flags))
+        {
+            _owner.NotifyModified();
+        }
+    }
+
+    /// <summary>Changes the AI without refreshing the list; returns false if it already was this one.</summary>
+    internal bool ReplaceAi(uint flags)
+    {
+        if (flags == Data.AiFlags)
+        {
+            return false;
+        }
+
+        Data.AiFlags = flags;
+        IsModified = true;
+        OnPropertyChanged(nameof(AiLevel));
+        foreach (TrainerAiFlagViewModel f in _aiFlags ?? [])
+        {
+            f.Refresh();
+        }
+
+        return true;
+    }
+
+    /// <summary>Gives the AI of this trainer to the trainers of the same class.</summary>
+    [RelayCommand]
+    private void CopyAiToClass()
+    {
+        Owner.CopyAi(this, isClassOnly: true);
+    }
+
+    /// <summary>Gives the AI of this trainer to all the trainers.</summary>
+    [RelayCommand]
+    private void CopyAiToAll()
+    {
+        Owner.CopyAi(this, isClassOnly: false);
     }
 
     public bool IsHealer
@@ -802,5 +874,30 @@ public partial class TrainerPokemonViewModel : ObservableObject
     private void Remove()
     {
         _trainer.RemovePokemon(this);
+    }
+}
+
+/// <summary>Behavior of a trainer's AI (check box).</summary>
+public sealed class TrainerAiFlagViewModel(TrainerEntryViewModel owner, TrainerAiFlag flag) : ObservableObject
+{
+    public string Name { get; } = flag.Name;
+
+    public string Description { get; } = flag.Description;
+
+    public bool IsChecked
+    {
+        get
+        {
+            return (owner.Data.AiFlags & flag.Mask) != 0;
+        }
+        set
+        {
+            owner.SetAi(value ? owner.Data.AiFlags | flag.Mask : owner.Data.AiFlags & ~flag.Mask);
+        }
+    }
+
+    internal void Refresh()
+    {
+        OnPropertyChanged(nameof(IsChecked));
     }
 }

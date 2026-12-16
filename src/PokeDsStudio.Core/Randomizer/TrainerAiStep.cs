@@ -7,11 +7,7 @@ namespace PokeDsStudio.Core.Randomizer;
 public sealed class TrainerAiStep : IRandomizerStep
 {
     /// <summary>Basic (1) + move evaluation (2) + expert (4).</summary>
-    public const uint SmartFlags = 0x7;
-
-    /// <summary>Gen 5: flag of the tutorial battles (Cheren and Bianca at the start of the game), left as they
-    /// are.</summary>
-    public const uint Gen5TutorialFlag = 0x10;
+    public const uint SmartFlags = TrainerAi.LevelMask;
 
     /// <inheritdoc />
     public string Name
@@ -31,7 +27,7 @@ public sealed class TrainerAiStep : IRandomizerStep
     /// <summary>Returns true if the trainer has a team and does not yet have the expert AI flags.</summary>
     public static bool ShouldUpgrade(Trainer t)
     {
-        return t.Team.Count > 0 && !(t.Generation == 5 && (t.AiFlags & Gen5TutorialFlag) != 0) && (t.AiFlags & SmartFlags) != SmartFlags;
+        return TrainerAi.CanChange(t) && (t.AiFlags & SmartFlags) != SmartFlags;
     }
 
     /// <inheritdoc />

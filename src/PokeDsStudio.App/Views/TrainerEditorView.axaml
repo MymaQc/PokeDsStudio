@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PokeDsStudio.App.ViewModels"
+             xmlns:t="using:PokeDsStudio.Core.Trainers"
              xmlns:v="using:PokeDsStudio.App.Views"
              x:Class="PokeDsStudio.App.Views.TrainerEditorView"
              x:DataType="vm:TrainerEditorViewModel">
@@ -173,10 +174,33 @@
                     <ComboBox Grid.Row="1" Grid.Column="4" HorizontalAlignment="Stretch"
                               ItemsSource="{Binding Owner.ItemNames}" SelectedIndex="{Binding Item4, Mode=TwoWay}" />
 
-                    <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="IA (drapeaux)" />
-                    <NumericUpDown Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="4294967295" FormatString="0"
-                                   Value="{Binding AiFlags}" />
+                    <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="IA" />
+                    <ComboBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="4" HorizontalAlignment="Stretch" PlaceholderText="Personnalisée"
+                              ItemsSource="{Binding Owner.AiLevels}" SelectedItem="{Binding AiLevel}">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="t:TrainerAiLevel">
+                          <TextBlock Text="{Binding Name}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
                   </Grid>
+                  <ItemsControl ItemsSource="{Binding AiFlags}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel ItemSpacing="16" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:TrainerAiFlagViewModel">
+                        <CheckBox Content="{Binding Name}" IsChecked="{Binding IsChecked}" ToolTip.Tip="{Binding Description}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <WrapPanel ItemSpacing="8" LineSpacing="8">
+                    <Button Content="Même IA pour toute la classe" Command="{Binding CopyAiToClassCommand}" />
+                    <Button Content="Même IA pour tous les Dresseurs" Command="{Binding CopyAiToAllCommand}" />
+                    <TextBlock Classes="muted" VerticalAlignment="Center" Text="{Binding Owner.AiMessage}" />
+                  </WrapPanel>
                   <StackPanel Orientation="Horizontal" Spacing="16" IsVisible="{Binding Owner.IsGen5}">
                     <CheckBox Content="Soigne après le combat" IsChecked="{Binding IsHealer}" />
                     <TextBlock VerticalAlignment="Center" Text="Argent (×)" />

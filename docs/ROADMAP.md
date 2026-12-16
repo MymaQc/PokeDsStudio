@@ -146,7 +146,7 @@ Systems found in the game files that go beyond what UPR ZX offers.
 
 ### Common to Gen 4 (DPPt / HGSS)
 - ✅ **Experience curves** (`growtbl.narc`): experience speed ×0.5 to ×4
-- 💡 **Trainer AI** (`tr_ai_seq.narc`): choose or strengthen the AI of each trainer
+- ✅ **Trainer AI**: overall skill and behaviors (the programs of `tr_ai_seq.narc`), for one trainer, a class or everyone (checked in game on Diamond); also in Gen 5
 - ✅ Trainer sprites: display and PNG replacement (front and back)
 - ✅ **Battle Tower** (`btdpm`, `btdtr`): Pokémon sets (editor and randomizer) · 💡 Battle Frontier (Platinum/HGSS), editable trainers
 - ✅ **In-game trades** and **gift Eggs**

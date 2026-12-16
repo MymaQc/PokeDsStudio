@@ -13,6 +13,7 @@ using PokeDsStudio.Core.Battle;
 using PokeDsStudio.Core.Encounters;
 using PokeDsStudio.Core.Items;
 using PokeDsStudio.Core.Projects;
+using PokeDsStudio.Core.Trainers;
 using PokeDsStudio.Nds.Graphics;
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -601,6 +602,25 @@ internal static class Scenario
             wait(vm.CheckpointAsync("Courbe de difficulté"));
             Check(!Levels().SequenceEqual(levels), "difficulty curve saved in the project");
             trainerEditor.ShowCurve = false;
+        }
+
+        // AI: level, behavior, then the same AI for everyone.
+        if (vm.TrainerEditor is { } aiEditor)
+        {
+            SelectTab("Dresseurs");
+            TrainerEntryViewModel first = aiEditor.Entries.First(t => TrainerAi.CanChange(t.Data));
+            aiEditor.Selected = first;
+            first.AiLevel = TrainerAi.Levels[^1];
+            first.AiFlags[^2].IsChecked = true;
+            uint flags = first.Data.AiFlags;
+            first.CopyAiToAllCommand.Execute(null);
+            pump(200);
+            window.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "scenario-ai.png"));
+            wait(vm.CheckpointAsync("IA"));
+            var after = PokeDsStudio.Core.Trainers.TrainerData.LoadTrainers(vm.Project!).Where(TrainerAi.CanChange).ToList();
+            Check(after.All(t => (t.AiFlags & ~TrainerAi.DoubleFlag) == (flags & ~TrainerAi.DoubleFlag)),
+                $"trainer AI: {TrainerAi.Describe(flags, vm.Project!.Game.Generation)} for {after.Count} trainers ({aiEditor.AiMessage})");
+            wait(vm.UndoAsync());
         }
 
         // Imported trainer sprite, progression alert, comparison.
