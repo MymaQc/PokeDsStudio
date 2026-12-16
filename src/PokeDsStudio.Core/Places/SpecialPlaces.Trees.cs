@@ -14,6 +14,7 @@ public sealed partial class SpecialPlaces
     private const int BerryTreeCount = 118;
     private const int MaxBerryYield = 20;
     private const int BerryTreeOverlay = 52;
+    private const int PlatinumBerryTreeOverlay = 57;
     private const int ApricornTreeCount = 31;
     private const int ApricornCount = 7;
 
@@ -30,7 +31,7 @@ public sealed partial class SpecialPlaces
     }
 
     /// <summary>
-    /// One 12-byte file per Berry: u16 size (half mm), u8 firmness, u8 yield, u8 hours per stage, u8 moisture lost
+    /// One 12-byte file per Berry: u16 size (mm), u8 firmness, u8 yield, u8 hours per stage, u8 moisture lost
     /// per hour, 5 × u8 flavors (spicy, dry, sweet, bitter, sour), u8 smoothness.
     /// Yield = base × care (5 if the soil never dried out), at least 2 Berries.
     /// </summary>
@@ -83,20 +84,21 @@ public sealed partial class SpecialPlaces
                     new PlaceSection("Culture", null, [new PlaceRow("Croissance", Growth(r))]),
                     new PlaceSection("Saveurs", null, [new PlaceRow("Poffins", r.Number(6, 1, "Épicé", 0, 99), r.Number(7, 1, "Sec", 0, 99),
                         r.Number(8, 1, "Sucré", 0, 99), r.Number(9, 1, "Amer", 0, 99), r.Number(10, 1, "Acide", 0, 99), r.Number(11, 1, "Douceur", 0, 99))]),
-                    new PlaceSection("Étiquette", "La taille est en demi-millimètres.", [new PlaceRow("Fiche", r.Number(0, 2, "Taille", 1, 999), r.Option(2, "Fermeté", firmness, min: 1))]),
+                    new PlaceSection("Étiquette", "La taille est en millimètres.", [new PlaceRow("Fiche", r.Number(0, 2, "Taille", 1, 999), r.Option(2, "Fermeté", firmness, min: 1))]),
                 ]);
             })]);
     }
 
-    /// <summary>DP, overlay 52: 118 × (u16 Berry, u16 count), contents of the trees at the start of a game.</summary>
+    /// <summary>DP, overlay 52 (Platinum: 57): 118 × (u16 Berry, u16 count), contents of the trees at the start of a game.</summary>
     private static PlaceTable? BerryTrees(RomProject p)
     {
-        if (p.Rom.Arm9Overlays.All(o => o.Id != BerryTreeOverlay))
+        int overlay = p.Game.Family == GameFamily.Platinum ? PlatinumBerryTreeOverlay : BerryTreeOverlay;
+        if (p.Rom.Arm9Overlays.All(o => o.Id != overlay))
         {
             return null;
         }
 
-        byte[] d = p.Rom.GetOverlay(BerryTreeOverlay);
+        byte[] d = p.Rom.GetOverlay(overlay);
         int start = FindOnly(d, BerryTreeCount * 4, 4, o =>
         {
             for (int k = 0; k < BerryTreeCount; k++)
@@ -114,7 +116,7 @@ public sealed partial class SpecialPlaces
             return null;
         }
 
-        var r = new Reader(p, PlaceSource.Overlay(BerryTreeOverlay), d);
+        var r = new Reader(p, PlaceSource.Overlay(overlay), d);
         List<PlaceGroup> groups = ByPlace(p, BerryTreeCount, k => [r.Berry(start + k * 4), r.Number(start + k * 4 + 2, 2, "Nombre", 1, MaxBerryYield)]);
         return new PlaceTable("Arbres à Baies", "Baies déjà mûres au début de l'aventure. Le jeu les plante en créant la partie : sans effet sur une sauvegarde existante.",
             PlaceContent.Trees, groups);

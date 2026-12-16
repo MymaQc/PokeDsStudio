@@ -76,7 +76,9 @@ public class DialogueOverflowValidationTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void LongDialogue_IsReported_OriginalIsNot(string rom)
     {
         if (Rom(rom) is not { } path)

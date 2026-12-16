@@ -13,7 +13,7 @@ namespace PokeDsStudio.Core.Places;
 /// </list>
 /// The code tables are located by their structure or by the values that are not modified, never by a fixed
 /// address: they remain readable after modification. A table that cannot be found is simply absent.
-/// Platinum is not supported (no ROM to check against); Gen 5 does not have these places.
+/// Gen 5 does not have these places.
 /// </summary>
 public sealed partial class SpecialPlaces
 {
@@ -34,10 +34,10 @@ public sealed partial class SpecialPlaces
         }
     }
 
-    /// <summary>True if the game is Diamond, Pearl, HeartGold or SoulSilver (Platinum is not supported).</summary>
+    /// <summary>True if the game is one of the fourth generation.</summary>
     public static bool IsSupported(RomProject p)
     {
-        return p.Game.Family is GameFamily.DiamondPearl or GameFamily.HeartGoldSoulSilver;
+        return p.Game.Generation == 4;
     }
 
     /// <summary>Reads the special places of the project, or returns null if the game is not supported.</summary>
@@ -46,7 +46,7 @@ public sealed partial class SpecialPlaces
         IEnumerable<PlaceTable?> tables = p.Game.Family switch
         {
             GameFamily.HeartGoldSoulSilver => [Headbutt(p), Safari(p), BugContest(p), Pokewalker(p), AthleteShop(p), HgssCasino(p), Fossils(p), Apricorns(p), KurtBalls(p), Berries(p)],
-            GameFamily.DiamondPearl => [Underground(p), Casino(p), Fossils(p), BerryTrees(p), Berries(p)],
+            GameFamily.DiamondPearl or GameFamily.Platinum => [Underground(p), Casino(p), Fossils(p), BerryTrees(p), Berries(p)],
             _ => [],
         };
         var found = tables.OfType<PlaceTable>().Where(t => t.Groups.Count > 0).ToList();

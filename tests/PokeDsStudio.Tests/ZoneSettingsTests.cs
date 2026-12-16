@@ -13,7 +13,7 @@ public class ZoneSettingsTests
     {
         get
         {
-            return new() { "diamond", "pearl", "heartgold", "soulsilver", "black", "white", "black2" };
+            return new() { "diamond", "pearl", "platinum", "heartgold", "soulsilver", "black", "white", "black2", "white2" };
         }
     }
 
@@ -32,8 +32,8 @@ public class ZoneSettingsTests
 
         // Known location of each family, with its weather or background.
         bool isGen5 = p.Game.Generation == 5;
-        string known = family switch { GameFamily.DiamondPearl => "Route 217", GameFamily.HeartGoldSoulSilver => "Ilex Forest", _ => "Desert Resort" };
-        (int, int) expected = family switch { GameFamily.DiamondPearl => (7, 5), GameFamily.HeartGoldSoulSilver => (0, 3), _ => (3, 10) };
+        string known = family switch { GameFamily.DiamondPearl or GameFamily.Platinum => "Route 217", GameFamily.HeartGoldSoulSilver => "Ilex Forest", _ => "Desert Resort" };
+        (int, int) expected = family switch { GameFamily.DiamondPearl or GameFamily.Platinum => (7, 5), GameFamily.HeartGoldSoulSilver => (0, 3), _ => (3, 10) };
         var here = t.Zones.Where(x => t.PlaceName(x.Place) == known).ToList();
         Assert.Contains(here, x => ((int)(x.Calendar?[0] ?? x.Weather), x.Background) == expected);
 
@@ -76,6 +76,34 @@ public class ZoneSettingsTests
     }
 
     [Theory]
+    [InlineData("platinum")]
+    [InlineData("heartgold")]
+    [InlineData("soulsilver")]
+    public void LeagueBackground_FixesTheBattleIntro(string name)
+    {
+        if (Rom(name) is not { } path)
+        {
+            return;
+        }
+
+        var p = RomProject.Open(path);
+        ZoneSettingsTable t = ZoneSettingsTable.Load(p)!;
+        ZoneSettings zone = t.Zones.First(z => z.Background == 6);
+
+        // An ordinary background changes nothing in the code.
+        zone.Background = 5;
+        t.Save(p);
+        Assert.False(BattleIntro.IsFixed(p));
+
+        zone.Background = BattleIntro.FirstUnsafeBackground;
+        t.Save(p);
+        RomProject q = Reload(p);
+        Assert.True(BattleIntro.IsFixed(q));
+        BattleIntro.Fix(q);
+        Assert.True(BattleIntro.IsFixed(q));
+    }
+
+    [Theory]
     [MemberData(nameof(AllRoms))]
     public void Place_CanBeRenamed(string name)
     {
@@ -100,6 +128,7 @@ public class ZoneSettingsTests
     [InlineData("black")]
     [InlineData("white")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void Calendar_MonthsCanBeChanged(string name)
     {
         if (Rom(name) is not { } path)

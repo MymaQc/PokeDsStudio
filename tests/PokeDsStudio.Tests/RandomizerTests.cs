@@ -69,9 +69,11 @@ public class RandomizerTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("black")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void Randomizer_IsDeterministic_AndSaves(string name)
     {
         if (Rom(name) is not { } path)
@@ -177,9 +179,11 @@ public class RandomizerTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("black")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void ContentSteps_KeepGamePlayable(string name)
     {
         if (Rom(name) is not { } path)

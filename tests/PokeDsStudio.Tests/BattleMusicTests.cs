@@ -72,7 +72,9 @@ public class BattleMusicTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void Randomizer_ShufflesBattleMusic(string name)
     {
         if (Rom(name) is not { } path)

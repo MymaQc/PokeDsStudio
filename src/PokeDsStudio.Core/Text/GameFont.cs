@@ -28,8 +28,7 @@ public sealed record TextOverflow(int Line, int VisualLine, int Width, string Te
 /// the image (2 bits per pixel, high bits first); the CWDH does not contain these widths.</item>
 /// </list>
 /// Pixel values: 1 = letter, 2 = shadow, 0 and 3 = background (transparent).
-/// The Platinum path could not be verified (no test ROM): if a known path is missing, the font is
-/// searched for in all the ROM's NARCs.
+/// If a known path is missing, the font is searched for in all the ROM's NARCs.
 /// </summary>
 public sealed class GameFont
 {

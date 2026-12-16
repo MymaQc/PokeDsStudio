@@ -222,11 +222,13 @@ public class StaticTests
     [Theory]
     [InlineData("diamond")]
     [InlineData("pearl")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("soulsilver")]
     [InlineData("black")]
     [InlineData("white")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void Statics_ExcludeStarterGiftsAndHaveValidValues(string rom)
     {
         if (Rom(rom) is not { } path)
@@ -302,6 +304,7 @@ public class StaticTests
     [Theory]
     [InlineData("diamond")]
     [InlineData("pearl")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("soulsilver")]
     [InlineData("black")]
@@ -317,7 +320,7 @@ public class StaticTests
         List<StaticEncounter> statics = project.LoadStaticEncounters();
         var roamers = statics.Where(s => s.Kind == StaticKind.Roaming).ToList();
         bool isShared = project.Game.Generation == 5; // a single level for both roamers
-        int[] species = [300, 151, 493, 25];
+        int[] species = [300, 151, 493, 25, 143];
         for (int i = 0; i < roamers.Count; i++)
         {
             roamers[i].Species = species[i];
@@ -486,9 +489,11 @@ public class StaticTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("black")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void Randomizer_StaticsAndRivalStarters(string rom)
     {
         if (Rom(rom) is not { } path)

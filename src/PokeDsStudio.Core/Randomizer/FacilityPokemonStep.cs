@@ -51,11 +51,6 @@ public sealed class FacilityPokemonStep : IRandomizerStep
         RomProject project = ctx.Project;
         RandomizerSettings s = ctx.Settings;
         string facility = data.Source.Name;
-        if (BattleFacility.IsUnverified(ctx.Game))
-        {
-            ctx.Log.Warn($"{facility} : fichiers non vérifiés pour {ctx.Game.DisplayName}.");
-        }
-
         var originals = data.Pokemon.Where(m => m.Species >= 1 && m.Species <= ctx.SpeciesCount).ToList();
         // Legendaries are only offered if the original sets contain some.
         bool hadLegendaries = originals.Any(m => RandomizerContext.IsLegendary(m.Species));

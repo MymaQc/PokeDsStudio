@@ -17,6 +17,7 @@ public class HiddenGrottoesTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("black")]
     public void OtherGames_HaveNoGrottoes(string rom)
@@ -40,6 +41,7 @@ public class HiddenGrottoesTests
         var p = RomProject.Open(path);
         HiddenGrottoes data = HiddenGrottoes.Load(p)!;
         Assert.Equal(20, data.Grottoes.Count);
+        Assert.Equal(["Blanc 2", "Noir 2"], [HiddenGrottoes.VersionName(0), HiddenGrottoes.VersionName(1)]);
         // Grotto 1: Dunsparce (206), Herdier (507), Marill (183); levels 10 to 15.
         HiddenGrottoes.Grotto first = data.Grottoes[0];
         Assert.All(first.Groups[0, 0].Slots, s => Assert.Equal(206, s.Species));

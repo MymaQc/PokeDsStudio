@@ -180,9 +180,11 @@ public class MusicTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("black")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void Shuffle_IsOneToOne_AndDeterministic(string rom)
     {
         if (Rom(rom) is not { } path)
@@ -245,6 +247,7 @@ public class MusicTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("black")]
     public void Random_UsesOnlyMapTracks(string rom)
     {

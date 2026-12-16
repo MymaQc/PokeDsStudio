@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Globalization;
 using System.Text;
 
 namespace PokeDsStudio.Core.Text;
@@ -25,37 +24,17 @@ public sealed class Gen4TextCodec : ITextCodec
 
     private Gen4TextCodec()
     {
-        using (Stream stream = typeof(Gen4TextCodec).Assembly
-            .GetManifestResourceStream("PokeDsStudio.Core.Resources.gen4_charmap.txt")
-            ?? throw new InvalidOperationException("Table de caractères Gen 4 introuvable."))
+        foreach ((ushort code, char character) in Gen4Characters.All())
         {
-            using (var reader = new StreamReader(stream, Encoding.UTF8))
-            {
-                while (reader.ReadLine() is { } line)
-                {
-                    if (line.Length < 6 || line[0] == '#' || line[4] != '=')
-                    {
-                        continue;
-                    }
-
-                    string value = line[5..];
-                    if (value.Length != 1)
-                    {
-                        continue;   // characters outside the BMP (none in practice) are ignored
-                    }
-
-                    ushort code = ushort.Parse(line.AsSpan(0, 4), NumberStyles.HexNumber);
-                    _decode[code] = value[0];
-                    _encode.TryAdd(value[0], code);   // in case of duplicates, the first code wins
-                }
-
-                // Input aliases: keyboard characters missing from the game's font.
-                _encode.TryAdd('\'', _encode['’']);
-                _encode.TryAdd('"', _encode['”']);
-                _encode.TryAdd('«', _encode['《']);
-                _encode.TryAdd('»', _encode['》']);
-            }
+            _decode[code] = character;
+            _encode.TryAdd(character, code);   // in case of duplicates, the first code wins
         }
+
+        // Input aliases: keyboard characters missing from the game's font.
+        _encode.TryAdd('\'', _encode['’']);
+        _encode.TryAdd('"', _encode['”']);
+        _encode.TryAdd('«', _encode['《']);
+        _encode.TryAdd('»', _encode['》']);
     }
 
     /// <summary>True if the character exists in the Gen 4 character table.</summary>

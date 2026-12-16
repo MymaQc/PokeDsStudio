@@ -27,7 +27,7 @@ public class TrainerExtrasTests
     {
         return rom switch
         {
-            "diamond" or "pearl" => 246,
+            "diamond" or "pearl" or "platinum" => 246,
             "heartgold" or "soulsilver" => 20,
             "black" or "white" => 12,
             _ => 156,
@@ -154,6 +154,7 @@ public class TrainerExtrasTests
     /// names).</summary>
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("black")]
     public void BattleItems_MatchTypesAndSpecies(string name)
     {
@@ -185,6 +186,7 @@ public class TrainerExtrasTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("black")]
     public void OptionsOff_GiveTheSameRomAsBefore(string name)
     {
@@ -208,7 +210,9 @@ public class TrainerExtrasTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void OptionsOn_DoNotChangeEarlierSteps(string name)
     {
         if (Rom(name) is not { } path)
@@ -230,9 +234,11 @@ public class TrainerExtrasTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("black")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void ExtraPokemon_FitTheTeamAndSurviveReload(string name)
     {
         if (Rom(name) is not { } path)
@@ -414,9 +420,11 @@ public class TrainerExtrasTests
     [Theory]
     [InlineData("diamond")]
     [InlineData("pearl")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("black")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void DoubleBattles_ConvertTrainersAndPatchCode(string name)
     {
         if (Rom(name) is not { } path)
@@ -488,9 +496,11 @@ public class TrainerExtrasTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("black")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void Names_AreShuffledFromTheRomOwnNames(string name)
     {
         if (Rom(name) is not { } path)
@@ -552,9 +562,11 @@ public class TrainerExtrasTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("black")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void Roles_FindLeadersAndRivals(string name)
     {
         if (Rom(name) is not { } path)

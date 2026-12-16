@@ -66,8 +66,11 @@ public partial class ZoneEditorViewModel : ObservableObject
         {
             return _project.Game.Generation == 5
                 ? "La plupart des zones extérieures ont un calendrier, avec une météo par jour de l'année. Il passe avant la météo de la zone. Certains événements de l'histoire imposent leur propre météo. Météos testées une par une en jeu sur Noir."
-                : $"Météos testées une par une en jeu sur {(Family == GameFamily.HeartGoldSoulSilver ? "HeartGold" : "Diamant")}. "
-                + "Elle change en entrant dans la zone : une partie sauvegardée sur place garde l'ancienne jusqu'à la prochaine entrée.";
+                : $"Météos testées une par une en jeu sur {(Family switch { GameFamily.HeartGoldSoulSilver => "HeartGold", GameFamily.Platinum => "Platine", _ => "Diamant" })}. "
+                + "La météo change en entrant dans la zone : une partie sauvegardée sur place garde l'ancienne jusqu'à la prochaine entrée."
+                + (Family == GameFamily.Platinum
+                    ? " ⚠ : météo lourde, qui gèle le jeu dans les lieux déjà chargés (Bonaugure, Littorella…). À essayer en jeu avant de l'adopter."
+                    : "");
         }
     }
 

@@ -45,9 +45,11 @@ public class PickupAndThemeTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("black")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void Pickup_RandomizedAndSaved(string rom)
     {
         if (Rom(rom) is not { } path)
@@ -84,6 +86,7 @@ public class PickupAndThemeTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("black")]
     public void ThemedAreas_OneTypePerZone(string rom)
     {
@@ -156,9 +159,11 @@ public class TrainerAiTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("black")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void SmartAi_AddsExpertFlags_KeepsTutorials(string rom)
     {
         if (Rom(rom) is not { } path)

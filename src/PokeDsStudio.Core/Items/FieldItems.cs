@@ -79,7 +79,7 @@ public sealed class FieldItem
 /// <list type="bullet">
 /// <item>Visible Poké Balls: a dedicated script file (DP 370, HGSS 141, BW 864, B2 1240), one script per
 /// item; it is identified by the shape of its scripts, whatever its number.</item>
-/// <item>Hidden items: ARM9 table in Gen 4 (flags 0..n-1), script file in Gen 5 (BW 865, B2 1241).</item>
+/// <item>Hidden items: ARM9 table in Gen 4 (each entry has its own flag), script file in Gen 5 (BW 865, B2 1241).</item>
 /// <item>Locations: the "Poké Ball" NPCs call script 7000+n, hidden items 8000+n; the events of
 /// each map are linked to the place name through the map headers.</item>
 /// </list>
@@ -154,7 +154,8 @@ public static class FieldItemData
                 {
                     Storage = FieldItemStorage.Gen4HiddenTable,
                     File = -1,
-                    Index = i,
+                    // The game looks for the entry whose flag is the script number − 8000: the rank is never used.
+                    Index = U16(arm9, o + 6),
                     IsHidden = true,
                     ItemOffset = o,
                     QuantityOffset = o + 2,
@@ -330,7 +331,8 @@ public static class FieldItemData
 
     /// <summary>
     /// Gen 4 hidden item table: the longest run (≥ 100) of plausible 8-byte entries
-    /// (valid item, quantity 1..99, zero u16 at +4) whose flags are exactly 0..n-1.
+    /// (valid item, quantity 1..99, zero u16 at +4) whose flags are all different and start from 0. They are
+    /// contiguous in DP and HGSS; Platinum skips from 228 to 256.
     /// </summary>
     private static void FindGen4HiddenTable(byte[] a, int itemCount, Layout layout)
     {
@@ -353,7 +355,7 @@ public static class FieldItemData
             if (n >= 100 && n > best)
             {
                 var flags = Enumerable.Range(0, n).Select(i => U16(a, s + i * 8 + 6)).ToHashSet();
-                if (flags.Count == n && flags.Max() == n - 1)
+                if (flags.Count == n && Enumerable.Range(0, 100).All(i => flags.Contains((ushort)i)))
                 {
                     best = n;
                     bestStart = s;

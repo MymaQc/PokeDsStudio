@@ -5,12 +5,12 @@ namespace PokeDsStudio.Tests;
 /// <summary>
 /// Selection of the real ROMs used by the tests (folder <c>POKEDS_ROM_DIR</c>).
 /// To save memory and time, only one game per family is tested by default:
-/// diamond, heartgold, black, black2. <c>POKEDS_TEST_ROMS=all</c> tests every ROM in the folder;
+/// diamond, platinum, heartgold, black, black2. <c>POKEDS_TEST_ROMS=all</c> tests every ROM in the folder;
 /// <c>POKEDS_TEST_ROMS=diamond,white</c> picks a list.
 /// </summary>
 internal static class TestRoms
 {
-    public static readonly string[] DefaultSet = ["diamond", "heartgold", "black", "black2"];
+    public static readonly string[] DefaultSet = ["diamond", "platinum", "heartgold", "black", "black2"];
 
     private static readonly HashSet<string>? s_enabled = ReadEnabled();
 

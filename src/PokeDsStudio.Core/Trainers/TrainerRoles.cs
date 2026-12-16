@@ -22,7 +22,7 @@ public enum TrainerRole
 /// <item>"multi" battles (two independent trainers facing the player, with or without a partner)
 /// come from the lists of Universal Pokemon Randomizer ZX: these trainers must not exceed 3 Pokémon.</item>
 /// </list>
-/// The Platinum classes are the same as those of Diamond/Pearl (not verified on a Platinum ROM).
+/// Platinum keeps the classes of Diamond/Pearl and adds those of the Battle Frontier.
 /// </summary>
 public sealed class TrainerRoles
 {
@@ -73,8 +73,12 @@ public sealed class TrainerRoles
         {
             // Gym Leaders 62, 64, 74-79; Elite Four 65-68; Champion 69; rival 63; commanders 72, 87, 88; Cyrus 86;
             // Tower Tycoon 97. Partners of two-player battles (90-94) and the Professor's assistant (95, 96).
-            GameFamily.DiamondPearl or GameFamily.Platinum => (
+            GameFamily.DiamondPearl => (
                 [62, 63, 64, 65, 66, 67, 68, 69, 72, 74, 75, 76, 77, 78, 79, 86, 87, 88, 97],
+                [0, 1, 90, 91, 92, 93, 94, 95, 96]),
+            // Same classes, plus the Battle Frontier Brains 99-102.
+            GameFamily.Platinum => (
+                [62, 63, 64, 65, 66, 67, 68, 69, 72, 74, 75, 76, 77, 78, 79, 86, 87, 88, 97, 99, 100, 101, 102],
                 [0, 1, 90, 91, 92, 93, 94, 95, 96]),
             // Johto/Kanto Gym Leaders 66-76, 98, 103-108, 110; Elite Four 87-89, 112; Lance 86; rival 23; Red 109;
             // Team Rocket Executives 114, 116-118; Giovanni 124; Battle Frontier Brains 97, 99-102.

@@ -27,9 +27,11 @@ public class ProjectTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("black")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void History_UndoRedo_RestoresExactState(string name)
     {
         if (Rom(name) is not { } path)
@@ -76,9 +78,11 @@ public class ProjectTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("black")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void ProjectFile_RoundTrip_GivesIdenticalRom(string name)
     {
         if (Rom(name) is not { } path)
@@ -135,9 +139,11 @@ public class ProjectTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("black")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void Validator_CleanRomHasNoError_BrokenDataIsReported(string name)
     {
         if (Rom(name) is not { } path)

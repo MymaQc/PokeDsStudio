@@ -148,6 +148,7 @@ public class TweakTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     public void InstantText_PrinterTaskBehaves(string name)
     {
@@ -624,6 +625,7 @@ public class TweakTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     public void AllTweaks_TogetherAndReversible(string name)
     {

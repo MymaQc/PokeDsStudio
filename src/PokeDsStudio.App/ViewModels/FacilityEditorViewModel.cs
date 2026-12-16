@@ -78,7 +78,6 @@ public partial class FacilityEditorViewModel : ObservableObject
     public string Title { get; }
     public string Help { get; }
     public string Status { get; }
-    public bool IsUnverified { get; }
     public int SpeciesCount { get; }
 
     public FacilityEditorViewModel(RomProject project, PokemonSprites sprites, BattleFacility data)
@@ -93,7 +92,6 @@ public partial class FacilityEditorViewModel : ObservableObject
         SpeciesCount = GameFiles.SpeciesCount(project.Game);
         Title = data.Source.Name;
         Help = data.Source.Help;
-        IsUnverified = BattleFacility.IsUnverified(project.Game);
         var classes = project.TrainerClassNames().Select(TrainerEditorViewModel.CleanName).ToList();
 
         // Trainers that use each set.
@@ -201,9 +199,26 @@ public partial class FacilityEditorViewModel : ObservableObject
         }
     }
 
+    /// <summary>Warning shown when a trainer has too few different species or items left (empty otherwise).</summary>
+    public string DrawWarning
+    {
+        get
+        {
+            List<BattleFacility.FacilityTrainer> stuck = ModifiedCount == 0 ? [] : _data.TrainersWithTooFewChoices();
+            if (stuck.Count == 0)
+            {
+                return "";
+            }
+
+            string names = string.Join(", ", stuck.Take(3).Select(t => _allTrainers.FirstOrDefault(v => v.Data == t)?.Display ?? $"n° {t.Index}"));
+            return $"⚠ {stuck.Count} dresseur(s) n'ont plus assez d'espèces ou d'objets différents ({names}{(stuck.Count > 3 ? "…" : "")}) : le jeu se bloquerait en composant leur équipe. Gardez au moins 3 espèces et 3 objets différents par dresseur.";
+        }
+    }
+
     internal void NotifyModified()
     {
         OnPropertyChanged(nameof(ModifiedCount));
+        OnPropertyChanged(nameof(DrawWarning));
     }
 
     /// <summary>Writes the modified Pokémon sets into the project; the ROM is written on save.</summary>

@@ -15,23 +15,39 @@ public sealed class TutorMove
     /// <summary>Move number taught by the tutor.</summary>
     public int Move { get; set; }
 
-    /// <summary>Cost (Battle Points in HGSS/Platinum, Shards in B2W2).</summary>
-    public int Cost { get; set; }
+    /// <summary>
+    /// Costs, in the order of <see cref="TutorTable.CostNames"/>: one value (Battle Points in HGSS, Shards in B2W2) or
+    /// four in Platinum (red, blue, yellow and green Shards).
+    /// </summary>
+    public int[] Costs { get; init; } = [0];
+
+    /// <summary>First cost: the only one, except in Platinum.</summary>
+    public int Cost
+    {
+        get
+        {
+            return Costs[0];
+        }
+        set
+        {
+            Costs[0] = value;
+        }
+    }
 
     /// <summary>Group (tutor's location).</summary>
     public int Group { get; init; }
-
-    /// <summary>Extra raw field kept as is (HGSS/Pt: location; B2W2: display order).</summary>
-    public int Extra { get; init; }
 }
 
 /// <summary>
 /// Move Tutors. Supported:
 /// <list type="bullet">
 /// <item>HGSS (verified): 52 entries of 4 bytes in overlay 1 (u16 move, u8 cost in BP, u8 location),
-/// compatibility in <c>fielddata/wazaoshie/waza_oshie.bin</c> (8 bytes per record, record no. = index − 1).</item>
-/// <item>Platinum (unverified, no ROM): same format expected, table found by pattern.</item>
-/// <item>B2W2 (verified on Black 2): 60 entries of 12 bytes in overlay 36 (u32 move, u32 cost in Shards,
+/// compatibility in <c>fielddata/wazaoshie/waza_oshie.bin</c> (8 bytes per entry).</item>
+/// <item>Platinum (verified): 38 entries of 12 bytes in overlay 5 (u16 move, 4 × u8 cost in red, blue, yellow and green
+/// Shards, u16 unused, u32 location), directly followed by the compatibility (5 bytes per entry).</item>
+/// <item>In both, the 505 compatibility entries are the species 1 to 493, then the alternate forms: the two Egg records
+/// have no entry.</item>
+/// <item>B2W2 (verified): 60 entries of 12 bytes in overlay 36 (u32 move, u32 cost in Shards,
 /// u32 display order), 4 groups in the order Humilau City (13), Driftveil City (15), Nacrene City (15), Lacunosa Town
 /// (17); compatibility in the personal record: one u32 per group, at 0x44, 0x3C, 0x48 and 0x40 respectively
 /// (bit n = n-th move of the group in table order). The u32 at 0x38 (ultimate moves, Draco Meteor)
@@ -96,11 +112,26 @@ public sealed class TutorTable
     {
         get
         {
-            return IsB2W2
-                ? ["Humilau", "Driftveil", "Nacrene", "Lentimas"]
-                : Game.Family == GameFamily.HeartGoldSoulSilver
-                    ? ["Zone de Combat · tuteur 1", "Zone de Combat · tuteur 2", "Zone de Combat · tuteur 3", "Coup d'Boule (Bois aux Chênes)"]
-                    : ["Lieu 0", "Lieu 1", "Lieu 2", "Lieu 3"];
+            return Game.Family switch
+            {
+                GameFamily.Black2White2 => ["Humilau", "Driftveil", "Nacrene", "Lentimas"],
+                GameFamily.Platinum => ["Route 212", "Aire de Survie", "Frimapic"],
+                _ => ["Zone de Combat · tuteur 1", "Zone de Combat · tuteur 2", "Zone de Combat · tuteur 3", "Coup d'Boule (Bois aux Chênes)"],
+            };
+        }
+    }
+
+    /// <summary>Name of each cost of a move (see <see cref="TutorMove.Costs"/>).</summary>
+    public IReadOnlyList<string> CostNames
+    {
+        get
+        {
+            return Game.Family switch
+            {
+                GameFamily.Black2White2 => ["Tessons"],
+                GameFamily.Platinum => ["Rouges", "Bleus", "Jaunes", "Verts"],
+                _ => ["PCo"],
+            };
         }
     }
 
@@ -114,7 +145,7 @@ public sealed class TutorTable
 /// <summary>Extension methods to detect and access move tutor data of a project.</summary>
 public static class MoveTutorData
 {
-    // HGSS / Platinum: the list starts with Dive, Mud-Slap, Fury Cutter, Icy Wind.
+    // HGSS: the list starts with Dive, Mud-Slap, Fury Cutter, Icy Wind.
     private static readonly int[] s_gen4Signature = [291, 189, 210, 196];
     // B2W2: Driftveil City group (Bind, Snore, Knock Off).
     private static readonly int[] s_b2W2Signature = [20, 173, 282];
@@ -130,7 +161,18 @@ public static class MoveTutorData
         1, 1, 1, 2, 2, 1, 0, 1, 0, 0, 2, 2, 1, 1, 2, 2, 2, 2, 2, 2, 2, 1, 1, 2, 0, 3,
     ];
 
-    /// <summary>Path in the ROM of the Gen 4 move tutor compatibility file.</summary>
+    // Platinum: location of each tutor (u32 at +8 of the 38 entries), same use.
+    private static readonly byte[] s_platinumLocations =
+    [
+        0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 2, 2, 0, 2, 1, 1,
+        1, 2, 1, 0, 0, 1, 1, 1, 1, 1, 2, 2, 1, 0, 1, 0, 0, 2, 2,
+    ];
+
+    private const int PlatinumEntrySize = 12;
+    private const int PlatinumCompatibilitySize = 5;
+    private const int Gen4CompatibilityCount = 505;
+
+    /// <summary>Path in the ROM of the HGSS move tutor compatibility file.</summary>
     public const string Gen4CompatibilityPath = "fielddata/wazaoshie/waza_oshie.bin";
 
     // Weak table: the cache does not keep the project (and its ROM) alive once it is no longer used.
@@ -159,6 +201,7 @@ public static class MoveTutorData
                     {
                         GameFamily.HeartGoldSoulSilver => FindHgss(data, moveCount),
                         GameFamily.Black2White2 => FindB2W2(data, moveCount),
+                        GameFamily.Platinum => FindPlatinum(data, moveCount),
                         _ => -1,
                     };
                     if (o >= 0)
@@ -167,11 +210,11 @@ public static class MoveTutorData
                         break;
                     }
                 }
-                // 2) Original moves (Platinum; fallback for the others).
+                // 2) Original moves (fallback for HGSS and B2W2).
                 (int[] sig, int stride, bool isWide32) = p.Game.Generation == 4 ? (s_gen4Signature, 4, false) : (s_b2W2Signature, 12, true);
                 foreach (OverlayEntry ov in p.Rom.Arm9Overlays)
                 {
-                    if (found is not null)
+                    if (found is not null || p.Game.Family == GameFamily.Platinum)
                     {
                         break;
                     }
@@ -202,6 +245,32 @@ public static class MoveTutorData
                 int e = o + k * 4;
                 int move = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(e));
                 if (data[e + 3] != s_hgssLocations[k] || move <= 0 || move >= moveCount)
+                {
+                    break;
+                }
+            }
+
+            if (k == n)
+            {
+                return o;
+            }
+        }
+
+        return -1;
+    }
+
+    private static int FindPlatinum(byte[] data, int moveCount)
+    {
+        int n = s_platinumLocations.Length;
+        int size = n * PlatinumEntrySize + Gen4CompatibilityCount * PlatinumCompatibilitySize;
+        for (int o = 0; o + size <= data.Length; o += 4)
+        {
+            int k = 0;
+            for (; k < n; k++)
+            {
+                Span<byte> e = data.AsSpan(o + k * PlatinumEntrySize, PlatinumEntrySize);
+                int move = BinaryPrimitives.ReadUInt16LittleEndian(e);
+                if (BinaryPrimitives.ReadUInt32LittleEndian(e[8..]) != s_platinumLocations[k] || move <= 0 || move >= moveCount)
                 {
                     break;
                 }
@@ -292,7 +361,24 @@ public static class MoveTutorData
         int moveCount = p.MoveNames.Count;
         var moves = new List<TutorMove>();
 
-        if (p.Game.Generation == 4)
+        if (p.Game.Family == GameFamily.Platinum)
+        {
+            for (int i = 0; i < s_platinumLocations.Length; i++)
+            {
+                Span<byte> e = data.AsSpan(loc.Offset + i * PlatinumEntrySize, PlatinumEntrySize);
+                moves.Add(new TutorMove
+                {
+                    Index = i,
+                    Move = BinaryPrimitives.ReadUInt16LittleEndian(e),
+                    Costs = [e[2], e[3], e[4], e[5]],
+                    Group = e[8],
+                });
+            }
+
+            ReadOnlySpan<byte> compat = data.AsSpan(loc.Offset + moves.Count * PlatinumEntrySize, Gen4CompatibilityCount * PlatinumCompatibilitySize);
+            return new TutorTable(p.Game, loc.Overlay, loc.Offset, PlatinumEntrySize, moves, ReadGen4Compatibility(p, compat, PlatinumCompatibilitySize, moves.Count));
+        }
+        else if (p.Game.Generation == 4)
         {
             if (!p.Rom.FileExists(Gen4CompatibilityPath))
             {
@@ -308,7 +394,7 @@ public static class MoveTutorData
                     break;
                 }
 
-                moves.Add(new TutorMove { Index = i, Move = move, Cost = e[2], Group = e[3], Extra = e[3] });
+                moves.Add(new TutorMove { Index = i, Move = move, Cost = e[2], Group = e[3] });
             }
 
             byte[] compat = p.Rom.GetFile(Gen4CompatibilityPath);
@@ -318,22 +404,7 @@ public static class MoveTutorData
                 return null;
             }
 
-            int personalCount = p.GetNarc(GameFile.PokemonPersonal).Count;
-            bool[][] table = new bool[personalCount][];
-            for (int s = 0; s < personalCount; s++)
-            {
-                int e = s - 1;
-                if (s == 0 || (e + 1) * entrySize > compat.Length)
-                {
-                    table[s] = [];
-                    continue;
-                }
-
-                table[s] = Enumerable.Range(0, moves.Count)
-                    .Select(j => (compat[e * entrySize + j / 8] >> (j % 8) & 1) != 0).ToArray();
-            }
-
-            return new TutorTable(p.Game, loc.Overlay, loc.Offset, 4, moves, table);
+            return new TutorTable(p.Game, loc.Overlay, loc.Offset, 4, moves, ReadGen4Compatibility(p, compat, entrySize, moves.Count));
         }
         else
         {
@@ -349,7 +420,6 @@ public static class MoveTutorData
                         Move = (int)BinaryPrimitives.ReadUInt32LittleEndian(e),
                         Cost = (int)BinaryPrimitives.ReadUInt32LittleEndian(e[4..]),
                         Group = g,
-                        Extra = (int)BinaryPrimitives.ReadUInt32LittleEndian(e[8..]),
                     });
                 }
             }
@@ -380,6 +450,64 @@ public static class MoveTutorData
         }
     }
 
+    /// <summary>
+    /// Compatibility entry of a personal record, or -1 if it has none. The two Egg records (494 and 495) are skipped: the
+    /// forms that follow them have the entries 493 and above.
+    /// </summary>
+    internal static int Gen4CompatibilityEntry(int record)
+    {
+        return record switch
+        {
+            0 or 494 or 495 => -1,
+            < 494 => record - 1,
+            _ => record - 3,
+        };
+    }
+
+    private static bool[][] ReadGen4Compatibility(RomProject p, ReadOnlySpan<byte> compat, int size, int moveCount)
+    {
+        bool[][] table = new bool[p.GetNarc(GameFile.PokemonPersonal).Count][];
+        for (int s = 0; s < table.Length; s++)
+        {
+            int e = Gen4CompatibilityEntry(s);
+            if (e < 0 || (e + 1) * size > compat.Length)
+            {
+                table[s] = [];
+                continue;
+            }
+
+            bool[] row = new bool[moveCount];
+            for (int j = 0; j < moveCount; j++)
+            {
+                row[j] = (compat[e * size + j / 8] >> (j % 8) & 1) != 0;
+            }
+
+            table[s] = row;
+        }
+
+        return table;
+    }
+
+    private static void WriteGen4Compatibility(TutorTable table, Span<byte> compat, int size)
+    {
+        for (int s = 1; s < table.Compatibility.Length; s++)
+        {
+            bool[] row = table.Compatibility[s];
+            int e = Gen4CompatibilityEntry(s);
+            if (row.Length == 0 || e < 0 || (e + 1) * size > compat.Length)
+            {
+                continue;
+            }
+
+            for (int j = 0; j < row.Length; j++)
+            {
+                int at = e * size + j / 8;
+                byte mask = (byte)(1 << (j % 8));
+                compat[at] = row[j] ? (byte)(compat[at] | mask) : (byte)(compat[at] & ~mask);
+            }
+        }
+    }
+
     private static int GroupStart(int group)
     {
         return s_b2W2GroupSizes.Take(group).Sum();
@@ -401,7 +529,7 @@ public static class MoveTutorData
     }
 
     /// <summary>
-    /// Writes the moves, costs and compatibilities. HGSS/Pt: overlay + compatibility file;
+    /// Writes the moves, costs and compatibilities. HGSS: overlay + compatibility file; Platinum: overlay only;
     /// B2W2: overlay + personal records (archive marked as modified).
     /// ⚠ B2W2: the bits are written directly into the records archive; any <c>PokemonPersonal</c> record
     /// loaded earlier and saved afterwards would overwrite them. Call this method after the other record
@@ -418,6 +546,14 @@ public static class MoveTutorData
                 BinaryPrimitives.WriteUInt16LittleEndian(e, (ushort)m.Move);
                 e[2] = (byte)Math.Clamp(m.Cost, 0, 255);
             }
+            else if (p.Game.Family == GameFamily.Platinum)
+            {
+                BinaryPrimitives.WriteUInt16LittleEndian(e, (ushort)m.Move);
+                for (int i = 0; i < m.Costs.Length; i++)
+                {
+                    e[2 + i] = (byte)Math.Clamp(m.Costs[i], 0, 255);
+                }
+            }
             else
             {
                 BinaryPrimitives.WriteUInt32LittleEndian(e, (uint)m.Move);
@@ -425,29 +561,22 @@ public static class MoveTutorData
             }
         }
 
+        if (p.Game.Family == GameFamily.Platinum)
+        {
+            WriteGen4Compatibility(table, data.AsSpan(table.Offset + table.Count * PlatinumEntrySize, Gen4CompatibilityCount * PlatinumCompatibilitySize), PlatinumCompatibilitySize);
+        }
+
         p.Rom.SetOverlay(table.Overlay, data);
+
+        if (p.Game.Family == GameFamily.Platinum)
+        {
+            return;
+        }
 
         if (p.Game.Generation == 4)
         {
             byte[] compat = p.Rom.GetFile(Gen4CompatibilityPath).ToArray();
-            int size = Gen4EntrySize(compat.Length, table.Count);
-            for (int s = 1; s < table.Compatibility.Length; s++)
-            {
-                bool[] row = table.Compatibility[s];
-                int e = s - 1;
-                if (row.Length == 0 || (e + 1) * size > compat.Length)
-                {
-                    continue;
-                }
-
-                for (int j = 0; j < row.Length; j++)
-                {
-                    int at = e * size + j / 8;
-                    byte mask = (byte)(1 << (j % 8));
-                    compat[at] = row[j] ? (byte)(compat[at] | mask) : (byte)(compat[at] & ~mask);
-                }
-            }
-
+            WriteGen4Compatibility(table, compat, Gen4EntrySize(compat.Length, table.Count));
             p.Rom.SetFile(Gen4CompatibilityPath, compat);
         }
         else

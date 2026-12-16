@@ -111,13 +111,11 @@ public static class GameFiles
         [GameFile.PokemonSprites] = "poketool/pokegra/pl_pokegra.narc",
         [GameFile.PokemonIcons] = "poketool/icongra/pl_poke_icon.narc",
         [GameFile.ItemIcons] = "itemtool/itemdata/item_icon.narc",
-        // Not verified on a real Platinum ROM (taken from the DP structure).
         [GameFile.PokedexData] = "application/zukanlist/zkn_data/zukan_data.narc",
         [GameFile.PokedexDataVariant] = "application/zukanlist/zkn_data/zukan_data_gira.narc",
-        // Not verified on a real Platinum ROM (community documentation): the format is checked at load time.
         [GameFile.FacilityTrainers] = "battle/b_pl_tower/pl_btdtr.narc",
         [GameFile.FacilityPokemon] = "battle/b_pl_tower/pl_btdpm.narc",
-        // Maps: not verified on a real Platinum ROM (names without "_release", per the documentation).
+        // Unlike DP, the names have no "_release" suffix.
         [GameFile.MapEvents] = "fielddata/eventdata/zone_event.narc",
         [GameFile.MapMatrices] = "fielddata/mapmatrix/map_matrix.narc",
         [GameFile.MapLand] = "fielddata/land_data/land_data.narc",
@@ -202,7 +200,7 @@ public static class GameFiles
                 [GameFile.HiddenGrottoes] = "a/2/7/3",
                 [GameFile.Scripts] = "a/0/5/6",
                 [GameFile.PokedexData] = "a/0/9/7",
-                // Battle Subway (White 2 not verified). The Pokémon World Tournament (a/2/4/8 onward) is not handled.
+                // Battle Subway. The Pokémon World Tournament (a/2/4/8 onward) is not handled.
                 [GameFile.FacilityTrainers] = "a/2/1/2",
                 [GameFile.FacilityPokemon] = "a/2/1/1",
                 [GameFile.MapEvents] = "a/1/2/6",

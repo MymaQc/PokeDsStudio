@@ -25,7 +25,6 @@ public static class EncounterLocations
 
     /// <summary>
     /// Location names bank and minimum number of lines expected (consistency check).
-    /// ⚠️ Platinum (433) could not be verified for lack of a ROM.
     /// </summary>
     public static (int Bank, int MinLines) LocationNamesBank(GameFamily family)
     {

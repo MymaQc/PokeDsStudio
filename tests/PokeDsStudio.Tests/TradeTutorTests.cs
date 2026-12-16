@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using PokeDsStudio.Core;
+using PokeDsStudio.Core.Games;
 using PokeDsStudio.Core.Pokemon;
 using PokeDsStudio.Core.Randomizer;
 using PokeDsStudio.Core.Trades;
@@ -162,11 +163,13 @@ public class TradeTutorTests
     [Theory]
     [InlineData("diamond", 0)]
     [InlineData("pearl", 0)]
+    [InlineData("platinum", 38)]
     [InlineData("heartgold", 52)]
     [InlineData("soulsilver", 52)]
     [InlineData("black", 0)]
     [InlineData("white", 0)]
     [InlineData("black2", 60)]
+    [InlineData("white2", 60)]
     public void TutorTableIsFound(string name, int count)
     {
         if (Rom(name) is not { } path)
@@ -191,9 +194,24 @@ public class TradeTutorTests
         // Ditto learns nothing; Magikarp only learns Bounce (340).
         Assert.DoesNotContain(true, table.Compatibility[132]);
         Assert.Equal([340], table.Moves.Where(m => table.Compatibility[129][m.Index]).Select(m => m.Move));
-        if (!table.IsB2W2)
+        if (p.Game.Family == GameFamily.HeartGoldSoulSilver)
         {
             Assert.Contains(table.Moves, m => m.Move == 29 && m.Group == 3); // Headbutt
+        }
+
+        if (p.Game.Family == GameFamily.Platinum)
+        {
+            Assert.Equal([2, 6, 0, 0], table.Moves[6].Costs); // Fire Punch: 2 red and 6 blue Shards
+        }
+
+        if (p.Game.Generation == 4)
+        {
+            // The Egg records have no entry: Deoxys Attack (496) is the one that learns Superpower (276).
+            int superpower = table.Moves.Single(m => m.Move == 276).Index;
+            Assert.Empty(table.Compatibility[494]);
+            Assert.Equal([true, false, false], Enumerable.Range(496, 3).Select(i => table.Compatibility[i][superpower]));
+            Assert.Equal(p.LoadPersonal().Count, table.Compatibility.Length);
+            Assert.NotEmpty(table.Compatibility[^1]);
         }
     }
 
@@ -265,9 +283,11 @@ public class TradeTutorTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("black")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void RandomizerStepsAreDeterministicAndKeepPersonalChanges(string name)
     {
         if (Rom(name) is not { } path)

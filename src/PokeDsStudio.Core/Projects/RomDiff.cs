@@ -701,7 +701,7 @@ public static class RomDiff
                 for (int k = 0; k < HiddenGrottoes.Groups; k++)
                 {
                     (HiddenGrottoes.Group x, HiddenGrottoes.Group y) = (a.Grottoes[g].Groups[v, k], b.Grottoes[g].Groups[v, k]);
-                    string label = $"{HiddenGrottoes.VersionName(o.Game, v)} · groupe {k + 1}";
+                    string label = $"{HiddenGrottoes.VersionName(v)} · groupe {k + 1}";
                     for (int i = 0; i < HiddenGrottoes.Slots; i++)
                     {
                         Field(ch, $"{label} · Pokémon {i + 1}", x.Slots[i].Species, y.Slots[i].Species, n.Species);
@@ -761,7 +761,10 @@ public static class RomDiff
         for (int i = 0; i < Math.Min(a.Count, b.Count); i++)
         {
             Field(ch, $"Capacité {i + 1}", a.Moves[i].Move, b.Moves[i].Move, m => n.Move(m));
-            Field(ch, $"Capacité {i + 1} · prix", a.Moves[i].Cost, b.Moves[i].Cost);
+            for (int k = 0; k < a.CostNames.Count; k++)
+            {
+                Field(ch, $"Capacité {i + 1} · prix ({a.CostNames[k]})", a.Moves[i].Costs[k], b.Moves[i].Costs[k]);
+            }
         }
 
         int compat = 0;

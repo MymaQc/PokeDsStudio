@@ -61,12 +61,11 @@ public sealed class BattleMusicEntry
 /// Battle music.
 /// <list type="bullet">
 /// <item>Gen 4: ARM9 table, one row per opponent group: u16 transition, u16 music. The group depends on the
-/// trainer class or the wild species. DP: 31 rows; HGSS: 45. It is located by its transitions (12 to 24).</item>
+/// trainer class or the wild species. DP: 31 rows; Platinum: 35; HGSS: 45. It is located by its transitions (12 to 24).</item>
 /// <item>Gen 5: encounter overlay. A table of u16 for the special classes (11 groups in BW, 14 in B2W2),
 /// then one number for the other trainers; the wild Pokémon music tracks are the constants of the function
 /// located just before. These positions are located by the code that reads them.</item>
 /// </list>
-/// Not supported: Platinum (no ROM available to verify the order of its table).
 /// </summary>
 public sealed class BattleMusicTable
 {
@@ -109,7 +108,7 @@ public sealed class BattleMusicTable
         }
     }
 
-    // Groups read from the game code (DP 0x020475C0 and 0x02047668; HGSS tables 0x020FC3CA and 0x020FC3B4).
+    // Groups read from the game code (DP 0x020475C0 and 0x02047668; Platinum 0x02051C20 and 0x02051CD0; HGSS tables 0x020FC3CA and 0x020FC3B4).
     private static readonly Row[] s_diamondRows =
     [
         Row.Trainer(62), Row.Trainer(74), Row.Trainer(75), Row.Trainer(76), Row.Trainer(77), Row.Trainer(78), Row.Trainer(64), Row.Trainer(79),
@@ -119,6 +118,19 @@ public sealed class BattleMusicTable
         Row.Trainer(73, 89), Row.Trainer(72, 87, 88), Row.Trainer(86),
         Row.Trainer("Tour de Combat"), Row.Trainer("Combat en liaison"), Row.Trainer("Dresseurs en combat double"),
         Row.Wild("Pokémon sauvages en combat double"), Row.Trainer(97),
+        Row.Trainer("Autres dresseurs"), Row.Wild("Autres Pokémon sauvages"),
+    ];
+
+    private static readonly Row[] s_platinumRows =
+    [
+        Row.Trainer(62), Row.Trainer(74), Row.Trainer(75), Row.Trainer(76), Row.Trainer(77), Row.Trainer(78), Row.Trainer(64), Row.Trainer(79),
+        Row.Trainer(65), Row.Trainer(66), Row.Trainer(67), Row.Trainer(68), Row.Trainer(69), Row.Trainer(63),
+        Row.Wild("Shaymin"), Row.Wild("Dialga, Palkia"), Row.Wild("Créhelf, Créfadet"), Row.Wild("Créfollet"), Row.Wild("Arceus"),
+        Row.Wild("Motisma, Heatran, Regigigas, Darkrai"), Row.Wild("Cresselia"), Row.Wild("Artikodin, Électhor, Sulfura"), Row.Wild("Giratina"),
+        Row.Wild("Regirock, Regice, Registeel"),
+        Row.Trainer(73, 89), Row.Trainer(72, 87, 88), Row.Trainer(86),
+        Row.Trainer("Tour de Combat"), Row.Trainer("Combat en liaison"), Row.Trainer("Dresseurs en combat double"),
+        Row.Wild("Pokémon sauvages en combat double"), Row.Trainer(97, 99, 100, 101, 102), Row.Trainer("Tanguy en combat double"),
         Row.Trainer("Autres dresseurs"), Row.Wild("Autres Pokémon sauvages"),
     ];
 
@@ -171,6 +183,7 @@ public sealed class BattleMusicTable
         return p.Game.Family switch
         {
             GameFamily.DiamondPearl => LoadGen4(p, s_diamondRows),
+            GameFamily.Platinum => LoadGen4(p, s_platinumRows),
             GameFamily.HeartGoldSoulSilver => LoadGen4(p, s_heartGoldRows),
             GameFamily.BlackWhite => LoadGen5(p, s_blackRows, s_blackWild, 571),
             GameFamily.Black2White2 => LoadGen5(p, s_black2Rows, s_black2Wild, 481),

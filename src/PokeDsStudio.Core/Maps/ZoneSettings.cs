@@ -167,8 +167,7 @@ public sealed class ZoneSettings
 /// Location, weather and battle background of each zone, read from the map headers (see <see cref="MapHeaders"/>).
 /// <list type="bullet">
 /// <item>DP: location u16 @18, weather u8 @20, background = low 4 bits of byte @23.</item>
-/// <item>Pt: location u8 @18, weather u8 @20, background = bits 7 to 11 of word @22 (per the documentation,
-/// unverified).</item>
+/// <item>Pt: location u8 @18, weather u8 @20, background = bits 7 to 11 of word @22.</item>
 /// <item>HGSS: location u8 @18, 32-bit word @20: weather bits 1 to 7, background bits 20 to 24.</item>
 /// <item>Gen 5: location u8 @26, weather = low 6 bits of word @28, background = bits 5 to 9 of word @30;
 /// B2W2: level offset for Easy and Challenge Modes = high 3 bits of word @34.</item>
@@ -456,6 +455,11 @@ public sealed class ZoneSettingsTable
         if (Zones.FirstOrDefault(z => z.IsCalendarModified && z.Calendar.AsSpan().ContainsAnyExceptInRange((byte)0, (byte)MaxWeather)) is { } bad)
         {
             throw new InvalidOperationException($"Zone {bad.Zone} : météo du calendrier hors limites.");
+        }
+
+        if (Zones.Any(z => z.Background != z.OriginalBackground && BattleIntro.NeedsFix(_family, z.Background)))
+        {
+            BattleIntro.Fix(p);
         }
 
         if (Zones.Where(z => z.IsCalendarModified).ToList() is { Count: > 0 } calendars)

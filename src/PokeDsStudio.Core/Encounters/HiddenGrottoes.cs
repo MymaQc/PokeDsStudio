@@ -6,7 +6,7 @@ namespace PokeDsStudio.Core.Encounters;
 
 /// <summary>
 /// Hidden Grotto Pokémon of B2W2 (NARC <c>a/2/7/3</c>, one 220-byte file per grotto).
-/// Each file contains, for each of the 2 versions, 3 groups of 26 bytes:
+/// Each file contains, for each of the 2 versions (White 2, then Black 2), 3 groups of 26 bytes:
 /// 4 species (u16), 4 max levels, 4 min levels, 4 male rates (u8, out of 100), 4 forms, 2 padding bytes.
 /// The following 64 bytes (findable items) are not modified.
 /// </summary>
@@ -61,11 +61,11 @@ public sealed class HiddenGrottoes
     /// <summary>All Hidden Grottoes read from the ROM, in file order.</summary>
     public List<Grotto> Grottoes { get; } = [];
 
-    /// <summary>Name of the version of a block. ⚠️ Assumed order (Black 2 then White 2), not verified in
-    /// game.</summary>
-    public static string VersionName(GameInfo game, int version)
+    /// <summary>Name of the version of a block: the code of Black 2 skips the first one, the code of White 2 does
+    /// not.</summary>
+    public static string VersionName(int version)
     {
-        return version == 0 ? "Noir 2" : "Blanc 2";
+        return version == 0 ? "Blanc 2" : "Noir 2";
     }
 
     /// <summary>Returns true if the ROM has the Hidden Grotto data, which only B2W2 has.</summary>
@@ -128,7 +128,7 @@ public sealed class HiddenGrottoes
         zone.LocationNames.Add($"Trouée Cachée n°{grotto + 1}");
         for (int v = 0; v < Versions; v++)
         {
-            var table = new EncounterTable { Name = VersionName(game, v) };
+            var table = new EncounterTable { Name = VersionName(v) };
             for (int k = 0; k < Groups; k++)
             {
                 var section = new EncounterSection { Kind = EncounterKind.Grass, Title = $"Groupe {k + 1}" };

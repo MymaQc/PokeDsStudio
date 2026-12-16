@@ -32,9 +32,11 @@ public class MoveDataRandomizerTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("black")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void RandomMoveData_StaysInBoundsAndKeepsSpecialMoves(string rom)
     {
         if (Rom(rom) is not { } path)
@@ -99,6 +101,7 @@ public class MoveDataRandomizerTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("black")]
     public void RandomMoveData_IsDeterministic_AndRoundTrips(string rom)
     {
@@ -129,6 +132,7 @@ public class MoveDataRandomizerTests
     /// <summary>Move options have their own generator: the rest of the randomization does not move.</summary>
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("black")]
     public void MoveDataOptions_DoNotShiftOtherSteps(string rom)
     {
@@ -174,6 +178,7 @@ public class MoveDataRandomizerTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("black")]
     public void UpdateToGen6_AppliesOfficialChanges(string rom)
     {

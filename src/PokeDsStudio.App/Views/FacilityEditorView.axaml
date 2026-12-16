@@ -8,8 +8,8 @@
       <TextBlock Classes="h2" Margin="0" Text="{Binding Title}" />
       <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Status}" />
       <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Help}" IsVisible="{Binding Help, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-      <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding IsUnverified}"
-                 Text="⚠ Fichiers non vérifiés sur une ROM de ce jeu : vérifiez le résultat en jeu." />
+      <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding DrawWarning}"
+                 IsVisible="{Binding DrawWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
     </StackPanel>
 
     <TabControl SelectedIndex="{Binding SelectedTab}" Margin="4,4,4,0">

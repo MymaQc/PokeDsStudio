@@ -35,9 +35,11 @@ public class SpeciesRestrictionTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("black")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void Gen1Only_UsesOnlyKantoSpecies(string rom)
     {
         if (Rom(rom) is not { } path)
@@ -59,6 +61,7 @@ public class SpeciesRestrictionTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("black")]
     public void Monotype_UsesOneTypeEverywhere(string rom)
     {

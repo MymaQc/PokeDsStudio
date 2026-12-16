@@ -283,6 +283,7 @@ public class EncounterTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("black")]
     public void EditedEncountersSurviveSaveAndReload(string rom)

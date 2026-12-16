@@ -227,6 +227,12 @@ public static partial class LevelCaps
                 return ([[246], [315], [317], [316], [318], [250], [319], [320], [261, 262, 263, 264, 267]],
                     [14, 22, 30, 30, 36, 39, 42, 49, 66]);
             }
+            case GameFamily.Platinum:
+            {
+                // Roark, Gardenia, Fantina, Maylene, Crasher Wake, Byron, Candice, Volkner, then Elite Four + Cynthia.
+                return ([[246], [315], [318], [317], [316], [250], [319], [320], [261, 262, 263, 264, 267]],
+                    [14, 22, 26, 32, 37, 41, 44, 50, 62]);
+            }
             case GameFamily.HeartGoldSoulSilver:
             {
                 // Johto (usual order), then at 8 badges Elite Four + Lance and the first Kanto Gym, the following

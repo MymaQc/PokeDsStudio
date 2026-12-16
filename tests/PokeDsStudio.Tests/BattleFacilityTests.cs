@@ -144,8 +144,10 @@ public class BattleFacilityTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void Randomized_SetsAreLegal_AndCompared(string rom)
     {
         if (Rom(rom) is not { } path)
@@ -240,6 +242,47 @@ public class BattleFacilityTests
             m => Assert.True(personal[m.Species].Type1 == 10 || personal[m.Species].Type2 == 10, $"species {m.Species}"));
     }
 
+    [Theory]
+    [InlineData("diamond")]
+    [InlineData("platinum")]
+    [InlineData("heartgold")]
+    [InlineData("black")]
+    [InlineData("black2")]
+    [InlineData("white2")]
+    public void TooFewChoices_AreReported(string rom)
+    {
+        if (Rom(rom) is not { } path)
+        {
+            return;
+        }
+
+        var p = RomProject.Open(path);
+        Assert.All(BattleFacility.LoadAll(p), f => Assert.Empty(f.TrainersWithTooFewChoices()));
+
+        BattleFacility data = BattleFacility.Load(p)!;
+        BattleFacility.FacilityTrainer trainer = data.Trainers.Last(t => t.PokemonIndices.Select(i => data.Pokemon[i].Species).Distinct().Count() > 3);
+        foreach (int i in trainer.PokemonIndices)
+        {
+            data.Pokemon[i].Species = 133;
+        }
+
+        Assert.Contains(trainer, data.TrainersWithTooFewChoices());
+
+        // The randomizer never creates this situation.
+        new Randomizer().Run(p, new RandomizerSettings { Seed = 7, ShouldRandomizeFacilityPokemon = true });
+        foreach (BattleFacility original in BattleFacility.LoadAll(RomProject.Open(path)))
+        {
+            BattleFacility now = BattleFacility.LoadAll(p).Single(f => f.Source.Name == original.Source.Name);
+            for (int i = 0; i < original.Pokemon.Count; i++)
+            {
+                original.Pokemon[i].Species = now.Pokemon[i].Species;
+                original.Pokemon[i].Item = now.Pokemon[i].Item;
+            }
+
+            Assert.Empty(original.TrainersWithTooFewChoices());
+        }
+    }
+
     private static string Hash(RomProject p)
     {
         p.Flush();
@@ -252,7 +295,9 @@ public class BattleFacilityTests
     /// </summary>
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void Off_RomIdentical_On_OnlyFacilityFileChanges(string rom)
     {
         if (Rom(rom) is not { } path)

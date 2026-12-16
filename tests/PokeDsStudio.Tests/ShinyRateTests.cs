@@ -72,9 +72,11 @@ public class ShinyRateTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("black")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void SetOdds_PatchedCodeBehavesExactly(string name)
     {
         if (Rom(name) is not { } path)

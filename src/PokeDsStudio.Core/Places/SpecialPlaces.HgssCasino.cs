@@ -27,6 +27,9 @@ public sealed partial class SpecialPlaces
     private const int CoinVar = 0x8006;
     private const int ChoiceVar = 0x8008;
 
+    /// <summary>The command that takes the coins reads any number from 0x4000 upwards as a variable.</summary>
+    private const int MaxPrice = 0x3FFF;
+
     /// <summary>
     /// The counter shows menus (one text line per prize: name and price written out in full), then each choice
     /// jumps to a block that stores the item or species in a variable. Further on, the price is compared with the
@@ -136,7 +139,7 @@ public sealed partial class SpecialPlaces
             }
 
             copies.AddRange(c.Where(x => x.Opcode == CCompare && s.ReadParam(x, 0) == variable && s.ReadParam(x, 1) == value).Select(x => x.ParamOffsets[1]));
-            PlaceField price = r.Number(prices[0], 2, "Jetons", 1, 50_000);
+            PlaceField price = r.Number(prices[0], 2, "Jetons", 1, MaxPrice);
             price.Copies = [.. prices.Skip(1)];
             PlaceField what = isSpecies ? r.Species(c[first].ParamOffsets[1]) : r.Item(c[first].ParamOffsets[1]);
             what.Copies = [.. copies.Distinct()];

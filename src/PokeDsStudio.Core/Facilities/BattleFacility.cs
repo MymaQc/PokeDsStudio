@@ -8,10 +8,9 @@ namespace PokeDsStudio.Core.Facilities;
 /// Trainers and Pokémon sets of the battle facilities: Battle Tower (DP, Pt), Battle Tower and
 /// Battle Frontier (HGSS, shared data), Battle Subway (BW, B2W2).
 /// <para>
-/// Files: DP <c>battle/b_tower/btdtr.narc</c> (trainers) and <c>btdpm.narc</c> (Pokémon); HGSS <c>a/2/0/2</c> and
-/// <c>a/2/0/3</c>; BW <c>a/2/1/5</c> and <c>a/2/1/4</c>; B2W2 <c>a/2/1/2</c> and <c>a/2/1/1</c> (verified on US
-/// ROMs of Diamond, Pearl, HeartGold, SoulSilver, Black, White and Black 2).
-/// Platinum (<c>battle/b_pl_tower/pl_btdtr.narc</c> and <c>pl_btdpm.narc</c>) and White 2: not verified.
+/// Files: DP <c>battle/b_tower/btdtr.narc</c> (trainers) and <c>btdpm.narc</c> (Pokémon); Platinum
+/// <c>battle/b_pl_tower/pl_btdtr.narc</c> and <c>pl_btdpm.narc</c>; HGSS <c>a/2/0/2</c> and <c>a/2/0/3</c>; BW
+/// <c>a/2/1/5</c> and <c>a/2/1/4</c>; B2W2 <c>a/2/1/2</c> and <c>a/2/1/1</c> (verified on the US ROMs of every game).
 /// </para>
 /// <para>
 /// A Pokémon set = a 16-byte file:
@@ -29,7 +28,7 @@ namespace PokeDsStudio.Core.Facilities;
 /// In Gen 5, trainer 0 is a dummy (class 0, a single set: set 0).
 /// Names are a "system" text bank: one line per trainer in Gen 4 (DP: bank 16, HGSS: 27),
 /// one line per trainer starting from trainer 1 in Gen 5 (BW: 11, B2W2: 15). In Platinum the bank is searched for
-/// by its number of lines (unverified).
+/// by its number of lines.
 /// </para>
 /// The game avoids two Pokémon of the same species (or, according to the documentation, holding the same item) in an
 /// opposing team: randomization therefore keeps these values distinct within each trainer's list when possible.
@@ -138,12 +137,6 @@ public sealed class BattleFacility
         return game.Generation == 4 ? "Tour de Combat" : "Métro de Combat";
     }
 
-    /// <summary>Games whose files could not be verified on a real ROM.</summary>
-    public static bool IsUnverified(GameInfo game)
-    {
-        return game.Family == GameFamily.Platinum || game.Version == GameVersion.White2;
-    }
-
     /// <summary>Returns true if the ROM has both the facility trainer and Pokémon files.</summary>
     public static bool IsSupported(RomProject p)
     {
@@ -242,6 +235,25 @@ public sealed class BattleFacility
         return result;
     }
 
+    /// <summary>
+    /// Trainers from whom the game can no longer draw a team. It draws until it has Pokémon of different species, with
+    /// different items: if their sets no longer offer enough of them, it draws forever and freezes. A list that was
+    /// already short in the original is compared with itself.
+    /// </summary>
+    public List<FacilityTrainer> TrainersWithTooFewChoices()
+    {
+        const int TeamSize = 3;
+
+        bool IsShort(FacilityTrainer trainer, Func<FacilityPokemon, int> now, Func<FacilityPokemon, int> before)
+        {
+            var sets = trainer.PokemonIndices.Select(i => Pokemon[i]).ToList();
+            return sets.Select(now).Distinct().Count() < Math.Min(TeamSize, sets.Select(before).Distinct().Count());
+        }
+
+        return [.. Trainers.Where(t => IsShort(t, m => m.Species, m => BinaryPrimitives.ReadUInt16LittleEndian(m.Raw) & SpeciesMask)
+            || IsShort(t, m => m.Item, m => BinaryPrimitives.ReadUInt16LittleEndian(m.Raw.AsSpan(12))))];
+    }
+
     /// <summary>Writes the Pokémon sets (trainers are not modified).</summary>
     public void Save(RomProject p)
     {
@@ -278,7 +290,7 @@ public sealed class BattleFacility
 
     /// <summary>
     /// Trainer name bank: the one expected for the game if its number of lines matches,
-    /// otherwise (Platinum, untested versions) a bank of short names with exactly that number of lines.
+    /// otherwise a bank of short names with exactly that number of lines.
     /// </summary>
     private static IReadOnlyList<string>? TrainerNames(RomProject p, int trainerCount, FacilitySource source)
     {

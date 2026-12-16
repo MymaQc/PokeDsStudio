@@ -17,11 +17,13 @@ public class TextBankTests
     [Theory]
     [InlineData("diamond")]
     [InlineData("pearl")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("soulsilver")]
     [InlineData("black")]
     [InlineData("white")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void KnownVersions_UseDefaultBanksWithoutWarning(string name)
     {
         if (Rom(name) is not { } path)

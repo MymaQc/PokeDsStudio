@@ -23,9 +23,8 @@ Legend: ✅ done · 🚧 in progress · ⬜ to do · 💡 idea that goes beyond 
 | Avalonia UI with 24 tabs: home, Pokémon, texts, evolutions and learnsets, trainers, encounters, maps, areas, special places, moves, TMs/HMs, items, found items, shops, static Pokémon, trades, tutors, battle facilities, type chart, tweaks, randomizer, music, comparison, files | ✅ |
 | Light / dark / same-as-Windows theme (stored in `%APPDATA%\PokeDsStudio\preferences.json`) | ✅ |
 | UI screenshots without a window (`tools/Screenshots`, Avalonia headless) | ✅ |
-| **Validation on real ROMs** (US/EU versions): Diamond, Pearl, HeartGold, SoulSilver, Black, White, Black 2 | ✅ `verify` is 100% faithful, sprites OK, automated tests (`POKEDS_ROM_DIR`) |
-| Validation on Platinum and White 2 | ⬜ no ROM available (same structure as their sister games) |
-| Rebuilt ROMs start in an emulator | ✅ Diamond, HeartGold, Black and Black 2 start in melonDS and show the modified texts (`tools/emu.ps1`); fully randomized ROMs (rewritten ARM9) were played up to the start of a new game |
+| **Validation on real ROMs** (US/EU versions): the nine games | ✅ `verify` is 100% faithful, sprites OK, automated tests (`POKEDS_ROM_DIR`) |
+| Rebuilt ROMs start in an emulator | ✅ Diamond, Platinum, HeartGold, Black, Black 2 and White 2 start in melonDS and show the modified texts (`tools/emu.ps1`); fully randomized ROMs (rewritten ARM9) were played up to the start of a new game |
 | In-game tests up to the starter selection | ✅ Black: selection screen (large sprite, silhouettes, type text), starter received, rival, first battle · Black 2: up to Aspertia City, selection screen not reached (its resources are identical to Black's, byte for byte) |
 | Automated UI tests | ✅ full scenario without a window (`POKEDS_SCENARIO=1`): open, edit, undo/redo, randomize the project, save, reopen, validate, export |
 | Non-English versions (FR, JP…): text bank indexes | ⬜ to be validated |
@@ -39,7 +38,7 @@ Legend: ✅ done · 🚧 in progress · ⬜ to do · 💡 idea that goes beyond 
 - ✅ Evolutions (method, parameter, target species; Gen 4 and Gen 5 codes)
 - ✅ TM/HM compatibility · ✅ move tutors (moves and compatibility)
 - ✅ Egg moves (the DP table is 100% full; the editor shows the remaining space)
-- ✅ Pokédex: height, weight, category, description (feet/pounds texts rewritten, sort lists recomputed) · ⚠️ not checked on Platinum
+- ✅ Pokédex: height, weight, category, description (feet/pounds texts rewritten, sort lists recomputed)
 - ✅ Gen 4/5 sprites, normal and shiny, front and back · ✅ Pokémon icons
 - ✅ PNG import/export of a sprite
 - ✅ Animated preview of Gen 5 sprites, animated sheet as PNG; an imported image also replaces the battle animation (checked in game on Black 2)
@@ -68,10 +67,10 @@ Legend: ✅ done · 🚧 in progress · ⬜ to do · 💡 idea that goes beyond 
 - ✅ Static/legendary Pokémon (scripted battles) and gift Pokémon (script disassembler, 5 command tables) · ✅ gift Eggs · ✅ roaming Pokémon (checked in memory on Diamond and HeartGold)
 - ✅ In-game trades (requested/given species, nickname, original trainer, IVs, item)
 - ✅ Texts: global search and replace, CSV export/import for translation
-- 🚧 Event scripts (parameters can be read and changed; no full assembler yet)
-- ✅ Area music (Gen 4 headers in the ARM9, Gen 5 in a/0/1/2) · ✅ battle music (except Platinum)
+- 🚧 Event scripts (parameters can be read and changed; no full editor yet)
+- ✅ Area music (Gen 4 headers in the ARM9, Gen 5 in a/0/1/2) · ✅ battle music
 - ✅ Maps (top view; NPCs, items, signposts and warps can be moved, added and deleted; two-way passages can be created)
-- ✅ Weather, battle background and location names
+- ✅ Weather, battle background and location names; League and Distortion World backgrounds usable anywhere (the game froze in ordinary battles: fixed, checked in game on Platinum and HeartGold)
 - ✅ Type chart (effectiveness; the secondary copies of DP and B2W2 are kept up to date; Gen 4 is limited to 110 combinations other than ×1; checked in game on Diamond and Black)
 
 ## Phase 2: randomizer (inspired by UPR ZX) 🚧
@@ -190,12 +189,8 @@ Systems found in the game files that go beyond what UPR ZX offers.
 These features pass the automated tests (the ROM is written, then read back), but their effect was not observed in the
 emulator (as of 2026-12-15):
 
-- Platinum, White 2 and the French ROMs: no ROM available, nothing was checked.
-- HGSS Game Corner: coins taken on purchase (the menu itself was seen).
-- Trainer battle music (wild battle music was checked on HeartGold and Black 2).
-- Diamond/Pearl fossils.
-- Pokémon World Tournament, Black Tower / White Treehollow. Which tournament uses series 1 or 2 is also unknown.
-- Berries, Apricorns, Kurt's Poké Balls.
-- The "Toujours Facile" (always Easy) and "Toujours Normal" (always Normal) options.
-- Replaced sprites in Black / White. The small menu portraits are not changed by the import.
-- Pokéwalker.
+- Non-English versions: no ROM available, nothing was checked.
+- Ordinary tournaments of the Pokémon World Tournament: they open late in the story.
+- White Treehollow (the Black Tower, which uses the same data, was checked).
+- Replaced sprites: the small menu portraits of Black / White are not changed by the import.
+- Pokéwalker: cannot be tested in the emulator.

@@ -31,6 +31,14 @@ public class CoreTests
         Assert.Equal(new ushort[] { 0x012B, 0x0145, 0x0121, 0x01DE, 0x01AB, 0xFFFF }, chars);
     }
 
+    /// <summary>First and last characters of each block of the font.</summary>
+    [Fact]
+    public void Gen4Text_UsesJapaneseAndKoreanCharacterCodes()
+    {
+        ushort[] chars = Gen4TextCodec.Instance.StringToChars("ぁんァンｚ가힝ᄀ쬬");
+        Assert.Equal(new ushort[] { 0x0002, 0x0051, 0x0052, 0x00A1, 0x00DF, 0x0400, 0x0D2D, 0x0D31, 0x0D65, 0xFFFF }, chars);
+    }
+
     [Fact]
     public void Gen4Text_KeyboardAliases()
     {

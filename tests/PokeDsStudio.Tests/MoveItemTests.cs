@@ -313,7 +313,13 @@ public class MoveItemTests
         Assert.Equal(4, shops.Common[18].Badges);
         Assert.True(shops.Specialty.Count >= 19);
         Assert.Equal(new ushort[] { 146, 14 }, shops.Specialty[0].Items);  // Air Mail, Heal Ball
-        Assert.Equal(p.Game.Family == GameFamily.HeartGoldSoulSilver ? 30 : 19, shops.Specialty.Count);
+        int expected = p.Game.Family switch
+        {
+            GameFamily.HeartGoldSoulSilver => 30,
+            GameFamily.Platinum => 20, // one more list: the Berries
+            _ => 19,
+        };
+        Assert.Equal(expected, shops.Specialty.Count);
     }
 
     [Theory]

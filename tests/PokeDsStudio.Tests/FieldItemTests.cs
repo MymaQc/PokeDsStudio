@@ -44,13 +44,15 @@ public class FieldItemTests
             {
                 // ROM, number of visible items, number of hidden items, index of a visible item, that item, hidden item #0,
                 // location of the visible item
-                { "diamond", 255, 229, 1, 17, 111, "Route 202" },     // Potion (Route 202), Odd Keystone
-                { "pearl", 255, 229, 1, 17, 111, "Route 202" },
+                { "diamond", 255, 229, 1, 17, 41, "Route 202" },      // Potion (Route 202), Max Elixir
+                { "pearl", 255, 229, 1, 17, 41, "Route 202" },
+                { "platinum", 327, 257, 0, 17, 41, "Route 202" },     // Potion (Route 202), Max Elixir
                 { "heartgold", 255, 231, 0, 17, 17, "Route 29" },     // Potion (Route 29), Potion (New Bark Town)
                 { "soulsilver", 255, 231, 0, 17, 17, "Route 29" },
                 { "black", 306, 177, 267, 4, 580, "Route 2" },        // Poké Ball (Route 2), Balm Mushroom
                 { "white", 306, 177, 267, 4, 580, "Route 2" },
                 { "black2", 400, 213, 0, 380, 51, "Aspertia City" },  // TM53 (Aspertia City), PP Up
+                { "white2", 400, 213, 0, 380, 51, "Aspertia City" },
             };
         }
     }
@@ -77,6 +79,22 @@ public class FieldItemTests
         Assert.True(items.Count(i => i.Locations.Count > 0) >= items.Count * 9 / 10);
         // All the items read are existing items.
         Assert.All(items, i => Assert.InRange(i.Item, 1, project.ItemNames.Count - 1));
+    }
+
+    /// <summary>The game finds a hidden item by its flag, not by its rank in the table.</summary>
+    [Theory]
+    [InlineData("diamond", "Suite Key", "Route 213")]
+    [InlineData("platinum", "Suite Key", "Route 213")]
+    [InlineData("heartgold", "Star Piece", "Cinnabar Island")]
+    public void HiddenItems_AreInTheRightPlace(string rom, string item, string place)
+    {
+        if (RomPath(rom) is not { } path)
+        {
+            return;
+        }
+
+        var project = RomProject.Open(path);
+        Assert.Contains(project.LoadFieldItems(), i => i.IsHidden && project.ItemNames[i.Item] == item && i.Locations.Contains(place));
     }
 
     [Theory]

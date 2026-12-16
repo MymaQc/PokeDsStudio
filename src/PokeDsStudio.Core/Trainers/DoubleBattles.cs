@@ -19,7 +19,10 @@ namespace PokeDsStudio.Core.Trainers;
 /// <item><b>Gen 5</b>: battle type 1 and AI bit 0x80 (otherwise the AI may target its own Pokémon). The field
 /// overlay is modified so that double-battle trainers spot you even with a single Pokémon and so that the first
 /// trainer of a pair uses the dialogue boxes of a lone trainer; the boxes of original pairs are
-/// adjusted in the dialogue table (type no. 3/5/6 → 0/2/0x18).</item>
+/// adjusted in the dialogue table (type no. 3/5/6 → 0/2/0x18). In battle, the
+/// functions that read a stat and the displayed appearance accept a missing Pokémon (0 HP, therefore fainted): the
+/// original ones freeze the game if the player starts a double battle with a single Pokémon, which never happens in
+/// the original games.</item>
 /// </list>
 /// The tweaks are idempotent: an already tweaked ROM is recognized.
 /// </summary>
@@ -166,8 +169,17 @@ public static class DoubleBattles
         // Field overlay: the one that contains the code of the trainers' dialogue boxes.
         const string TextOriginal = "00 04 00 0C 03 D1 03 20 05 21 06 22";
         const string TextPatched = "00 04 00 0C 03 D1 00 20 02 21 18 22";
+        // Battle code: "read a stat" (jump to the common "return 0") and "displayed appearance" (Illusion).
+        const string ReadStatOriginal = "10 B5 04 1C ?? ?? ?? ?? 01 1C 15 29 00 D9 ?? E0 48 18 78 44 C0 88";
+        const string ReadStatPatched = "10 B5 04 1C ?? ?? ?? ?? 15 28 77 D8 00 2C 75 D0 00 18 78 44 C0 88";
+        const string AppearanceOriginal = "42 68 00 2A 05 D0 C1 7E 49 06 C9 0F 01 D0 10 1C 70 47 00 68 70 47 00 00";
+        const string AppearancePatched = "00 28 08 D0 C1 7E 49 06 04 D5 42 68 00 2A 01 D0 10 1C 70 47 00 68 70 47";
+        const string ReturnZero = "00 20 10 BD";
         int overlay = -1;
         byte[]? ovl = null;
+        int battleOverlay = -1;
+        byte[]? battle = null;
+        bool isBattlePatched = false;
         foreach (OverlayEntry entry in p.Rom.Arm9Overlays)
         {
             byte[] data;
@@ -179,6 +191,28 @@ public static class DoubleBattles
             {
                 continue;
             }
+
+            List<int> readStat = Thumb.FindAll(data, ReadStatOriginal);
+            List<int> appearance = Thumb.FindAll(data, AppearanceOriginal);
+            if (readStat.Count == 1 && appearance.Count == 1 && Thumb.Matches(data, readStat[0] + 0xFC, ReturnZero))
+            {
+                if (battle is not null)
+                {
+                    return "overlay de combat ambigu";
+                }
+
+                battleOverlay = (int)entry.Id;
+                battle = (byte[])data.Clone();
+                // cmp r0,#0x15 ; bhi zero ; cmp r4,#0 ; beq zero ; adds r0,r0,r0
+                Convert.FromHexString("152877D8002C75D00018").CopyTo(battle, readStat[0] + 8);
+                // A missing Pokémon stays "none"; otherwise the same choice as before.
+                Convert.FromHexString(AppearancePatched.Replace(" ", "")).CopyTo(battle, appearance[0]);
+            }
+            else if (Thumb.FindAll(data, ReadStatPatched).Count == 1 && Thumb.FindAll(data, AppearancePatched).Count == 1)
+            {
+                isBattlePatched = true;
+            }
+
             // The tweaked form already exists once in the original game (the lone trainer case).
             int original = Thumb.FindAll(data, TextOriginal).Count;
             if ((original == 1 || (original == 0 && Thumb.FindAll(data, TextPatched).Count >= 2))
@@ -197,6 +231,11 @@ public static class DoubleBattles
         if (ovl is null)
         {
             return "overlay du terrain introuvable";
+        }
+
+        if (battle is null && !isBattlePatched)
+        {
+            return "overlay de combat introuvable";
         }
 
         var ovlEdits = new List<Edit>();
@@ -271,6 +310,11 @@ public static class DoubleBattles
         if (ovlEdits.Count > 0)
         {
             p.Rom.SetOverlay(overlay, ovl);
+        }
+
+        if (battle is not null)
+        {
+            p.Rom.SetOverlay(battleOverlay, battle);
         }
 
         if (armEdits.Count > 0)

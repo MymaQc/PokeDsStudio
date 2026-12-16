@@ -29,7 +29,9 @@ public class ProgressionTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void EveryoneEvolves_AddsLevelEvolutions_WithoutLoops(string name)
     {
         if (Rom(name) is not { } path)
@@ -88,7 +90,9 @@ public class ProgressionTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void WildHeldItemsAdd_FillsOnlyEmptySpecies(string name)
     {
         if (Rom(name) is not { } path)
@@ -116,9 +120,11 @@ public class ProgressionTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("black")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void DifficultyCurve_SegmentsFollowTheGyms_AndApplyScalesProgressively(string name)
     {
         if (Rom(name) is not { } path)
@@ -171,11 +177,13 @@ public class ProgressionTests
     [Theory]
     [InlineData("diamond")]
     [InlineData("pearl")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("soulsilver")]
     [InlineData("black")]
     [InlineData("white")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void StartingItems_AreAddedReplacedAndRemovedExactly(string name)
     {
         if (Rom(name) is not { } path)
@@ -226,11 +234,13 @@ public class ProgressionTests
     [Theory]
     [InlineData("diamond")]
     [InlineData("pearl")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("soulsilver")]
     [InlineData("black")]
     [InlineData("white")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void FrequentPokerus_ChangesASingleByte(string name)
     {
         if (Rom(name) is not { } path)
@@ -252,8 +262,10 @@ public class ProgressionTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("black")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void DifficultyMode_IsReadBackAndRestored(string name)
     {
         if (Rom(name) is not { } path)
@@ -262,9 +274,9 @@ public class ProgressionTests
         }
 
         var p = RomProject.Open(path);
-        Assert.Equal(name == "black2", DifficultyMode.IsSupported(p));
+        Assert.Equal(name is "black2" or "white2", DifficultyMode.IsSupported(p));
         Assert.Equal(DifficultySetting.Original, DifficultyMode.Get(p));
-        if (name != "black2")
+        if (name is not ("black2" or "white2"))
         {
             Assert.Throws<NotSupportedException>(() => DifficultyMode.Set(p, DifficultySetting.Challenge));
             return;
@@ -294,7 +306,9 @@ public class ProgressionTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void Randomizer_AppliesStartingItemsAndPokerus(string name)
     {
         if (Rom(name) is not { } path)

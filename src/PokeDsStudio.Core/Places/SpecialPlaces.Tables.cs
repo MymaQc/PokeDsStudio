@@ -15,15 +15,18 @@ public sealed partial class SpecialPlaces
     private const string SafariPath = "a/2/3/0";
     private const string ContestPath = "data/mushi/mushi_encount.bin";
 
-    /// <summary>Text banks: Safari Zone sectors, Pokéwalker courses (from line 91), Underground treasures.</summary>
+    /// <summary>Text banks: Safari Zone sectors, Pokéwalker courses (from line 91), Underground treasures (DP, then
+    /// Platinum).</summary>
     private const int SafariNames = 428;
     private const int WalkerNames = 274;
     private const int WalkerFirstName = 91;
     private const int TreasureNames = 569;
+    private const int PlatinumTreasureNames = 628;
 
     private const int WalkerOverlay = 112;
     private const int HeartGoldFossilOverlay = 21;
     private const int UndergroundOverlay = 18;
+    private const int PlatinumUndergroundOverlay = 23;
 
     /// <summary>Items traded for a Pokémon at the museum, in table order.</summary>
     private static readonly int[] s_fossilItems = [103, 101, 102, 99, 100, 104, 105];
@@ -497,18 +500,20 @@ public sealed partial class SpecialPlaces
     private const int LastTreasure = 59;
 
     /// <summary>
-    /// Overlay 18: wall objects, 20 bytes each. +0 shape, +4/+6 weights before the National Pokédex (Diamond/Pearl),
-    /// +8/+10 weights after, +12/+13 size (in half tiles), +14 number. An object can have several rows (orientations).
+    /// Overlay 18 (Platinum: 23): wall objects, 20 bytes each. +0 shape, +4/+6 weights before the National Pokédex
+    /// (Diamond/Pearl; in Platinum, odd/even Trainer ID), +8/+10 weights after, +12/+13 size (in half tiles), +14 number. An object can have several rows (orientations).
     /// Located via the sequence of numbers, which are not editable; after 59 come the boulders.
     /// </summary>
     private static PlaceTable? Underground(RomProject p)
     {
-        if (p.Rom.Arm9Overlays.All(o => o.Id != UndergroundOverlay))
+        bool isPlatinum = p.Game.Family == GameFamily.Platinum;
+        int overlay = isPlatinum ? PlatinumUndergroundOverlay : UndergroundOverlay;
+        if (p.Rom.Arm9Overlays.All(o => o.Id != overlay))
         {
             return null;
         }
 
-        byte[] d = p.Rom.GetOverlay(UndergroundOverlay);
+        byte[] d = p.Rom.GetOverlay(overlay);
         static int Rows(byte[] d, int o)
         {
             int previous = 0;
@@ -538,8 +543,10 @@ public sealed partial class SpecialPlaces
             return null;
         }
 
-        int column = p.Game.Version == GameVersion.Pearl ? 2 : 0;
-        var r = new Reader(p, PlaceSource.Overlay(UndergroundOverlay), d);
+        (int Column, string Label)[] players = isPlatinum
+            ? [(0, " (N° impair)"), (2, " (N° pair)")]
+            : [(p.Game.Version == GameVersion.Pearl ? 2 : 0, "")];
+        var r = new Reader(p, PlaceSource.Overlay(overlay), d);
         var rows = new Dictionary<string, List<PlaceRow>>();
         foreach ((int o, int id) in Enumerable.Range(0, Rows(d, start)).Select(k => start + k * TreasureSize).Select(o => (o, U16(d, o + 14))))
         {
@@ -549,14 +556,17 @@ public sealed partial class SpecialPlaces
                 rows[kind] = list = [];
             }
 
-            string name = TextLine(p, TreasureNames, id, $"Objet {id}") + (id <= 10 ? id <= 5 ? " (petite)" : " (grande)" : "");
-            list.Add(new PlaceRow($"{name} · {d[o + 12] / 2}×{d[o + 13] / 2}",
-                r.Number(o + 4 + column, 2, "Avant le Pokédex National", 0, 999, share: "avant"),
-                r.Number(o + 8 + column, 2, "Après", 0, 999, share: "après")));
+            string name = TextLine(p, isPlatinum ? PlatinumTreasureNames : TreasureNames, id, $"Objet {id}") + (id <= 10 ? id <= 5 ? " (petite)" : " (grande)" : "");
+            list.Add(new PlaceRow($"{name} · {d[o + 12] / 2}×{d[o + 13] / 2}", [.. players.SelectMany(player => new[]
+            {
+                r.Number(o + 4 + player.Column, 2, "Avant le Pokédex National" + player.Label, 0, 999, share: "avant" + player.Label),
+                r.Number(o + 8 + player.Column, 2, "Après" + player.Label, 0, 999, share: "après" + player.Label),
+            })]));
         }
 
         return new PlaceTable("Souterrain",
-            "Objets trouvés en fouillant les murs. Chaque nombre est un poids : le pourcentage montre la chance de chaque objet. 0 = introuvable. Un même objet peut avoir plusieurs orientations.",
+            "Objets trouvés en fouillant les murs. Chaque nombre est un poids : le pourcentage montre la chance de chaque objet. 0 = introuvable. Un même objet peut avoir plusieurs orientations."
+                + (isPlatinum ? " Platine a deux listes de chances : la partie utilise l'une ou l'autre selon que le N° de Dresseur est pair ou impair." : ""),
             PlaceContent.Other,
             [.. rows.Select(g => new PlaceGroup(g.Key, $"{g.Value.Count} lignes", [new PlaceSection(g.Key, null, g.Value)]))]);
     }

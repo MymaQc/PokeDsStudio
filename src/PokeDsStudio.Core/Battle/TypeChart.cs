@@ -37,8 +37,8 @@ public sealed record TypeChartLocation(int Overlay, int Offset, int Length, stri
 /// <summary>
 /// Type chart (effectiveness of each attacking type against each defending type), read from the game code.
 /// <para>
-/// <b>Gen 4</b> (battle overlay: 11 in Diamond/Pearl, 12 in HeartGold/SoulSilver; Platinum not verified,
-/// but the search does not depend on the overlay number): list of triplets
+/// <b>Gen 4</b> (battle overlay: 11 in Diamond/Pearl, 12 in HeartGold/SoulSilver; the
+/// search does not depend on the overlay number): list of triplets
 /// <c>(attacking type, defending type, multiplier)</c> with 0 (×0), 5 (×0.5), 10 (×1) or 20 (×2); only
 /// combinations other than ×1 are listed. The separator <c>FE FE 00</c> precedes the entries ignored under
 /// the effect of Foresight / Odor Sleuth and the Ability Scrappy (Normal and Fighting against Ghost), and

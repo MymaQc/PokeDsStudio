@@ -17,7 +17,7 @@ public partial class TutorEditorViewModel : ObservableObject
     private readonly RomProject _project;
     private readonly TutorTable? _table;
     private readonly List<TutorPokemonViewModel> _allPokemon;
-    private (int Move, int Cost)[] _originalMoves;
+    private (int Move, int[] Costs)[] _originalMoves;
     private bool[][] _originalCompat;
 
     [ObservableProperty] private string _filter = "";
@@ -42,14 +42,6 @@ public partial class TutorEditorViewModel : ObservableObject
         get
         {
             return _table?.IsB2W2 == true;
-        }
-    }
-
-    public string CostLabel
-    {
-        get
-        {
-            return IsB2W2 ? "Tessons" : "PCo";
         }
     }
 
@@ -79,7 +71,12 @@ public partial class TutorEditorViewModel : ObservableObject
         }
 
         Status = $"{_table.Count} capacités · overlay {_table.Overlay}, offset 0x{_table.Offset:X}"
-            + (IsB2W2 ? " · compatibilité dans les fiches personnelles" : $" · compatibilité dans {MoveTutorData.Gen4CompatibilityPath}");
+            + _table.Game.Family switch
+            {
+                Core.Games.GameFamily.Black2White2 => " · compatibilité dans les fiches personnelles",
+                Core.Games.GameFamily.Platinum => " · prix en Tessons rouges, bleus, jaunes et verts",
+                _ => $" · compatibilité dans {MoveTutorData.Gen4CompatibilityPath}",
+            };
         Moves = _table.Moves.Select(m => new TutorMoveViewModel(this, _table, m)).ToList();
         Groups = Moves.GroupBy(m => m.Data.Group)
             .Select(g => new TutorGroupViewModel(_table.GroupName(g.Key), g.ToList()))
@@ -97,9 +94,9 @@ public partial class TutorEditorViewModel : ObservableObject
         Selected = Pokemon.FirstOrDefault();
     }
 
-    private (int, int)[] Snapshot()
+    private (int, int[])[] Snapshot()
     {
-        return _table!.Moves.Select(m => (m.Move, m.Cost)).ToArray();
+        return _table!.Moves.Select(m => (m.Move, (int[])m.Costs.Clone())).ToArray();
     }
 
     partial void OnFilterChanged(string value)
@@ -120,7 +117,7 @@ public partial class TutorEditorViewModel : ObservableObject
                 return 0;
             }
 
-            int moves = _table.Moves.Where((m, i) => (m.Move, m.Cost) != _originalMoves[i]).Count();
+            int moves = _table.Moves.Where((m, i) => m.Move != _originalMoves[i].Move || !m.Costs.SequenceEqual(_originalMoves[i].Costs)).Count();
             int pokemon = _table.Compatibility.Where((r, i) => !r.AsSpan().SequenceEqual(_originalCompat[i])).Count();
             return moves + pokemon;
         }
@@ -191,7 +188,11 @@ public partial class TutorMoveViewModel : ObservableObject
         _owner = owner;
         _table = table;
         Data = data;
+        Costs = table.CostNames.Select((name, i) => new TutorCostViewModel(owner, data, i, name)).ToList();
     }
+
+    /// <summary>One value per currency: four Shard colors in Platinum, a single cost elsewhere.</summary>
+    public IReadOnlyList<TutorCostViewModel> Costs { get; }
 
     public int Move
     {
@@ -211,25 +212,30 @@ public partial class TutorMoveViewModel : ObservableObject
             _owner.MoveChanged();
         }
     }
+}
 
-    /// <summary>Cost (BP in HGSS/Platinum, Shards in B2W2; 1 byte in Gen 4).</summary>
-    public decimal? Cost
+/// <summary>One cost of a move (1 byte in Gen 4).</summary>
+public class TutorCostViewModel(TutorEditorViewModel owner, TutorMove data, int index, string name) : ObservableObject
+{
+    public string Name { get; } = name;
+
+    public decimal? Value
     {
         get
         {
-            return Data.Cost;
+            return data.Costs[index];
         }
         set
         {
             int v = (int)Math.Clamp(value ?? 0, 0, 255);
-            if (v == Data.Cost)
+            if (v == data.Costs[index])
             {
                 return;
             }
 
-            Data.Cost = v;
+            data.Costs[index] = v;
             OnPropertyChanged();
-            _owner.NotifyModified();
+            owner.NotifyModified();
         }
     }
 }

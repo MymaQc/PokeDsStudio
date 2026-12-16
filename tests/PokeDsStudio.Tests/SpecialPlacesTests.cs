@@ -49,6 +49,7 @@ public class SpecialPlacesTests
         Assert.Equal(115, Table(s, "Pokéwalker").Groups[0].Sections[1].Rows[0].Species!.Value); // Kangaskhan
         PlaceGroup coins = Table(s, "Casino").Groups[0]; // Goldenrod City: Abra, Ekans, Dratini, Sandshrew
         Assert.Equal([(63, 200), (23, 700), (147, 2100), (27, 700)], coins.Sections[2].Rows.Select(r => (r.Species!.Value, r.Fields[1].Value)));
+        Assert.Equal(0x3FFF, coins.Rows.First().Fields[1].Max); // above, the game would read a variable
         Assert.Equal((417, 2000), (coins.Rows.First().Fields[0].Value, coins.Rows.First().Fields[1].Value)); // TM90
         Assert.Equal([(122, 3333), (133, 6666), (137, 9999)], Table(s, "Casino").Groups[1].Sections[2].Rows.Select(r => (r.Species!.Value, r.Fields[1].Value)));
         Assert.Equal([142, 138, 140, 345, 347, 410, 408], Table(s, "Fossiles").Rows.Select(r => r.Species!.Value));
@@ -93,6 +94,7 @@ public class SpecialPlacesTests
     [Theory]
     [InlineData("diamond")]
     [InlineData("pearl")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("soulsilver")]
     public void EditReload(string name)
@@ -224,6 +226,7 @@ public class SpecialPlacesTests
     [Theory]
     [InlineData("heartgold")]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("black")]
     public void Randomizer_ChangesSpeciesAndPrizes(string name)
     {

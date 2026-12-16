@@ -145,9 +145,11 @@ public class MapTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("black")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void Terrain_HasGrassWaterAndObstacles(string rom)
     {
         if (Rom(rom) is not { } path)
@@ -415,7 +417,9 @@ public class MapTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void Limits_FollowTheLargestOriginalMap(string rom)
     {
         if (Rom(rom) is not { } path)

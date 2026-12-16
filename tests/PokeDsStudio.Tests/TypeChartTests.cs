@@ -154,11 +154,13 @@ public class TypeChartTests
     [Theory]
     [InlineData("diamond")]
     [InlineData("pearl")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("soulsilver")]
     [InlineData("black")]
     [InlineData("white")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void Save_Unchanged_IsByteIdentical(string name)
     {
         if (Rom(name) is not { } path)
@@ -190,11 +192,13 @@ public class TypeChartTests
     [Theory]
     [InlineData("diamond")]
     [InlineData("pearl")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     [InlineData("soulsilver")]
     [InlineData("black")]
     [InlineData("white")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void Save_ModifiedCell_PersistsAndNothingElseChanges(string name)
     {
         if (Rom(name) is not { } path)
@@ -272,6 +276,7 @@ public class TypeChartTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     public void Gen4_CapacityIsEnforced(string name)
     {

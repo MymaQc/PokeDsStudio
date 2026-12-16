@@ -304,10 +304,9 @@ public sealed class Pokedex
             // BW: 235 = White (Snivy: "They photosynthesize…"), 236 = Black ("It is very intelligent…").
             GameVersion.Black => new(236, 260, 245, 268, null, null),
             GameVersion.White => new(235, 260, 245, 268, null, null),
-            // Black 2: only 442 is filled (443 contains only spaces). White 2 not verified: if 442 is
-            // empty there, the structural search takes the first non-empty descriptions bank.
+            // Only 442 is filled (443 contains only spaces).
             GameVersion.Black2 or GameVersion.White2 => new(442, 464, 451, 471, null, null),
-            // Platinum: no test ROM, banks searched for by their structure.
+            // Platinum: banks searched for by their structure.
             _ => null,
         };
     }

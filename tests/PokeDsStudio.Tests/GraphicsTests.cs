@@ -271,7 +271,9 @@ public class RealRomGraphicsTests
     [Theory]
     [InlineData("heartgold")]
     [InlineData("black2")]
+    [InlineData("white2")]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     public void ForeignPngImportChangesSpriteAndSurvivesSave(string rom)
     {
         if (RomPath(rom) is not { } path)

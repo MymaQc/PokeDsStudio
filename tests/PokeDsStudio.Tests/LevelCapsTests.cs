@@ -66,6 +66,7 @@ public class LevelCapsTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     public void Gen4_RejectsWrongCaps(string name)
     {
         if (Rom(name) is not { } path)
@@ -81,6 +82,7 @@ public class LevelCapsTests
 
     [Theory]
     [InlineData("diamond")]
+    [InlineData("platinum")]
     [InlineData("heartgold")]
     public void RandomizerStep_InstallsCaps_DefaultAndCustom(string name)
     {
@@ -103,6 +105,7 @@ public class LevelCapsTests
     [InlineData("black")]
     [InlineData("white")]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void Gen5_InstallUpdateUninstall_RestoresOriginalCode(string name)
     {
         if (Rom(name) is not { } path)
@@ -154,6 +157,7 @@ public class LevelCapsTests
 
     [Theory]
     [InlineData("black2")]
+    [InlineData("white2")]
     public void Gen5_RandomizerStep_InstallsCaps(string name)
     {
         if (Rom(name) is not { } path)

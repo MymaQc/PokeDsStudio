@@ -20,8 +20,8 @@ public static class TradeData
     }
 
     /// <summary>
-    /// Text bank of nicknames and trainer names (DP 326, HGSS 200, BW 35, B2W2 37 verified;
-    /// Platinum 370 per the documentation, unverified). Checked by the shape of its content.
+    /// Text bank of nicknames and trainer names (DP 326, Pt 370, HGSS 200, BW 35, B2W2 37).
+    /// Checked by the shape of its content.
     /// </summary>
     public static int DefaultTextBank(GameInfo game)
     {

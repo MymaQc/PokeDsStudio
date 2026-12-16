@@ -71,22 +71,22 @@ caps** by badge: a Pokémon at the cap no longer gains experience and Rare Candi
 
 ### Known limitations
 
-- Platinum, White 2 and the non-English versions could not be tested (no ROM available).
+- Only the English versions were tested, for lack of other ROMs. All nine games are covered (US or European versions).
 - Some features are covered by automated tests only and were not checked in game. The list is at the end of the
   [roadmap](docs/ROADMAP.md#still-to-be-checked-in-game).
-- Double battles: the code patch comes from Universal Pokémon Randomizer ZX and was not tested in game beyond the
-  start of Black. The first scripted rival battles stay single battles, because forcing them to double freezes the game.
+- Double battles: the first scripted rival battles stay single battles, because forcing them to double freezes the game.
 - Battle facilities: the trainers themselves are read-only.
 - Sprites: in Gen 5, an imported still image replaces the battle animation (there is an option to keep it). The small
   trainer portraits (menus, B2W2) do not change.
-- Music: tracks have the names of the sound archive (`SEQ_…`). Battle music is not available on Platinum, and Kyurem's
-  theme in Black/White is computed by the game.
-- Hidden Grottoes: the order of the two blocks (Black 2, then White 2) is assumed. The items are not changed.
+- Music: tracks have the names of the sound archive (`SEQ_…`). Kyurem's theme in Black/White is computed by the game.
+- Hidden Grottoes: the items are not changed.
+- Weather in Platinum: blizzard, sandstorm and forest shade need a lot of memory and freeze the game in the places that
+  are already full (Twinleaf Town, Sandgem Town…). They are marked ⚠ in the list.
 - Pickup: the lists are found by their original contents, so a ROM whose Pickup table was already changed by another
   tool is not recognized.
 - Level caps do not apply to the Day Care or to Pokémon received at a fixed level.
 - Maps: top view only (no 3D model). Triggers can be moved but not added.
-- Special places: Platinum is not supported. Berry trees in Diamond/Pearl only change in a new save file.
+- Special places: Berry trees in Diamond/Pearl/Platinum only change in a new save file.
 - Diamond/Pearl: the starter mask accessories keep their original names when the starters change.
 
 ## Running a published build
@@ -234,8 +234,10 @@ Example of `settings.json` (missing options keep their default value):
 - [Universal Pokémon Randomizer ZX](https://github.com/Ajarmar/universal-pokemon-randomizer-zx) (GPL-3.0): inspiration
   for the randomizer, trainer lists, move and stat update lists, and the double battle code patch.
 - [pret/pokeplatinum](https://github.com/pret/pokeplatinum) and [pret/pokeheartgold](https://github.com/pret/pokeheartgold):
-  reference for the Gen 4 character table, the sprite encryption and several data structures.
-- [DSPRE](https://github.com/AdAstra-LD/DS-Pokemon-Rom-Editor): reference for the parameter sizes of the script commands.
+  reference for the sprite encryption and several Gen 4 data structures.
+
+The tables of script commands were deduced from the code of the games for this project: every command was run in a
+processor emulator to see which parameters it reads.
 
 ## License
 
