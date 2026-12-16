@@ -17,6 +17,7 @@ if (Test-Path $Dir) { Remove-Item -Recurse -Force $Dir }
 $common = @("-c", "Release", "-r", $Runtime, "--self-contained", "true",
     "-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true",
     "-p:EnableCompressionInSingleFile=true", "-p:DebugType=none", "-p:GenerateDocumentationFile=false",
+    "-p:EnforceCodeStyleInBuild=false",
     "-o", $Dir)
 foreach ($proj in @("src\PokeDsStudio.App\PokeDsStudio.App.csproj", "src\PokeDsStudio.Cli\PokeDsStudio.Cli.csproj")) {
     Write-Host "Publishing $proj ($Runtime)…"
