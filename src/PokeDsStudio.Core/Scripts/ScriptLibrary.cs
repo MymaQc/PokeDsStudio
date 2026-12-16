@@ -16,7 +16,6 @@ public sealed record ScriptFileInfo(int Index, int ScriptCount, int TextBank, IR
 public sealed class ScriptLibrary
 {
     private const int FirstStoryFlag = 100;
-    private const int LastStoryFlag = 2000; // above: trainers, found items and daily events
 
     private readonly RomProject _project;
     private readonly MapWorld? _world;
@@ -207,6 +206,23 @@ public sealed class ScriptLibrary
     }
 
     /// <summary>
+    /// Last flag that can belong to the story. The next ones are raised by the game itself when a trainer is beaten
+    /// (first trainer flag + trainer number), then come the found items and the daily events.
+    /// </summary>
+    public int LastStoryFlag
+    {
+        get
+        {
+            return _project.Game.Family switch
+            {
+                GameFamily.Black2White2 => 1519,
+                GameFamily.BlackWhite => 1411, // last flag named by a script before the trainers
+                _ => 1359
+            };
+        }
+    }
+
+    /// <summary>
     /// A story flag that no script and no character uses: the middle of the longest unused range, where a flag
     /// used by the code of the game is the least likely.
     /// </summary>
@@ -215,7 +231,8 @@ public sealed class ScriptLibrary
         int best = FirstStoryFlag;
         int bestLength = 0;
         int start = FirstStoryFlag;
-        for (int flag = FirstStoryFlag; flag <= LastStoryFlag; flag++)
+        int last = LastStoryFlag;
+        for (int flag = FirstStoryFlag; flag <= last; flag++)
         {
             if (FlagUses.ContainsKey(flag))
             {

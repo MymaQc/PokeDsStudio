@@ -62,6 +62,7 @@ public class ScriptLibraryTests
         int originalLines = texts.Count;
         int flag = library.SuggestFreeFlag();
         Assert.False(library.FlagUses.ContainsKey(flag));
+        Assert.InRange(flag, 100, library.LastStoryFlag); // not the flag of a beaten trainer
         var builder = new ScriptTemplateBuilder(doc, library.Catalog, p.Game.Family, AddText, () => flag);
         foreach ((ScriptTemplate template, _) in ScriptTemplateBuilder.All)
         {
