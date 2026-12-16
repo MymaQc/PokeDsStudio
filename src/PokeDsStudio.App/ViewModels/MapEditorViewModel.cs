@@ -51,6 +51,26 @@ public partial class MapEditorViewModel : ObservableObject
     /// <summary>Opens the Encounters tab on an encounter file (provided by the main window).</summary>
     public Action<int>? OpenEncounters { get; set; }
 
+    /// <summary>Opens the Scripts tab on a script: file, then number in the file (provided by the main window).</summary>
+    public Action<int, int>? OpenScript { get; set; }
+
+    /// <summary>The selected event runs a script of the area (and not a script shared by every area).</summary>
+    public bool CanOpenScript
+    {
+        get
+        {
+            return OpenScript is not null && Selected is not null && SelectedMarker is { Event.Script: > 0 and < 2000 };
+        }
+    }
+
+    public void ShowScript()
+    {
+        if (CanOpenScript)
+        {
+            OpenScript!(Selected!.Header.ScriptFile, SelectedMarker!.Event.Script);
+        }
+    }
+
     public MapLayout? Layout { get; private set; }
 
     /// <summary>Size of a tile on screen (zoom limited for large zones).</summary>

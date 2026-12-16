@@ -11,6 +11,7 @@ using PokeDsStudio.App.ViewModels;
 using PokeDsStudio.App.Views;
 using PokeDsStudio.Core.Battle;
 using PokeDsStudio.Core.Encounters;
+using PokeDsStudio.Core.Items;
 using PokeDsStudio.Core.Projects;
 using PokeDsStudio.Nds.Graphics;
 
@@ -229,6 +230,55 @@ if (vm.TrainerEditor is { } trainerTab && Wanted("Dresseurs"))
     Application.Current!.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
     Pump(600);
     SaveFrame("dresseurs-courbe-sombre");
+    Application.Current!.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Default;
+}
+// Scripts tab: a message, a movement, a new event, then a locked file, the last ones in the dark theme.
+if (vm.ScriptEditor is { } scripts && Wanted("Scripts"))
+{
+    for (int i = 0; i < tabs.ItemCount; i++)
+    {
+        if (tabs.Items[i] is TabItem { Header: "Scripts" })
+        {
+            tabs.SelectedIndex = i;
+        }
+    }
+
+    foreach (ScriptFileEntry file in scripts.Files.Where(f => f.Info.Maps.Count > 0).ToList())
+    {
+        scripts.SelectedFile = file;
+        if (scripts.CanRestructure && scripts.Scripts.FirstOrDefault(s => s.Label.Contains("personnage")) is { } npc)
+        {
+            scripts.SelectedScript = npc;
+            if (scripts.Lines.Any(l => l.Arguments.Any(a => a.HasText)) && scripts.Lines.Any(l => l.Movement is not null))
+            {
+                break;
+            }
+        }
+    }
+
+    scripts.SelectedLine = scripts.Lines.FirstOrDefault(l => l.Arguments.Any(a => a.HasText));
+    Pump(600);
+    SaveFrame("scripts-message");
+    scripts.SelectedLine = scripts.Lines.FirstOrDefault(l => l.Movement is not null);
+    Pump(600);
+    SaveFrame("scripts-deplacement");
+    Application.Current!.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
+    scripts.SelectedTemplate = scripts.Templates[5];
+    scripts.AddScriptCommand.Execute(null);
+    Pump(600);
+    SaveFrame("scripts-nouveau-sombre");
+    scripts.RevertCommand.Execute(null);
+    foreach (ScriptFileEntry file in scripts.Files.ToList())
+    {
+        scripts.SelectedFile = file;
+        if (!scripts.CanRestructure)
+        {
+            Pump(600);
+            SaveFrame("scripts-verrouille-sombre");
+            break;
+        }
+    }
+
     Application.Current!.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Default;
 }
 // Tweaks tab: starting items filled in.
@@ -685,6 +735,9 @@ internal static class Scenario
             Check(false, "Maps tab unavailable");
         }
 
+        // Scripts: new event from a template, commands added, moved and deleted, then undo.
+        ScriptScenario(vm, window, outDir, SelectTab, wait, pump, Check);
+
         // File explorer: replace an archive file (Pikachu's stats), see the effect, then undo.
         SelectTab("Fichiers");
         FileExplorerViewModel explorer = vm.FileExplorer!;
@@ -730,5 +783,88 @@ internal static class Scenario
 
         Console.WriteLine(failures == 0 ? "SCENARIO PASSED" : $"SCENARIO: {failures} failure(s)");
         return failures == 0 ? 0 : 1;
+    }
+
+    /// <summary>
+    /// "Scripts" tab: an event is created, edited, written into the project and undone; the other editors must still
+    /// read the same data after the commands moved.
+    /// </summary>
+    private static void ScriptScenario(MainWindowViewModel vm, MainWindow window, string outDir, Action<string> selectTab,
+        Action<Task> wait, Action<int> pump, Action<bool, string> check)
+    {
+        selectTab("Scripts");
+        ScriptEditorViewModel editor = vm.ScriptEditor!;
+        check(editor.Files.Count > 100 && editor.Lines.Count > 0, $"scripts: {editor.Files.Count} files, {editor.Lines.Count} command(s) shown");
+        string items = FieldItems();
+        ScriptFileEntry file = editor.Files.First(f => f.Info.TextBank >= 0 && f.Info.ScriptCount > 8 && Opens(f));
+        int index = file.Info.Index;
+        byte[] original = Bytes();
+        int count = editor.Scripts.Count;
+
+        editor.SelectedTemplate = editor.Templates.First(t => t.Template == PokeDsStudio.Core.Scripts.ScriptTemplate.TrainerBattle);
+        editor.AddScriptCommand.Execute(null);
+        check(editor.Scripts.Count == count + 1 && editor.HasChanges && editor.IssueText.Length == 0, $"scripts: event created ({editor.Message})");
+        int added = editor.SelectedScript!.Number;
+
+        ScriptLineViewModel message = editor.Lines.First(l => l.Arguments.Any(a => a.HasText));
+        message.Arguments.First(a => a.HasText).Text = "Salut, toi !";
+        editor.SelectedLine = message;
+        int lines = editor.Lines.Count;
+        editor.DuplicateCommand.Execute(null);
+        check(editor.Lines.Count == lines + 1 && editor.SelectedLine!.Details.Contains("Salut"), "scripts: command duplicated");
+        editor.DeleteCommand.Execute(null);
+        check(editor.Lines.Count == lines, "scripts: command deleted");
+        editor.SelectedLine = editor.Lines.First(l => l.Arguments.Any(a => a.HasText));
+        editor.CommandFilter = "déplac";
+        editor.SelectedCommand = editor.Commands.First(c => c.Name == "Déplacer un personnage");
+        editor.InsertAfterCommand.Execute(null);
+        check(editor.SelectedLine?.Movement is { Steps.Count: 1 }, $"scripts: movement added ({editor.SelectedLine?.Title})");
+        editor.SelectedLine!.Movement!.AddStepCommand.Execute(null);
+        editor.SelectedLine.Movement.Steps[1].Count = 3;
+        int place = editor.SelectedLine.Number;
+        editor.MoveUpCommand.Execute(null);
+        check(editor.SelectedLine!.Number == place - 1, "scripts: command moved");
+        editor.CommandFilter = "";
+        pump(200);
+        window.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "scenario-scripts.png"));
+        string expected = Summary();
+
+        selectTab("Accueil");
+        int points = vm.HistoryLabels.Count;
+        check(vm.HistoryLabels[^1] == "Modifications : Scripts" && !vm.CanRedo && !Bytes().AsSpan().SequenceEqual(original), $"scripts: written when leaving the tab ({vm.HistoryLabels[^1]})");
+        check(FieldItems() == items, "scripts: the items on the ground are unchanged");
+        selectTab("Scripts");
+        editor = vm.ScriptEditor!;
+        check(editor.SelectedFile?.Info.Index == index && editor.SelectedScript?.Number == added && Summary() == expected && !editor.HasChanges,
+            $"scripts: same script shown after the reload ({editor.SelectedScript?.Label})");
+
+        wait(vm.UndoAsync());
+        check(Bytes().AsSpan().SequenceEqual(original), "scripts: event undone");
+        editor = vm.ScriptEditor!;
+        selectTab("Accueil");
+        selectTab("Scripts");
+        check(editor.Scripts.Count == count && vm.HistoryLabels.Count == points && vm.CanRedo, $"scripts: list after the undo ({editor.Scripts.Count} of {count})");
+        selectTab("Accueil");
+
+        bool Opens(ScriptFileEntry f)
+        {
+            editor.SelectedFile = f;
+            return editor.CanRestructure;
+        }
+
+        byte[] Bytes()
+        {
+            return vm.Project!.GetNarc(PokeDsStudio.Core.Games.GameFile.Scripts)[index];
+        }
+
+        string Summary()
+        {
+            return string.Join("\n", editor.Lines.Select(l => $"{l.Title} {l.Details}")).Replace('\'', '’');
+        }
+
+        string FieldItems()
+        {
+            return string.Join(" ", vm.Project!.LoadFieldItems(false).Select(i => $"{i.Item}x{i.Quantity}"));
+        }
     }
 }

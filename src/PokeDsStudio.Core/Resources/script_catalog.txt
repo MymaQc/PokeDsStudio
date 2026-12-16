@@ -1,0 +1,197 @@
+# Names of the script commands, written for this project from what the commands do in the games. The text is in French,
+# like the rest of the user interface.
+# [Category]
+# key | Diamond/Pearl/Platinum | HeartGold/SoulSilver | Black/White | Black 2/White 2 | name | parameters
+# Opcodes in hexadecimal, "-" = the game does not have the command (or it was not identified).
+# Parameters separated by commas, "name:type" (no type = plain number). Diamond/Pearl ignores the lines
+# whose command only exists in Platinum. Types: see ScriptArgumentType.
+
+[Dialogue]
+message          | 002C | 002D | -    | -    | Afficher un message                        | message:message
+message_var      | 002D | 002E | -    | -    | Afficher le message n° (variable)          | numéro
+message_npc      | -    | -    | 003C | 003C | Message d'un personnage (bulle)            | mode,message:message,personnage:object,position,style
+message_plain    | -    | -    | 003D | 003D | Message du personnage à qui on parle       | mode,message:message,position,style
+message_gender   | -    | -    | 0048 | 0048 | Message selon le sexe du joueur            | mode,garçon:message,fille:message,personnage:object,position,style
+message_version  | -    | -    | 0049 | 0049 | Message selon la version                   | mode,version noire:message,version blanche:message,personnage:object,position,style
+message_wait     | 0031 | 0032 | 0032 | 0032 | Attendre un appui sur A ou B               |
+message_wait_ab  | 0030 | -    | -    | -    | Attendre un appui (A, B)                   |
+message_wait_dir | 0032 | -    | -    | -    | Attendre un appui (A, B ou direction)      |
+message_open     | 0033 | 0034 | -    | -    | Ouvrir la fenêtre de message               |
+message_close    | 0034 | 0035 | 003E | 003E | Fermer le message                          |
+message_close2   | -    | -    | 003F | 003F | Fermer le message sans attendre            |
+message_keep     | 0035 | 0036 | -    | -    | Finir le message sans l'effacer            |
+message_system   | -    | -    | 0034 | 0034 | Message du jeu (fenêtre grise)             | message:message,position
+message_system_close | - | -   | 0036 | 0036 | Fermer le message du jeu                   |
+message_sign     | -    | -    | 0038 | 0038 | Message d'un panneau                       | message:message,style
+message_sign_close | -  | -    | 0039 | 0039 | Fermer le panneau                          |
+message_place    | -    | -    | 003A | 003A | Message placé sur l'écran                  | message:message,x,y,fenêtre
+message_place_close | - | -    | 003B | 003B | Fermer le message placé                    | fenêtre
+message_frame    | -    | -    | 0043 | 0043 | Message encadré                            | message:message,position
+message_frame_close | - | -    | 0044 | 0044 | Fermer le message encadré                  |
+message_angry    | -    | -    | 004A | 004A | Message crié                               | message:message,position
+message_angry_close | - | -    | 004B | 004B | Fermer le message crié                     |
+signpost         | 0036 | 0037 | -    | -    | Panneau : afficher                         | message:message,style,image,réponse:result
+
+[Textes variables]
+text_player      | 00CD | 00BE | 004C | 004C | Texte : nom du joueur                      | emplacement:slot
+text_rival       | 00CE | 00BF | -    | -    | Texte : nom du rival                       | emplacement:slot
+text_partner     | 00CF | 00C0 | -    | -    | Texte : nom de l'autre héros               | emplacement:slot
+text_party       | 00D0 | 00C1 | 0053 | 0053 | Texte : Pokémon de l'équipe                | emplacement:slot,place dans l'équipe
+text_item        | 00D1 | 00C2 | 004D | 004D | Texte : nom d'un objet                     | emplacement:slot,objet:item
+text_item_count  | -    | -    | 004E | 004E | Texte : objet et quantité                  | emplacement:slot,objet:item,quantité,majuscule
+text_pocket      | 00D2 | 00C3 | -    | -    | Texte : nom d'une poche du sac             | emplacement:slot,poche
+text_machine     | 00D3 | 00C4 | 0050 | 0050 | Texte : capacité d'une CT                  | emplacement:slot,CT:item
+text_move        | 00D4 | 00C5 | 0051 | 0051 | Texte : nom d'une capacité                 | emplacement:slot,capacité:move
+text_number      | 00D5 | 00C6 | -    | -    | Texte : nombre                             | emplacement:slot,nombre
+text_number_wide | -    | -    | 005C | 005C | Texte : nombre                             | emplacement:slot,nombre,chiffres
+text_nickname    | 00D6 | 00C7 | 0054 | 0054 | Texte : surnom d'un Pokémon de l'équipe    | emplacement:slot,place dans l'équipe
+text_type        | -    | -    | 0056 | 0056 | Texte : nom d'un type                      | emplacement:slot,type
+text_species     | -    | -    | 0057 | 0057 | Texte : nom d'une espèce                   | emplacement:slot,espèce:species
+text_species4    | 00DA | 00CA | -    | -    | Texte : nom d'une espèce                   | emplacement:slot,espèce:species,article,majuscule
+
+[Choix]
+yes_no           | 003E | 003F | 0047 | 0047 | Demander Oui ou Non                        | réponse:result
+touch_hide       | -    | 02EA | -    | -    | Écran tactile : cacher le menu             |
+touch_yes_no     | -    | 02EC | -    | -    | Demander Oui ou Non (écran tactile)        | réponse:result
+touch_show       | -    | 02EB | -    | -    | Écran tactile : remettre le menu           |
+menu_open        | 0041 | 0041 | 00B2 | 00B2 | Menu : préparer (textes de la zone)        | x,y,choix de départ,annulable:bool,réponse:result
+menu_open_common | 0040 | 0040 | -    | -    | Menu : préparer (textes communs)           | x,y,choix de départ,annulable:bool,réponse:result
+menu_add         | 0042 | 0042 | -    | -    | Menu : ajouter un choix                    | texte:message,valeur
+menu_add5        | -    | -    | 00AF | 00AF | Menu : ajouter un choix                    | texte:message,aide:message,valeur
+menu_show        | 0043 | 0043 | 00B0 | 00B0 | Menu : afficher et attendre                |
+touch_menu       | -    | 02EE | -    | -    | Menu tactile : préparer (textes de la zone) | x,y,choix de départ,annulable:bool,réponse:result
+touch_menu_add   | -    | 02EF | -    | -    | Menu tactile : ajouter un choix            | texte:message,aide,valeur
+touch_menu_show  | -    | 02F0 | -    | -    | Menu tactile : afficher et attendre        |
+
+[Conditions et sauts]
+end              | 0002 | 0002 | 0002 | 0002 | Fin du script                              |
+wait             | 0003 | 0003 | -    | -    | Attendre un moment                         | images (60 = 1 s),compteur:variable
+wait5            | -    | -    | 0003 | 0003 | Attendre un moment                         | images (30 = 1 s)
+compare          | 0011 | 0011 | 0019 | 0019 | Comparer une variable à un nombre          | variable:variable,nombre
+compare_var      | 0012 | 0012 | -    | -    | Comparer deux variables                    | variable:variable,variable:variable
+jump             | 0016 | 0016 | 001E | 001E | Aller à                                    | destination:line
+jump_if          | 001C | 001C | 001F | 001F | Aller à, si…                               | condition:condition,destination:line
+call             | 001A | 001A | 0004 | 0004 | Appeler (puis revenir ici)                 | destination:line
+call_if          | 001D | 001D | 0020 | 0020 | Appeler, si…                               | condition:condition,destination:line
+return           | 001B | 001B | 0005 | 0005 | Retour à l'appelant                        |
+call_common      | 0014 | 0014 | 001C | 001C | Appeler un script commun                   | script:common
+return_common    | 0015 | 0015 | 001D | 001D | Fin d'un script commun                     |
+push_number      | -    | -    | 0008 | 0008 | Calcul : ajouter un nombre                 | nombre
+push_var         | -    | -    | 0009 | 0009 | Calcul : ajouter une variable              | variable:variable
+pop_var          | -    | -    | 000A | 000A | Calcul : reprendre dans une variable       | variable:variable
+push_flag        | -    | -    | 0010 | 0010 | Calcul : ajouter un drapeau                | drapeau:flag
+operator         | -    | -    | 0011 | 0011 | Calcul : comparer                          | opération:operator
+
+[Drapeaux et variables]
+flag_set         | 001E | 001E | 0023 | 0023 | Lever un drapeau                           | drapeau:flag
+flag_clear       | 001F | 001F | 0024 | 0024 | Baisser un drapeau                         | drapeau:flag
+flag_check       | 0020 | 0020 | -    | -    | Tester un drapeau                          | drapeau:flag
+trainer_set      | 0023 | 0024 | 0095 | 0095 | Marquer un Dresseur comme battu            | Dresseur:trainer
+trainer_clear    | 0024 | 0025 | 0096 | -    | Dresseur à nouveau disponible              | Dresseur:trainer
+trainer_check    | 0025 | 0026 | -    | -    | Tester si un Dresseur est battu            | Dresseur:trainer
+trainer_check5   | -    | -    | 0097 | 0097 | Tester si un Dresseur est battu            | Dresseur:trainer,réponse:result
+var_set          | 0028 | 0029 | 0028 | 0028 | Variable : mettre un nombre                | variable:variable,nombre
+var_copy         | 0029 | 002A | 0029 | 0029 | Variable : copier une variable             | variable:variable,depuis:variable
+var_set_any      | 002A | 002B | 002A | 002A | Variable : mettre un nombre ou une variable | variable:variable,valeur
+var_add          | 0026 | 0027 | 0026 | 0026 | Variable : ajouter                         | variable:variable,nombre
+var_subtract     | 0027 | 0028 | 0027 | 0027 | Variable : enlever                         | variable:variable,nombre
+random           | 01B7 | 017C | 00CB | 00CB | Variable : nombre au hasard                | variable:result,de 0 à moins de
+
+[Objets et argent]
+item_give        | 007B | 007D | 00B5 | 00B5 | Ajouter un objet au sac (sans message)     | objet:item,quantité,réussi:result
+item_take        | 007C | 007E | 00B6 | 00B6 | Retirer un objet du sac                    | objet:item,quantité,réussi:result
+item_room        | 007D | 007F | 00B7 | 00B7 | Tester s'il y a de la place dans le sac    | objet:item,quantité,réponse:result
+item_has         | 007E | 0080 | 00B8 | 00B8 | Tester si le joueur a un objet             | objet:item,quantité,réponse:result
+money_give       | 006F | 006E | -    | -    | Donner de l'argent                         | montant
+money_take       | 0070 | 006F | 00FA | 00FA | Prendre de l'argent                        | montant
+money_has        | 0071 | 0070 | 00FB | 00FB | Tester si le joueur a assez d'argent       | réponse:result,montant
+money_show       | 0072 | 0071 | 0040 | 0040 | Afficher l'argent                          | x,y
+money_hide       | 0073 | 0072 | 0041 | 0041 | Cacher l'argent                            |
+money_update     | 0074 | 0073 | 0042 | 0042 | Mettre à jour l'argent affiché             |
+
+[Pokémon]
+pokemon_give     | 0096 | -    | -    | -    | Donner un Pokémon                          | espèce:species,niveau:level,objet tenu:item,réussi:result
+pokemon_give_hg  | -    | 0089 | -    | -    | Donner un Pokémon                          | espèce:species,niveau:level,objet tenu:item,forme,talent,réussi:result
+pokemon_give5    | -    | -    | 010C | 010C | Donner un Pokémon                          | réussi:result,espèce:species,forme,niveau:level
+egg_give         | 0097 | 008A | -    | -    | Donner un Œuf                              | espèce:species,lieu
+party_heal       | 014E | 011A | 0104 | 0104 | Soigner l'équipe                           |
+party_count      | 0177 | 014C | -    | -    | Compter les Pokémon de l'équipe            | nombre:result
+party_count5     | -    | -    | 0103 | 0103 | Compter les Pokémon de l'équipe            | nombre:result,lesquels
+party_has        | 01C0 | 0185 | -    | -    | Tester si l'équipe a une espèce            | réponse:result,espèce:species
+party_move       | 009A | 008D | 0116 | 0116 | Chercher qui connaît une capacité          | place:result,capacité:move
+
+[Combats]
+trainer_battle   | 00E5 | -    | -    | -    | Combat de Dresseur                         | Dresseur:trainer,second Dresseur:trainer
+trainer_battle_hg | -   | 00D5 | -    | -    | Combat de Dresseur                         | Dresseur:trainer,second Dresseur:trainer,option,option
+trainer_battle5  | -    | -    | 0085 | 0085 | Combat de Dresseur                         | Dresseur:trainer,second Dresseur:trainer,option
+trainer_battle_double5 | - | - | 0086 | 0086 | Combat avec un allié                       | allié:trainer,Dresseur:trainer,second Dresseur:trainer,option
+battle_won       | 00EC | 00DC | 008D | 008D | Résultat du combat (1 = gagné)             | réponse:result
+battle_continue  | -    | -    | 008E | 008E | Reprendre après une victoire               |
+battle_lost      | 00EB | 00DB | 008C | 008C | Défaite : retour au Centre Pokémon         |
+wild_battle      | 0124 | 00F9 | -    | -    | Combat sauvage                             | espèce:species,niveau:level
+legend_battle    | 02BD | -    | -    | -    | Combat contre un légendaire                | espèce:species,niveau:level
+legend_battle_hg | -    | 024D | -    | -    | Combat contre un légendaire                | espèce:species,niveau:level,chromatique:bool
+wild_battle5     | -    | -    | 0178 | 0174 | Combat sauvage                             | espèce:species,niveau:level,options
+wild_won5        | -    | -    | 017B | 0177 | Résultat du combat sauvage (1 = gagné)     | réponse:result
+wild_continue5   | -    | -    | 0179 | 0175 | Reprendre après un combat sauvage          |
+wild_lost5       | -    | -    | 017A | 0176 | Défaite (combat sauvage)                   |
+
+[Personnages]
+movement         | 005E | 005E | 0064 | 0064 | Déplacer un personnage                     | personnage:object,déplacement:movement
+movement_wait    | 005F | 005F | 0065 | 0065 | Attendre la fin des déplacements           |
+lock_all         | 0060 | 0060 | 002E | 002E | Bloquer tous les personnages               |
+release_all      | 0061 | 0061 | 002F | 002F | Libérer tous les personnages               |
+dialogue_end     | -    | -    | 0030 | 0030 | Attendre avant de libérer                  |
+lock_one         | 0062 | 0062 | -    | -    | Bloquer un personnage                      | personnage:object
+release_one      | 0063 | 0063 | -    | -    | Libérer un personnage                      | personnage:object
+object_add       | 0064 | 0064 | 006B | 006B | Faire apparaître un personnage             | personnage:object
+object_remove    | 0065 | 0065 | 006C | 006C | Faire disparaître un personnage            | personnage:object
+object_create    | -    | -    | 0069 | 0069 | Créer un personnage                        | x,y,direction:direction,personnage:object,apparence,mouvement
+face_player      | 0068 | 0068 | 0074 | 0074 | Se tourner vers le joueur                  |
+player_position  | 0069 | 0069 | 0068 | 0068 | Lire la position du joueur                 | x:result,y:result
+object_position  | 006A | 006A | 0067 | 0067 | Lire la position d'un personnage           | personnage:object,x:result,y:result
+player_direction | 01BD | 0182 | 006E | 006E | Lire la direction du joueur                | direction:result
+object_place     | 0187 | 0153 | -    | -    | Placer un personnage                       | personnage:object,x,hauteur,y,direction:direction
+object_place5    | -    | -    | 006D | 006D | Placer un personnage                       | personnage:object,x,hauteur,y,direction:direction
+object_start     | 0186 | 0152 | -    | -    | Changer la place de départ d'un personnage | personnage:object,x,y
+object_behavior  | 0188 | 0154 | -    | -    | Changer le comportement d'un personnage    | personnage:object,comportement
+object_direction | 0189 | 0155 | -    | -    | Changer la direction de départ             | personnage:object,direction:direction
+object_turn      | 018C | 0158 | -    | -    | Tourner un personnage                      | personnage:object,direction:direction
+
+[Lieux]
+warp             | 00BE | 00B0 | -    | -    | Changer de zone                            | zone:zone,option,x,y,direction:direction
+warp5            | -    | -    | 00C4 | 00C4 | Changer de zone                            | zone:zone,x,hauteur,y,direction:direction
+warp_simple5     | -    | -    | 00C2 | 00C2 | Changer de zone (sans hauteur)             | zone:zone,x,y,direction:direction
+warp_move        | 018A | 0156 | -    | -    | Déplacer un passage                        | passage,x,y
+sign_move        | 018B | 0157 | -    | -    | Déplacer un panneau                        | panneau,x,y
+
+[Écran, sons et musique]
+fade             | 00BC | 00AE | -    | -    | Fondu de l'écran                           | étapes,durée d'une étape,sens (0 cache / 1 montre),couleur:color
+fade_wait        | 00BD | 00AF | 00B4 | 00B4 | Attendre la fin du fondu                   |
+fade5            | -    | -    | 00B3 | 00B3 | Fondu de l'écran                           | type,départ (0 à 16),arrivée (0 à 16),vitesse
+sound            | 0049 | 0049 | 00A6 | 00A6 | Jouer un son                               | son
+sound_wait       | 004B | 004B | -    | -    | Attendre la fin d'un son                   | son
+sound_wait5      | -    | -    | 00A8 | 00A8 | Attendre la fin du son                     |
+fanfare          | 004E | 004E | 00A9 | 00A9 | Jouer un jingle                            | jingle:music
+fanfare_wait     | 004F | 004F | 00AA | 00AA | Attendre la fin du jingle                  |
+cry              | 004C | 004C | 00AB | 00AB | Cri d'un Pokémon                           | espèce:species,option
+cry_wait         | 004D | 004D | 00AC | 00AC | Attendre la fin du cri                     |
+music            | 0050 | 0050 | 0098 | 0098 | Changer la musique                         | musique:music
+music_default    | 0052 | 0052 | 009E | 009E | Remettre la musique du lieu                |
+music_fade_out   | 0054 | 0054 | -    | -    | Baisser la musique                         | volume final,durée
+music_fade_in    | 0055 | 0055 | -    | -    | Remonter la musique                        | durée
+camera_start     | -    | -    | 013F | 013F | Caméra : prendre le contrôle               |
+camera_end       | -    | -    | 0140 | 0140 | Caméra : rendre le contrôle                |
+camera_lock      | -    | -    | 0141 | 0141 | Caméra : détacher du joueur                |
+camera_release   | -    | -    | 0142 | 0142 | Caméra : rattacher au joueur               |
+camera_wait      | -    | -    | 0145 | 0145 | Caméra : attendre la fin du mouvement      |
+camera_reset     | -    | -    | 0147 | 0147 | Caméra : revenir au joueur                 | durée
+
+[Aventure]
+badge_check      | 015B | 0126 | -    | -    | Tester si le joueur a un Badge             | Badge,réponse:result
+badge_check5     | -    | -    | 00D5 | 00D5 | Tester si le joueur a un Badge             | réponse:result,Badge
+badge_give       | 015C | 0127 | 00D6 | 00D6 | Donner un Badge                            | Badge
+player_gender    | 014D | 0119 | 00E1 | 00E1 | Sexe du joueur (0 = garçon, 1 = fille)     | réponse:result
+game_version     | -    | -    | 00E0 | 00E0 | Version du jeu                             | réponse:result
+mart             | 0147 | -    | -    | -    | Ouvrir la boutique commune                 | option
+mart_special     | 0148 | -    | -    | -    | Ouvrir une boutique particulière           | boutique

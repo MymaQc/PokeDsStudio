@@ -170,6 +170,9 @@
       <TabItem Header="Zones" IsEnabled="{Binding ZoneEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
         <views:ZoneEditorView DataContext="{Binding ZoneEditor}" />
       </TabItem>
+      <TabItem Header="Scripts" IsEnabled="{Binding ScriptEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:ScriptEditorView DataContext="{Binding ScriptEditor}" />
+      </TabItem>
       <!-- Shown only if the game has any (DP, HGSS).-->
       <TabItem Header="Lieux spéciaux"
                IsVisible="{Binding SpecialPlaces, Converter={x:Static ObjectConverters.IsNotNull}}"

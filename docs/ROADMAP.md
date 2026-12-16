@@ -20,7 +20,7 @@ Legend: ✅ done · 🚧 in progress · ⬜ to do · 💡 idea that goes beyond 
 | Gen 4 texts (encryption and character table) and Gen 5 texts (encrypted UTF-16) | ✅ |
 | NCGR/NCLR graphics, Gen 4 (decryption) and Gen 5 (96x96 OAM blocks) Pokémon sprites | ✅ |
 | `pokeds` command-line tool (info, ls, extract, text, pokemon, verify, rebuild, randomize, validate, report, project-build, patch-create/apply, text-search/export/import) | ✅ |
-| Avalonia UI with 24 tabs: home, Pokémon, texts, evolutions and learnsets, trainers, encounters, maps, areas, special places, moves, TMs/HMs, items, found items, shops, static Pokémon, trades, tutors, battle facilities, type chart, tweaks, randomizer, music, comparison, files | ✅ |
+| Avalonia UI with 25 tabs: home, Pokémon, texts, evolutions and learnsets, trainers, encounters, maps, areas, event scripts, special places, moves, TMs/HMs, items, found items, shops, static Pokémon, trades, tutors, battle facilities, type chart, tweaks, randomizer, music, comparison, files | ✅ |
 | Light / dark / same-as-Windows theme (stored in `%APPDATA%\PokeDsStudio\preferences.json`) | ✅ |
 | UI screenshots without a window (`tools/Screenshots`, Avalonia headless) | ✅ |
 | **Validation on real ROMs** (US/EU versions): the nine games | ✅ `verify` is 100% faithful, sprites OK, automated tests (`POKEDS_ROM_DIR`) |
@@ -67,7 +67,7 @@ Legend: ✅ done · 🚧 in progress · ⬜ to do · 💡 idea that goes beyond 
 - ✅ Static/legendary Pokémon (scripted battles) and gift Pokémon (script disassembler, 5 command tables) · ✅ gift Eggs · ✅ roaming Pokémon (checked in memory on Diamond and HeartGold)
 - ✅ In-game trades (requested/given species, nickname, original trainer, IVs, item)
 - ✅ Texts: global search and replace, CSV export/import for translation
-- 🚧 Event scripts (parameters can be read and changed; no full editor yet)
+- ✅ Event scripts: full editor (commands, jumps, movements, texts) and 8 ready-made events, played in game in the 5 version groups · 🚧 names of the less common commands
 - ✅ Area music (Gen 4 headers in the ARM9, Gen 5 in a/0/1/2) · ✅ battle music
 - ✅ Maps (top view; NPCs, items, signposts and warps can be moved, added and deleted; two-way passages can be created)
 - ✅ Weather, battle background and location names; League and Distortion World backgrounds usable anywhere (the game froze in ordinary battles: fixed, checked in game on Platinum and HeartGold)

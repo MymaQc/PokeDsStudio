@@ -122,8 +122,8 @@ public class SpecialPlacesTests
         SpecialPlaces t2 = SpecialPlaces.Load(q)!;
         Assert.Equal(s.Tables.Select(t => t.Name), t2.Tables.Select(t => t.Name));
         Assert.Equal(expected, t2.Tables.SelectMany(t => t.Rows).SelectMany(r => r.Fields).Select(f => f.Value));
-        // The HGSS Game Corner menus mention the prizes: their texts change too.
-        DiffGroup group = Assert.Single(RomDiff.Compare(RomProject.Open(path), q), g => g.Name != "Textes");
+        // The HGSS Game Corner prizes are in the scripts, and the menus mention them: both groups show them too.
+        DiffGroup group = Assert.Single(RomDiff.Compare(RomProject.Open(path), q), g => g.Name is not ("Textes" or "Scripts"));
         Assert.Equal("Lieux spéciaux", group.Name);
         Assert.Equal(s.Tables.Sum(t => t.Groups.Count), group.Entries.Count);
 

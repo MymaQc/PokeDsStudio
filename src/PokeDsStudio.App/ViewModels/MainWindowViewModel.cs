@@ -38,6 +38,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private ZoneEditorViewModel? _zoneEditor;
     [ObservableProperty] private SpecialPlacesViewModel? _specialPlaces;
     [ObservableProperty] private MapEditorViewModel? _mapEditor;
+    [ObservableProperty] private ScriptEditorViewModel? _scriptEditor;
 
     /// <summary>Asks the window to show the tab with this title (navigation between tabs).</summary>
     public event Action<string>? TabRequested;
@@ -366,6 +367,7 @@ public partial class MainWindowViewModel : ObservableObject
         if (maps is not null)
         {
             maps.OpenEncounters = ShowEncounterZone;
+            maps.OpenScript = ShowScript;
         }
 
         Project = project;
@@ -389,6 +391,13 @@ public partial class MainWindowViewModel : ObservableObject
         ZoneEditor = zoneSettings;
         SpecialPlaces = places;
         MapEditor = maps;
+        (int File, int Script, int Line)? position = ScriptEditor?.Position;
+        ScriptEditor = project.Has(GameFile.Scripts) ? new ScriptEditorViewModel(project) { Apply = () => CheckpointAsync("Modifications : Scripts") } : null;
+        if (!isNewSource && position is { } shown)
+        {
+            ScriptEditor?.Restore(shown);
+        }
+
         Comparison = new ComparisonViewModel(project) { Prepare = () => CheckpointAsync("Modifications") };
         FileExplorer = TryCreate(() => new FileExplorerViewModel(project) { ReplaceFile = ReplaceRomFileAsync }, "fichiers");
 
@@ -468,6 +477,30 @@ public partial class MainWindowViewModel : ObservableObject
         TabRequested?.Invoke("Rencontres");
     }
 
+    /// <summary>Opens the Scripts tab on a script (from the Maps tab).</summary>
+    private void ShowScript(int file, int script)
+    {
+        if (ScriptEditor is { } scripts)
+        {
+            TabRequested?.Invoke("Scripts");
+            scripts.Show(file, script);
+        }
+    }
+
+    /// <summary>Called when the Scripts tab is opened: the script files are only read then.</summary>
+    public void ActivateScripts()
+    {
+        try
+        {
+            ScriptEditor?.Activate();
+        }
+        catch (Exception ex)
+        {
+            Status = $"Scripts illisibles : {ex.Message}";
+            ScriptEditor = null;
+        }
+    }
+
     /// <summary>
     /// Creates a restore point if something changed since the previous one (tab change,
     /// before undo, save or randomize). Returns true if a point was created.
@@ -482,8 +515,19 @@ public partial class MainWindowViewModel : ObservableObject
         try
         {
             ApplyAll();
+            bool areScriptsChanged = ScriptEditor?.ApplyChanges() == true;
             bool wasCreated = await Task.Run(() => history.Commit(project, label));
             RefreshHistory();
+            if (areScriptsChanged)
+            {
+                // The other editors keep the place of the commands they change: read them again.
+                await RunBusyAsync("Application des scripts…", async () =>
+                {
+                    await LoadEditorsAsync(project, isNewSource: false);
+                    Status = "Scripts appliqués (Ctrl+Z pour annuler).";
+                }, "Échec de la mise à jour des onglets");
+            }
+
             return wasCreated;
         }
         catch (Exception ex)

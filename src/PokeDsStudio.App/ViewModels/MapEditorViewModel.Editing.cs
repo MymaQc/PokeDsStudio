@@ -90,6 +90,7 @@ public partial class MapEditorViewModel
     {
         OnPropertyChanged(nameof(CanDuplicate));
         OnPropertyChanged(nameof(CanDelete));
+        OnPropertyChanged(nameof(CanOpenScript));
         OnPropertyChanged(nameof(DuplicateHint));
         OnPropertyChanged(nameof(DeleteWarning));
         OnPropertyChanged(nameof(IsInactiveWarp));

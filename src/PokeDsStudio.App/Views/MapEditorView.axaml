@@ -156,6 +156,8 @@
             <Button x:Name="DuplicateButton" Content="Dupliquer" Click="OnDuplicate" IsEnabled="{Binding CanDuplicate}"
                     ToolTip.Tip="Ajoute une copie sur la case libre la plus proche (nouveau numéro de personnage)" />
             <Button x:Name="DeleteButton" Content="Supprimer" Click="OnDelete" IsEnabled="{Binding CanDelete}" />
+            <Button x:Name="ScriptButton" Content="Voir le script" Click="OnOpenScript" IsEnabled="{Binding CanOpenScript}"
+                    ToolTip.Tip="Ouvre l'onglet Scripts sur ce que fait cet événement" />
           </StackPanel>
           <StackPanel Spacing="6" IsVisible="{Binding IsInactiveWarp}">
             <TextBlock Foreground="#E0A030" FontSize="12" TextWrapping="Wrap"

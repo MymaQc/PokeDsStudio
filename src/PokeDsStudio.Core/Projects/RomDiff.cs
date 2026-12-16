@@ -124,6 +124,7 @@ public static class RomDiff
         Add("Retouches du jeu", () => Tweaks(original, current));
         Add("Objets de départ", () => StartingItemDiff(original, current, n));
         Add("Cartes", () => Maps.MapDiff.Compare(original, current));
+        Add("Scripts", () => Scripts.ScriptDiff.Compare(original, current));
         Add("Musique", () => Sound.MapMusicTable.Diff(original, current));
         Add("Musique de combat", () => Sound.BattleMusicTable.Diff(original, current));
         Add("Zones", () => Maps.ZoneSettingsTable.Diff(original, current));

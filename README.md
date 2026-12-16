@@ -37,6 +37,10 @@ to be installed (64-bit Windows 10 or 11). The program is not signed: if Windows
   signposts, warps and triggers. Move them with the mouse or keyboard, follow a warp to its destination, and open the
   encounters of the area in one click. You can also add (by copy) or delete characters, items on the ground and
   signposts, and create a two-way passage between two maps.
+- **Event scripts** ("Scripts" tab): read what a character, a signpost or a trigger does, command by command, and change
+  it: add, move, duplicate or delete commands, edit the dialogue lines, the jumps and the movements. Eight ready-made
+  events (dialogue, Yes/No question, item, Pokémon, Trainer battle, wild battle, healing, warp) can be added to any
+  area. The "Voir le script" button of the maps opens the script of the selected event.
 - **Areas** ("Zones" tab): weather (yearly calendar in Gen 5), battle background, displayed location, location names,
   and the level gap of Easy and Challenge Mode (B2W2).
 - **Special places** ("Lieux spéciaux" tab, Gen 4): Headbutt trees, Safari Zone, Bug-Catching Contest, Pokéwalker,
@@ -93,6 +97,9 @@ caps** by badge: a Pokémon at the cap no longer gains experience and Rare Candi
   tool is not recognized.
 - Level caps do not apply to the Day Care or to Pokémon received at a fixed level.
 - Maps: top view only (no 3D model). Triggers can be moved but not added.
+- Event scripts: the role of some commands is not known; they are shown by number. A few files (one in Black/White, about
+  45 in Black 2/White 2) use commands of their own that cannot be decoded: their values can be changed, but not their
+  list of commands. In Gen 5, the speech bubble needs a character: use another message command for a trigger.
 - Special places: Berry trees in Diamond/Pearl/Platinum only change in a new save file.
 - Diamond/Pearl: the starter mask accessories keep their original names when the starters change.
 

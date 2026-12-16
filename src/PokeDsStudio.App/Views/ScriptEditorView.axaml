@@ -1,0 +1,176 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PokeDsStudio.App.ViewModels"
+             x:Class="PokeDsStudio.App.Views.ScriptEditorView"
+             x:DataType="vm:ScriptEditorViewModel">
+  <UserControl.Styles>
+    <Style Selector="ListBox.compact ListBoxItem">
+      <Setter Property="Padding" Value="8,3" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+  </UserControl.Styles>
+  <Grid ColumnDefinitions="210,*,330" Margin="12">
+    <!-- Files -->
+    <DockPanel Margin="0,0,10,0">
+      <TextBox DockPanel.Dock="Top" Margin="0,0,0,8" Watermark="Lieu ou n° de fichier…" Text="{Binding Filter}" />
+      <ListBox x:Name="FileList" Classes="compact" ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:ScriptFileEntry">
+            <StackPanel>
+              <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Classes="muted" FontSize="11" Text="{Binding Details}" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <!-- Commands of the script -->
+    <DockPanel Grid.Column="1" Margin="0,0,10,0">
+      <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+        <ComboBox x:Name="ScriptBox" HorizontalAlignment="Stretch" ItemsSource="{Binding Scripts}" SelectedItem="{Binding SelectedScript}" />
+        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding UsedBy}"
+                   IsVisible="{Binding UsedBy, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <WrapPanel ItemSpacing="6" LineSpacing="6">
+          <Button Content="↑" Command="{Binding MoveUpCommand}" IsEnabled="{Binding HasLine}" ToolTip.Tip="Monter la commande" />
+          <Button Content="↓" Command="{Binding MoveDownCommand}" IsEnabled="{Binding HasLine}" ToolTip.Tip="Descendre la commande" />
+          <Button Content="Dupliquer" Command="{Binding DuplicateCommand}" IsEnabled="{Binding HasLine}" />
+          <Button Content="Supprimer" Command="{Binding DeleteCommand}" IsEnabled="{Binding HasLine}" />
+          <Button x:Name="ApplyButton" Classes="accent" Content="Appliquer" Command="{Binding ApplyNowCommand}" IsEnabled="{Binding HasChanges}"
+                  ToolTip.Tip="Écrit ce fichier dans le projet (fait aussi en quittant l'onglet). Ctrl+Z pour annuler ensuite." />
+          <Button Content="Annuler les modifications" Command="{Binding RevertCommand}" IsEnabled="{Binding HasChanges}" />
+        </WrapPanel>
+        <TextBlock Foreground="#E05050" TextWrapping="Wrap" Text="{Binding IssueText}"
+                   IsVisible="{Binding IssueText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding IsScriptUnreadable}"
+                   Text="Ce script est fait de commandes que le logiciel ne sait pas lire : il n'est pas affiché et reste intact." />
+        <Border CornerRadius="6" Padding="10,8" Background="#33E0A030" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <TextBlock TextWrapping="Wrap" Text="{Binding Message}" />
+        </Border>
+      </StackPanel>
+      <ListBox x:Name="LineList" Classes="compact" ItemsSource="{Binding Lines}" SelectedItem="{Binding SelectedLine}"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:ScriptLineViewModel">
+            <StackPanel>
+              <Border Height="1" Background="{DynamicResource CardStrokeColorDefaultBrush}" Margin="0,4,0,6" IsVisible="{Binding IsAfterGap}" />
+              <TextBlock Classes="muted" FontSize="11" FontStyle="Italic" Text="{Binding Label}" IsVisible="{Binding HasLabel}" Margin="44,0,0,0" />
+              <Grid ColumnDefinitions="44,*">
+                <TextBlock Classes="muted" FontSize="12" Text="{Binding Number}" VerticalAlignment="Top" Margin="0,1,0,0" />
+                <StackPanel Grid.Column="1">
+                  <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="muted" FontSize="12" Text="{Binding Details}" TextTrimming="CharacterEllipsis" MaxLines="2"
+                             TextWrapping="Wrap" IsVisible="{Binding Details, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <TextBlock Foreground="#E0A030" FontSize="12" Text="{Binding Issue}" IsVisible="{Binding HasIssue}" TextWrapping="Wrap" />
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <!-- Selected command, insertion, new script -->
+    <ScrollViewer Grid.Column="2">
+      <StackPanel Spacing="10" Margin="0,0,12,12">
+        <Border Classes="card" Padding="12" IsVisible="{Binding SelectedLine, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <ContentControl Content="{Binding SelectedLine}">
+            <ContentControl.ContentTemplate>
+              <DataTemplate x:DataType="vm:ScriptLineViewModel">
+                <StackPanel Spacing="8">
+                  <StackPanel>
+                    <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap" />
+                    <TextBlock Classes="muted" FontSize="12" Text="{Binding OpcodeText}" />
+                  </StackPanel>
+                  <ItemsControl ItemsSource="{Binding Arguments}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:ScriptArgumentViewModel">
+                        <StackPanel Spacing="3" Margin="0,0,0,8" IsVisible="{Binding IsVisible}" IsEnabled="{Binding IsEnabled}">
+                          <TextBlock FontSize="12" Text="{Binding Name}" TextWrapping="Wrap" />
+                          <Grid ColumnDefinitions="90,*" ColumnSpacing="6">
+                            <TextBox Text="{Binding Value, UpdateSourceTrigger=LostFocus}" MinWidth="0"
+                                     ToolTip.Tip="Nombre, ou variable en hexadécimal (0x8004)" />
+                            <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" IsVisible="{Binding HasChoices}" IsTextSearchEnabled="True"
+                                      ItemsSource="{Binding Choices}" SelectedItem="{Binding Choice}" />
+                            <TextBlock Grid.Column="1" Classes="muted" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"
+                                       Text="{Binding Meaning}" IsVisible="{Binding !HasChoices}" />
+                          </Grid>
+                          <StackPanel Spacing="4" IsVisible="{Binding HasText}">
+                            <TextBox Text="{Binding Text}" TextWrapping="Wrap" MinHeight="56" FontFamily="Consolas,Menlo,monospace"
+                                     ToolTip.Tip="\n : ligne suivante · \r : attendre un appui · \f : nouvelle boîte" />
+                            <Button Content="Écrire un nouveau texte" Command="{Binding NewTextCommand}"
+                                    ToolTip.Tip="Ajoute une ligne aux textes du lieu : les autres commandes gardent l'ancien texte." />
+                          </StackPanel>
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <ContentControl Content="{Binding Movement}" IsVisible="{Binding Movement, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <ContentControl.ContentTemplate>
+                      <DataTemplate x:DataType="vm:ScriptMovementViewModel">
+                        <StackPanel Spacing="6" IsEnabled="{Binding CanEdit}">
+                          <TextBlock FontSize="12" Text="déplacement (étape · nombre de fois)" />
+                          <StackPanel Spacing="4" IsVisible="{Binding IsShared}">
+                            <TextBlock Foreground="#E0A030" FontSize="12" TextWrapping="Wrap" Text="{Binding SharedText}" />
+                            <Button Content="Créer un déplacement séparé" Command="{Binding SeparateCommand}" />
+                          </StackPanel>
+                          <ItemsControl ItemsSource="{Binding Steps}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="vm:ScriptStepViewModel">
+                                <Grid ColumnDefinitions="44,*,44,Auto" ColumnSpacing="4" Margin="0,0,0,4">
+                                  <NumericUpDown MinWidth="0" ShowButtonSpinner="False" Minimum="0" Maximum="253" FormatString="0" Value="{Binding Code}"
+                                                 ToolTip.Tip="N° de l'action" />
+                                  <ComboBox Grid.Column="1" MinWidth="0" HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:ScriptMovementViewModel.Actions}"
+                                            SelectedItem="{Binding Action}" PlaceholderText="Action sans nom" />
+                                  <NumericUpDown Grid.Column="2" MinWidth="0" ShowButtonSpinner="False" Minimum="0" Maximum="65535" FormatString="0" Value="{Binding Count}"
+                                                 ToolTip.Tip="Nombre de fois" />
+                                  <Button Grid.Column="3" Content="✕" Command="{Binding RemoveCommand}" ToolTip.Tip="Retirer cette étape" />
+                                </Grid>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <Button Content="Ajouter une étape" Command="{Binding AddStepCommand}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                  </ContentControl>
+                </StackPanel>
+              </DataTemplate>
+            </ContentControl.ContentTemplate>
+          </ContentControl>
+        </Border>
+
+        <Border Classes="card" Padding="12" IsEnabled="{Binding CanRestructure}">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="h2" Margin="0" Text="Ajouter une commande" />
+            <TextBox Watermark="Chercher (message, objet, combat…)" Text="{Binding CommandFilter}" />
+            <ListBox x:Name="CommandList" Classes="compact" Height="190" ItemsSource="{Binding Commands}" SelectedItem="{Binding SelectedCommand}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:ScriptCommandChoice">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="muted" FontSize="11" Text="{Binding Category}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Button Content="Ajouter après" Command="{Binding InsertAfterCommand}" IsEnabled="{Binding HasLine}" />
+              <Button Content="Ajouter avant" Command="{Binding InsertBeforeCommand}" IsEnabled="{Binding HasLine}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" Padding="12" IsEnabled="{Binding CanRestructure}">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="h2" Margin="0" Text="Créer un script" />
+            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                       Text="Ajoute un script à ce lieu, à partir d'un modèle prêt à jouer. Les valeurs (texte, objet, Pokémon…) sont des exemples à changer." />
+            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Templates}" SelectedItem="{Binding SelectedTemplate}" />
+            <Button Content="Créer le script" Command="{Binding AddScriptCommand}" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

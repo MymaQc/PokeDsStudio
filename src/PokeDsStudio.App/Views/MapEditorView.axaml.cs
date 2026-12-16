@@ -127,6 +127,11 @@ public partial class MapEditorView : UserControl
         ViewModel?.ShowEncounters();
     }
 
+    private void OnOpenScript(object? sender, RoutedEventArgs e)
+    {
+        ViewModel?.ShowScript();
+    }
+
     private void OnDuplicate(object? sender, RoutedEventArgs e)
     {
         ViewModel?.DuplicateSelected();

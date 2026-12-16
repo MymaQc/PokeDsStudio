@@ -109,6 +109,12 @@ public partial class MainWindow : Window
         {
             await vm.CheckpointAsync($"Modifications : {header}");
         }
+
+        if (e.AddedItems.Count > 0 && e.AddedItems[0] is TabItem { Header: "Scripts" })
+        {
+            vm.ActivateScripts();
+        }
+
         // The Comparison tab updates each time it is opened.
         if (e.AddedItems.Count > 0 && e.AddedItems[0] is TabItem { Header: "Comparaison" } && vm.Comparison is { } comparison)
         {
