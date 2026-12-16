@@ -25,6 +25,8 @@
         <MenuItem Header="_Enregistrer le projet" InputGesture="Ctrl+S" Click="OnSaveProjectAsync" IsEnabled="{Binding IsRomLoaded}" />
         <MenuItem Header="Enregistrer le projet _sous…" InputGesture="Ctrl+Shift+S" Click="OnSaveProjectAsAsync" IsEnabled="{Binding IsRomLoaded}" />
         <Separator />
+        <MenuItem Header="Appliquer un projet d'une autre _version…" Click="OnTransferProjectAsync" IsEnabled="{Binding IsRomLoaded}"
+                  ToolTip.Tip="Reprend dans cette ROM les changements d'un projet fait sur une autre langue ou sur la version jumelle (Diamant → Perle)" />
         <MenuItem Header="E_xporter la ROM…" InputGesture="Ctrl+E" Click="OnSaveRomAsync" IsEnabled="{Binding IsRomLoaded}" />
         <MenuItem Header="Générer un _rapport HTML…" Click="OnSaveReportAsync" IsEnabled="{Binding IsRomLoaded}" />
         <Separator />

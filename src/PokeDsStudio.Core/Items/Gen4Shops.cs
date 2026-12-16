@@ -31,7 +31,7 @@ public sealed class ShopList
 /// <summary>
 /// Gen 4 shops (decompressed ARM9):
 /// – common table (u16 item, u16 required badges) of 19 entries, found by its original items
-///   (at least 10 of the 19 must still be in place);
+///   or its original badges (at least 10 of the 19 must still be in place in one of the two columns);
 /// – pointer table (u32 RAM addresses) to the lists of the specialized shops,
 ///   each terminated by 0xFFFF; all these lists are stored right before the common table.
 /// Lists are modified in place: a list can be shortened, not lengthened.
@@ -44,6 +44,12 @@ public sealed class Gen4Shops
     /// <summary>Original items of the common table (Poké Ball … Max Repel), identical in DP/Pt/HGSS.</summary>
     public static readonly ushort[] OriginalCommonItems =
         [4, 3, 2, 17, 26, 25, 24, 23, 28, 18, 22, 21, 19, 20, 27, 78, 79, 76, 77];
+
+    /// <summary>Badges required by each original entry, identical in DP/Pt/HGSS.</summary>
+    private static readonly byte[] s_originalBadges = [1, 3, 4, 1, 2, 4, 5, 6, 3, 1, 1, 2, 2, 2, 4, 2, 2, 3, 4];
+
+    /// <summary>Original items, or original badges, that must still be in place to recognize the table.</summary>
+    private const int MinHits = 10;
     private const int ListWindow = 0x800;
     private const int AirMail = 146;
     private const int HealBall = 14;
@@ -76,33 +82,26 @@ public sealed class Gen4Shops
             return BinaryPrimitives.ReadUInt16LittleEndian(arm9.AsSpan(o));
         }
 
+        // Items or badges may all have been changed (randomizer): one of the two columns is enough.
         int common = -1;
-        for (int off = 0; off + CommonCount * 4 <= arm9.Length && common < 0; off += 2)
+        int bestHits = MinHits - 1;
+        for (int off = 0; off + CommonCount * 4 <= arm9.Length; off += 2)
         {
-            int misses = 0;
-            for (int k = 0; k < CommonCount && misses <= CommonCount - 10; k++)
-            {
-                if (U(off + k * 4) != OriginalCommonItems[k])
-                {
-                    misses++;
-                }
-            }
-
-            if (misses > CommonCount - 10)
-            {
-                continue;
-            }
-
+            int itemHits = 0;
+            int badgeHits = 0;
             bool isValid = true;
             for (int k = 0; k < CommonCount && isValid; k++)
             {
                 int item = U(off + k * 4);
                 int badges = U(off + k * 4 + 2);
                 isValid = item > 0 && item < itemCount && badges <= 8;
+                itemHits += item == OriginalCommonItems[k] ? 1 : 0;
+                badgeHits += badges == s_originalBadges[k] ? 1 : 0;
             }
 
-            if (isValid)
+            if (isValid && Math.Max(itemHits, badgeHits) > bestHits)
             {
+                bestHits = Math.Max(itemHits, badgeHits);
                 common = off;
             }
         }

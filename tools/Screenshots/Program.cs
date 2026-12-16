@@ -771,6 +771,7 @@ internal static class Scenario
 
         // Scripts: new event from a template, commands added, moved and deleted, then undo.
         ScriptScenario(vm, window, outDir, SelectTab, wait, pump, Check);
+        TransferScenario(vm, outDir, wait, Check);
 
         // File explorer: replace an archive file (Pikachu's stats), see the effect, then undo.
         SelectTab("Fichiers");
@@ -817,6 +818,31 @@ internal static class Scenario
 
         Console.WriteLine(failures == 0 ? "SCENARIO PASSED" : $"SCENARIO: {failures} failure(s)");
         return failures == 0 ? 0 : 1;
+    }
+
+    /// <summary>A project made on another copy of the game is applied to the open ROM, shown by the tabs, then
+    /// undone.</summary>
+    private static void TransferScenario(MainWindowViewModel vm, string outDir, Action<Task> wait, Action<bool, string> check)
+    {
+        string path = Path.Combine(outDir, "transfer.pdsproj");
+        var other = PokeDsStudio.Core.RomProject.Open(vm.Project!.SourcePath);
+        List<PokeDsStudio.Core.Pokemon.PokemonPersonal> personal = other.LoadPersonal();
+        int before = vm.Project.LoadPersonal()[133].BaseStats[0];
+        personal[133].BaseStats[0] = 201;
+        other.SavePersonal([personal[133]]);
+        PokeDsStudio.Core.Pokemon.Starters.Save(other, [25, 133, 447]);
+        ProjectFile.Save(path, other);
+
+        check(!vm.IsOtherLanguage(path), "transfer: same language");
+        Task<TransferReport?> transfer = vm.TransferProjectAsync(path, shouldTransferTexts: true);
+        wait(transfer);
+        check(transfer.Result is { SkippedCount: 0, AppliedCount: > 1 }, $"transfer: {vm.Status}");
+        check(vm.Project!.LoadPersonal()[133].BaseStats[0] == 201, "transfer: statistics applied");
+        check(vm.StaticEditor is not null && PokeDsStudio.Core.Pokemon.Starters.Load(vm.Project)?.SequenceEqual([25, 133, 447]) == true, "transfer: starters applied");
+        check(vm.HistoryLabels[^1].StartsWith("Projet transfer", StringComparison.Ordinal), $"transfer: history point ({vm.HistoryLabels[^1]})");
+        wait(vm.UndoAsync());
+        check(vm.Project!.LoadPersonal()[133].BaseStats[0] == before, "transfer: undone");
+        File.Delete(path);
     }
 
     /// <summary>

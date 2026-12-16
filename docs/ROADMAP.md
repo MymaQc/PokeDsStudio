@@ -172,7 +172,7 @@ Systems found in the game files that go beyond what UPR ZX offers.
 - ✅ **Animated sprites**: preview of the battle animation of Pokémon and trainers
 
 ### Cross-cutting tools
-- 💡 **Reapplying to another language**: a project made on the English version applied to the French one (by identifier, not by offset)
+- ✅ **Reapplying to another version**: a project made on one version applied to another language or to the twin version (by identifier, not by offset), with a report. Verified between twin versions (Black → White also in game); not tried on a non-English ROM
 - ✅ Built-in **file explorer** (NitroFS tree, NARC members, hex and image preview, undoable extract/replace)
 
 ---

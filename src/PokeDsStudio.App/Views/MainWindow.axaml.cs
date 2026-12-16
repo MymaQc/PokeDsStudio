@@ -219,6 +219,36 @@ public partial class MainWindow : Window
         return await ViewModel.SaveProjectAsync(path);
     }
 
+    private async void OnTransferProjectAsync(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Project is not { } project || ViewModel.IsBusy)
+        {
+            return;
+        }
+
+        IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = $"Projet à appliquer à {project.Game.DisplayName}",
+            FileTypeFilter = [s_projectFiles],
+            AllowMultiple = false,
+        });
+        if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path)
+        {
+            return;
+        }
+
+        bool shouldTransferTexts = !ViewModel.IsOtherLanguage(path) || await MessageDialog.ShowAsync(this, "Textes du projet",
+            "Ce projet a été fait dans une autre langue. Les textes qu'il modifie resteront dans cette langue. Les appliquer aussi ?",
+            null, "Appliquer les textes", "Garder les textes de la ROM");
+        if (await ViewModel.TransferProjectAsync(path, shouldTransferTexts) is { } report)
+        {
+            await MessageDialog.ShowAsync(this, "Projet appliqué",
+                report.Lines.Count == 0 ? "Ce projet ne change rien."
+                    : $"{report.AppliedCount} changement(s) appliqué(s), {report.SkippedCount} à refaire à la main.",
+                report.Describe(), "Fermer");
+        }
+    }
+
     private async void OnSaveRomAsync(object? sender, RoutedEventArgs e)
     {
         if (ViewModel.Project is null || ViewModel.IsBusy)

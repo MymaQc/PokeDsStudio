@@ -72,30 +72,69 @@ public static class Starters
                 return known;
             }
 
-            var found = new List<StarterLocation>();
-            int[] originals = Originals(p.Game.Family);
-            int size = p.Game.Generation == 4 ? 4 : 2;
-            foreach (int o in FindTrio(p.GetArm9View(), originals, size))
+            List<StarterLocation> found = Search(p);
+            if (!found.Any(l => l.IsTrio) && File.Exists(p.SourcePath))
             {
-                found.Add(new StarterLocation(null, o, size));
-            }
-
-            foreach (OverlayEntry ov in p.Rom.Arm9Overlays)
-            {
-                foreach (int o in FindTrio(p.Rom.GetOverlay((int)ov.Id), originals, size))
-                {
-                    found.Add(new StarterLocation((int)ov.Id, o, size));
-                }
-            }
-
-            if (p.Game.Generation == 5 && found.Count > 0)
-            {
-                found.AddRange(FindScriptLocations(p, originals));
+                // Project opened again (or undo) with other starters: the places come from the original ROM.
+                var original = RomProject.FromRom(p.SourcePath, NdsRom.LoadOriginalOf(p.Rom, p.SourcePath));
+                found = [.. Search(original).Where(l => IsStillThere(p, original, l))];
             }
 
             s_cache.AddOrUpdate(p, found);
             return found;
         }
+    }
+
+    private static List<StarterLocation> Search(RomProject p)
+    {
+        var found = new List<StarterLocation>();
+        int[] originals = Originals(p.Game.Family);
+        int size = p.Game.Generation == 4 ? 4 : 2;
+        foreach (int o in FindTrio(p.GetArm9View(), originals, size))
+        {
+            found.Add(new StarterLocation(null, o, size));
+        }
+
+        foreach (OverlayEntry ov in p.Rom.Arm9Overlays)
+        {
+            foreach (int o in FindTrio(p.Rom.GetOverlay((int)ov.Id), originals, size))
+            {
+                found.Add(new StarterLocation((int)ov.Id, o, size));
+            }
+        }
+
+        if (p.Game.Generation == 5 && found.Count > 0)
+        {
+            found.AddRange(FindScriptLocations(p, originals));
+        }
+
+        return found;
+    }
+
+    /// <summary>True if a place of the original ROM still holds species in the project: code does not move, and the
+    /// command of the script must still be at the same position.</summary>
+    private static bool IsStillThere(RomProject p, RomProject original, StarterLocation loc)
+    {
+        byte[] data = DataOf(p, loc);
+        int count = loc.IsTrio ? 3 : 1;
+        if (loc.Offset + count * loc.Size > data.Length
+            || Enumerable.Range(0, count).Any(i => Read(data, loc.Offset + i * loc.Size, loc.Size) is < 1 or > 649))
+        {
+            return false;
+        }
+
+        if (loc.Script is null)
+        {
+            return true;
+        }
+
+        var table = ScriptCommandTable.For(p.Game.Family);
+        ScriptCommand? CommandAt(byte[] script)
+        {
+            return ScriptFile.Parse(script, table).Commands.FirstOrDefault(c => c.ParamOffsets.Contains(loc.Offset));
+        }
+
+        return CommandAt(data) is { } now && now.Opcode == CommandAt(DataOf(original, loc))?.Opcode;
     }
 
     private static IEnumerable<int> FindTrio(byte[] data, int[] trio, int size)

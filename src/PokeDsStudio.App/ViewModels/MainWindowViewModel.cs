@@ -284,41 +284,120 @@ public partial class MainWindowViewModel : ObservableObject
     {
         await RunBusyAsync($"Ouverture du projet {Path.GetFileName(path)}…", async () =>
         {
-            string? source = null;
-            while (true)
+            if (await ReadProjectAsync(path) is not { } opened)
+            {
+                return;
+            }
+
+            (RomProject project, ProjectManifest manifest) = opened;
+            await LoadEditorsAsync(project, isNewSource: true);
+            ProjectPath = path;
+            _manifest = manifest;
+            ProjectNotes = manifest.Notes;
+            if (manifest.RandomizerSettings is { } json && Randomizer is not null)
             {
                 try
                 {
-                    (RomProject project, ProjectManifest manifest) = await Task.Run(() => ProjectFile.Open(path, source));
-                    await LoadEditorsAsync(project, isNewSource: true);
-                    ProjectPath = path;
-                    _manifest = manifest;
-                    ProjectNotes = manifest.Notes;
-                    if (manifest.RandomizerSettings is { } json && Randomizer is not null)
-                    {
-                        try
-                        {
-                            Randomizer.Load(RandomizerSettings.FromJson(json));
-                        }
-                        catch (Exception) { /* settings from another version: ignored*/ }
-                    }
-
-                    StartHistory(project, "Ouverture du projet");
-                    Status = $"Projet ouvert : {manifest.GameName}, {manifest.ModifiedFileCount} fichier(s) modifié(s).";
-                    return;
+                    Randomizer.Load(RandomizerSettings.FromJson(json));
                 }
-                catch (Exception ex) when (ex is SourceRomNotFoundException or SourceRomMismatchException)
+                catch (Exception) { /* settings from another version: ignored*/ }
+            }
+
+            StartHistory(project, "Ouverture du projet");
+            Status = $"Projet ouvert : {manifest.GameName}, {manifest.ModifiedFileCount} fichier(s) modifié(s).";
+        }, "Impossible d'ouvrir le projet");
+    }
+
+    /// <summary>Reads a project file, asking for its original ROM if it was moved. Returns null if the user gives
+    /// up.</summary>
+    private async Task<(RomProject Project, ProjectManifest Manifest)?> ReadProjectAsync(string path)
+    {
+        string? source = null;
+        while (true)
+        {
+            try
+            {
+                return await Task.Run(() => ProjectFile.Open(path, source));
+            }
+            catch (Exception ex) when (ex is SourceRomNotFoundException or SourceRomMismatchException)
+            {
+                ProjectManifest manifest = ex is SourceRomNotFoundException nf ? nf.Manifest : ((SourceRomMismatchException)ex).Manifest;
+                source = LocateSourceRom is null ? null : await LocateSourceRom(manifest, ex.Message);
+                if (source is null)
                 {
-                    ProjectManifest manifest = ex is SourceRomNotFoundException nf ? nf.Manifest : ((SourceRomMismatchException)ex).Manifest;
-                    source = LocateSourceRom is null ? null : await LocateSourceRom(manifest, ex.Message);
-                    if (source is null)
-                    {
-                        Status = ex.Message;
-                        return;
-                    }
+                    Status = ex.Message;
+                    return null;
                 }
             }
-        }, "Impossible d'ouvrir le projet");
+        }
+    }
+
+    // ------------------------------------------------------------------ Transfer from another version
+
+    /// <summary>True if a project file was made on a ROM in another language than the open one.</summary>
+    public bool IsOtherLanguage(string projectPath)
+    {
+        try
+        {
+            return Project is { } project
+                && GameDetector.Detect(ProjectFile.ReadManifest(projectPath).GameCode, 0) is { } game
+                && game.Language != project.Game.Language;
+        }
+        catch (Exception)
+        {
+            return false; // unreadable project: the transfer itself reports it
+        }
+    }
+
+    /// <summary>
+    /// Applies a project made on another version of the game (language, twin version) to the open ROM, as one history
+    /// point. Returns the report, or null if nothing was done.
+    /// </summary>
+    public async Task<TransferReport?> TransferProjectAsync(string path, bool shouldTransferTexts)
+    {
+        if (Project is not { } project || _history is not { } history)
+        {
+            return null;
+        }
+
+        await CheckpointAsync("Modifications");
+        TransferReport? report = null;
+        await RunBusyAsync($"Application du projet {Path.GetFileName(path)}…", async () =>
+        {
+            if (await ReadProjectAsync(path) is not { } opened)
+            {
+                return;
+            }
+
+            if (!ProjectTransfer.IsCompatible(opened.Project.Game, project.Game))
+            {
+                Status = $"Ce projet est fait pour {opened.Project.Game.DisplayName} : il ne peut pas être appliqué à {project.Game.DisplayName}.";
+                return;
+            }
+
+            string label = $"Projet {Path.GetFileNameWithoutExtension(path)} ({opened.Project.Game.DisplayName})";
+            try
+            {
+                (RomProject result, TransferReport done) = await Task.Run(() =>
+                {
+                    (RomProject, TransferReport) applied = ProjectTransfer.Apply(opened.Project, project, shouldTransferTexts);
+                    history.Commit(applied.Item1, label);
+                    return applied;
+                });
+                await LoadEditorsAsync(result, isNewSource: false);
+                report = done;
+                Status = $"Projet appliqué : {done.AppliedCount} changement(s), {done.SkippedCount} à refaire à la main (Ctrl+Z pour annuler).";
+            }
+            catch (Exception)
+            {
+                // Nothing half done: back to the state before the transfer.
+                await LoadEditorsAsync(await Task.Run(() => history.GoTo(history.Index)), isNewSource: false);
+                throw;
+            }
+
+            RefreshHistory();
+        }, "Le projet n'a pas pu être appliqué");
+        return report;
     }
 
     private void StartHistory(RomProject project, string label)

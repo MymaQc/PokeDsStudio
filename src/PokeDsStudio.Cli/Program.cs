@@ -40,6 +40,7 @@ try
         "validate" => Validate(args[1]),
         "report" when args.Length >= 3 => Report(args[1], args[2]),
         "project-build" when args.Length >= 3 => ProjectBuild(args[1], args[2], args.Length > 3 ? args[3] : null),
+        "transfer" when args.Length >= 4 => Transfer(args[1], args[2], args[3], !args.Contains("--no-texts")),
         _ => PrintUsage(),
     };
 }
@@ -65,6 +66,9 @@ static int PrintUsage()
           pokeds validate <rom.nds|projet.pdsproj>  Vérifie les données (valeurs invalides, Pokémon inobtenables…)
           pokeds report   <rom.nds|projet.pdsproj> <sortie.html>  Rapport HTML illustré
           pokeds project-build <projet.pdsproj> <sortie.nds> [rom-source.nds]  Reconstruit la ROM d'un projet
+
+          pokeds transfer <projet.pdsproj> <rom.nds> <sortie.nds|sortie.pdsproj> [--no-texts]
+                                                    Applique un projet à une autre version du jeu (langue, version jumelle)
 
           pokeds randomize <rom.nds> <sortie.nds> [--settings réglages.json | --code PDS1-… | --preset Nom] [--seed N] [--count N]
                                                     Randomise (journal écrit à côté : sortie.log.md)
@@ -465,6 +469,28 @@ static int Report(string path, string output)
     File.WriteAllText(output, RomReport.Generate(project, new RomReportOptions { Title = Path.GetFileNameWithoutExtension(path) }));
     Console.WriteLine($"Rapport : {output}");
     return 0;
+}
+
+static int Transfer(string projectPath, string target, string output, bool shouldTransferTexts)
+{
+    (RomProject source, _) = ProjectFile.Open(projectPath);
+    (RomProject project, TransferReport report) = ProjectTransfer.Apply(source, RomProject.Open(target), shouldTransferTexts);
+    foreach (string line in report.Describe())
+    {
+        Console.WriteLine(line);
+    }
+
+    if (output.EndsWith(ProjectFile.Extension, StringComparison.OrdinalIgnoreCase))
+    {
+        ProjectFile.Save(output, project);
+    }
+    else
+    {
+        project.Save(output);
+    }
+
+    Console.WriteLine($"{report.AppliedCount} changement(s) appliqué(s) à {project.Game.DisplayName}, {report.SkippedCount} à refaire à la main : {output}");
+    return report.SkippedCount > 0 ? 3 : 0;
 }
 
 static int ProjectBuild(string projectPath, string output, string? source)

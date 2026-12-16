@@ -92,6 +92,20 @@ public sealed class NdsRom
     /// </summary>
     public static NdsRom Load(string path)
     {
+        return Load(path, null);
+    }
+
+    /// <summary>
+    /// Loads the original of a ROM that is already in memory: the files that <paramref name="modified"/> never replaced
+    /// are shared with it instead of being read again, so the second copy costs almost no memory.
+    /// </summary>
+    public static NdsRom LoadOriginalOf(NdsRom modified, string path)
+    {
+        return Load(path, id => id < modified._files.Count && !modified._touched.Contains(id) ? modified._files[id] : null);
+    }
+
+    private static NdsRom Load(string path, Func<int, byte[]?>? knownFile)
+    {
         using (SafeFileHandle handle = File.OpenHandle(path))
         {
             long length = RandomAccess.GetLength(handle);
@@ -111,7 +125,7 @@ public sealed class NdsRom
                 }
 
                 return buffer;
-            });
+            }, knownFile);
         }
     }
 
@@ -122,7 +136,7 @@ public sealed class NdsRom
     }
 
     /// <summary>Reads the ROM from a read function (position, size) → bytes.</summary>
-    private static NdsRom Parse(long romLength, Func<long, int, byte[]> read)
+    private static NdsRom Parse(long romLength, Func<long, int, byte[]> read, Func<int, byte[]?>? knownFile = null)
     {
         if (romLength < 0x4000)
         {
@@ -177,7 +191,7 @@ public sealed class NdsRom
                 throw new InvalidDataException($"Entrée FAT invalide pour le fichier {i}.");
             }
 
-            files.Add(end == start ? [] : read(start, (int)(end - start)));
+            files.Add(end == start ? [] : knownFile?.Invoke(i) ?? read(start, (int)(end - start)));
         }
 
         byte[] banner = [];

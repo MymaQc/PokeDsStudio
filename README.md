@@ -75,6 +75,8 @@ caps** by badge: a Pokémon at the cap no longer gains experience and Rare Candi
 
 - **Projects** (`.pdsproj`): save your work without redistributing the ROM (only the differences are stored), with
   undo/redo history. A project can be randomized without losing its manual changes.
+- **Apply a project to another version of the game** (File menu): another language, or the twin version (Diamond → Pearl).
+  Data is matched by what it is and code by its surroundings; a report lists what must be redone by hand.
 - **One-click test** ("▶ Tester" button or F5): builds a test ROM and opens it in the emulator of your choice.
 - **Comparison** with the original ROM: everything that changed, by category, with Markdown export.
 - **Checks before export**: invalid values, broken evolutions, names that are too long, Pokémon that cannot be
@@ -98,6 +100,8 @@ caps** by badge: a Pokémon at the cap no longer gains experience and Rare Candi
   tool is not recognized.
 - Level caps do not apply to the Day Care or to Pokémon received at a fixed level.
 - Maps: top view only (no 3D model). Triggers can be moved but not added.
+- Applying a project to another version was verified between the twin versions (English ROMs). It was not tried on a ROM in
+  another language: read the report, then test the game.
 - Event scripts: the role of some commands is not known; they are shown by number. A few files (one in Black/White, about
   45 in Black 2/White 2) use commands of their own that cannot be decoded: their values can be changed, but not their
   list of commands. In Gen 5, the speech bubble needs a character: use another message command for a trigger.
@@ -205,6 +209,9 @@ pokeds rebuild <rom.nds> <output.nds>        Rebuilds the ROM without any change
 pokeds validate <rom.nds|project.pdsproj>    Checks the data (exit code 3 if there are errors)
 pokeds report   <rom.nds|project.pdsproj> <output.html>                Illustrated HTML report
 pokeds project-build <project.pdsproj> <output.nds> [source-rom.nds]   Builds the ROM of a project
+pokeds transfer <project.pdsproj> <rom.nds> <output.nds|output.pdsproj> [--no-texts]
+                                             Applies a project to another version of the game (exit code 3 if
+                                             something must be redone by hand)
 pokeds randomize <rom.nds> <output.nds> [--settings settings.json | --code PDS1-… | --preset Name] [--seed N] [--count N]
 pokeds patch-create <original.nds> <modified.nds> <patch.bps>
 pokeds patch-apply  <original.nds> <patch.bps> <output.nds>
